@@ -41,6 +41,7 @@ _ide_helper_models.php
 .claude/skills/
 .config/boost/
 .github/prompts/
+/.config/boost.local.json
 # <<< boost (managed) <<<
 
 # `project-boost:install` wraps `boost:install --mcp`, and Boost writes that MCP
@@ -71,3 +72,4 @@ frankenphp-worker.php
 
 # Subagent memory (memory: project in .claude/agents/*.md).
 .claude/agent-memory
+extension/

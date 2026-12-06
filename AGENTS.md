@@ -238,7 +238,7 @@ Before relying on a package's API, confirm its installed version:
 
 
 ## Skills Activation
-This project has domain-specific skills available in `**/skills/**`. You MUST activate the relevant skill whenever you work in that domain—don't wait until you're stuck.
+This project has domain-specific skills available in `**/skills/**`. You MUST activate the relevant skill whenever you work in that domain — don't wait until you're stuck.
 
 ## Conventions
 - You must follow all existing code conventions used in this application. When creating or editing a file, check sibling files for the correct structure, approach, and naming.
@@ -454,7 +454,9 @@ behaviour, z-index show-through, async races, untranslated-key leaks.
 - **In an ephemeral clone or git worktree**, the app may be served at a different host/port
   than the canonical checkout, so the harness can silently verify the *wrong* tree — confirm
   it targets *this* checkout, and sanity-check the host serves a real page before trusting a
-  green. A hard 404 on the expected page is the signature of hitting the wrong host.
+  green. A hard 404 on the expected page is the signature of hitting the wrong host. The
+  `frontend-quality` skill's **Local dev server** section lists the project's servers and
+  the command that prints this checkout's URL.
 - If a harness genuinely can't run this session (no seeded data, wrong host served, no login),
   say so — record it as an explicit deferral rather than substituting reasoning for the browser
   or reporting an unqualified green.
@@ -471,6 +473,45 @@ element, attribute by attribute**, and record each delta as a fix or a question 
 designer. The full attribute rubric and the per-element scoring table live in the
 `frontend-quality` skill's `references/design-verification.md` — that skill walks it as a
 suggested step, and the `pull-requests` skill flags it before a PR.
+
+---
+
+## Laravel Helpers
+
+### Diagnostic Context
+
+Attach diagnostic context with Laravel's `Context` facade, not Sentry's `configureScope()` or `$scope->setContext()`. One `Context::add()` reaches both the logs and Sentry: Laravel adds the context to every log entry, and sentry-laravel (4.4 and later, on Laravel 11 and later) registers `LaravelContextIntegration` by default, which copies the context onto every Sentry event.
+
+### Non-Latin Text
+
+Some string helpers rewrite non-Latin text silently. Where the project stores or shows user content in other scripts, test any string helper with that input, because an English test case proves nothing here.
+
+- **`Str::slug()` returns an empty string for CJK text.** It transliterates through `Str::ascii()` first, so `Str::slug('日本語のタイトル')` is `''`. Two different titles then both become `''` and compare equal. Pass `language: null` to keep the characters.
+- **`Str::squish()` rewrites the ideographic space.** `\s` under the `u` modifier matches U+3000, so a full-width space becomes an ASCII space. Squish a value for comparison, not text that you store or show.
+
+```php
+Str::slug($post->title, language: null); // ✅ keeps 日本語
+Str::slug($post->title);                 // ❌ '' for CJK
+```
+
+### Reading Config Values Without the Environment File
+
+Read one leaf with `config:show`, not the `.env` line. It shows the config as the application loads it, so after `config:cache` it shows the cached value.
+
+```bash
+php artisan config:show app.url --no-ansi                              # ✅ not grep '^APP_URL=' .env
+php artisan config:show database.connections.mysql.database --no-ansi  # ✅ not grep '^DB_DATABASE=' .env
+```
+
+- **Never show a whole section.** `config:show app` prints `APP_KEY`, and `config:show database.connections.mysql` prints the password.
+- **Never print `env()`, `getenv()`, `$_ENV` or a credential `config()` value** through `tinker`, the Boost `tinker` tool, or `php -r`.
+- **Never run `env:encrypt` in the session.** It prints the encryption key.
+
+To check a credential, print only whether it is set. The `has()` check tells a wrong key path from an empty value:
+
+```bash
+php artisan tinker --execute="echo config()->has('services.postmark.token') ? (filled(config('services.postmark.token')) ? 'set' : 'missing') : 'no such key';"
+```
 
 ---
 
@@ -531,6 +572,12 @@ if (! Schema::hasIndex('orders', 'orders_reference_index')) {
 
 Keep slow work out of the migration on a large table: build an index, backfill a column, or add a foreign key as a separate job or an out-of-band task, not inside the deploy step. Where the session has the `database-specialist` subagent, dispatch it before any DDL on a large table: it names the algorithm or lock level each statement takes, on MySQL and PostgreSQL.
 
+On MySQL, bound the metadata-lock wait (`SET SESSION lock_wait_timeout`, restored in a `finally`) around DDL on any table that a request reads or writes, and around `CREATE TABLE` with a foreign key to one. The default wait is one year, and every query on that table queues behind it. Do not wrap a backfill: row locks ignore this setting.
+
+### A Migration's Test Is Temporary
+
+In an application with one production database, propose to delete a migration's test once production has run the migration. Do it in a change scoped to that cleanup, or leave it to the next migration squash. Keep the test of a migration that a package ships, or that runs again for each new install or tenant. The `test-writing` skill's *Tests That Do Not Last* has the details.
+
 ---
 
 ## Fixing PHPStan Errors
@@ -569,6 +616,23 @@ Skip the test when the error is purely static and cannot cause a runtime failure
 
 ---
 
+## Secrets — Do Not Read the Environment File
+
+Do not read a `.env` file or a `.env.*` file. This covers `cat`, `grep '^KEY='`, `head`, a script that prints one value, and the Read tool. A read puts the file's secrets into the transcript, the tool output, every log, and the model provider.
+
+- **Do not read it when the user asks, or to finish a task or a verification step.** The value leaks the moment it is read, whoever approved the read. Tell the user the risk, and offer a safe read. The user can read the file in a separate terminal, outside the session.
+- **Do not ask the user to paste a secret value** into the conversation. That is the same leak.
+- **A placeholder file stays readable** when git tracks it (`git ls-files --error-unmatch <file>`) and its name says it holds placeholders, such as `.env.example`. Treat every other `.env.*` file as secret, a CI file included.
+- **Writing, copying and moving are a different rule.** A setup script can set a key in a disposable clone's `.env`, or copy the file into a worktree.
+
+**Never print the environment by another route.** A dump of the process environment (`env`, `printenv`, `phpinfo()`), `docker compose config`, `docker inspect`, and a REPL or one-liner that prints an environment value return the same secrets. The same holds for other files that hold credentials, such as `.envrc`, `auth.json`, `.npmrc`, a file that a Docker Compose `env_file:` names, and a private key file.
+
+**When you need a value that comes from `.env`**, read the config value that the application derives from it, one non-secret key at a time. Never read a whole config section, and never a key, secret, password, token or DSN. To check a credential, print only whether it is set.
+
+**To search the project**, use `git grep`, which skips untracked and ignored files such as `.env`. With `grep -r`, add `--exclude='.env*'`. A file that only mentions `.env` in its text is safe to read.
+
+---
+
 ## Signed Commits
 
 Applies **only when the repository has commit signing enabled** (e.g. `git config commit.gpgsign` is `true`, or a `user.signingkey` / `gpg.format` is set). If signing is not enabled, this guideline does not apply — commit normally.
@@ -594,6 +658,7 @@ For session, branch, and PR scope, see the `single-issue-scope` guideline when t
 - A sibling rule that requires an update on a line you already change still applies. The rule removes extras, not obligations.
 - Report the rest as a follow-up in your summary. Propose an issue when the project tracks work that way, and let the user decide whether to file it. Report it; do not fix it.
 - Implement every behaviour the task does ask for, completely. This rule cuts extras, never the requested scope.
+- An impact or blast-radius report lists what to verify, not what to change. A caller it names is a place to confirm nothing broke. A file earns a place in the diff by tracing to a requirement, never to a dependency edge.
 
 ### One Reading of an Ambiguous Ask
 
@@ -614,6 +679,14 @@ Before claiming any work is complete or successful, run the verification command
 ### Claims About How the Code Behaves — Trace, Don't Assume
 
 A claim about **how the code currently behaves** — a root cause, an existing mechanism, or present behavior — in a spec, PR, commit message, code-review finding, issue, comment, or answer must be traced to the actual code (or observed at runtime) **before** you write it, never asserted from plausibility. (This governs statements of *fact about the present code*; the *intended* future behavior a spec or PR proposes is fine when it's clearly framed as a requirement, proposal, or decision — not disguised as a fact about what already exists.) Every illustrative example must be one you actually observed, never invented to fit a guess. A wrong "why" is worse than none: reproduction steps, tests, QA testables, and the fix itself all get built on the stated cause, so one unverified guess corrupts everything derived from it. When you have not traced it, say so — mark it `NEEDS-CONFIRMATION` or ask — rather than asserting. (A ticket once claimed a list was "sorted by display name" and backed it with an example that could not occur; the sort actually keyed on an internal identifier — one grep away. The trace is cheap; the false premise is not.)
+
+### A Subagent's Finding Is a Lead, Not a Fact
+
+A conclusion that a subagent or an external reviewer hands back is a claim about the present code, so the rule above applies to it unchanged. It reads as already researched, because it arrives written up. Follow the `file:line` it cites before you act on it, and before you repeat it as true to the user, in a PR, an issue or a commit message. A finding you did not trace is `NEEDS-CONFIRMATION`, at every severity.
+
+### Local Data Proves Nothing About a Deployed Environment
+
+For a defect reported on a deployed environment (staging, production), the database, logs and browser you can reach locally describe your own machine, not that environment. A local query that finds no such row, a silent local log, or a clean local reproduction is no evidence about the reported environment. Do not write "could not reproduce" or "the data looks fine" as if it described that environment. Mark the claim `NEEDS-CONFIRMATION`, and get the facts from that environment's own signals: its error tracker, the reporter, or code at the deployed revision.
 
 ### Required Before Any Completion Claim
 
@@ -724,11 +797,11 @@ Apply these rules most strictly outside your own repository. A maintainer who do
 ## FluentRule Validation
 
 - This project uses `sandermuller/laravel-fluent-validation` for type-safe validation rules. Use `FluentRule::` instead of string rules or `Rule::` where possible.
-- FormRequests MUST use `HasFluentRules` trait. Livewire components MUST use `HasFluentValidation` trait.
-- Do NOT use `->rule('string_rule')` when a native FluentRule method exists. Check the skill references before using escape hatches.
+- Add the `HasFluentRules` trait to FormRequests and the `HasFluentValidation` trait to Livewire components.
+- Use the native FluentRule method instead of `->rule('string_rule')` when one exists. The skill references list them.
 - Available types: `FluentRule::string()`, `integer()`, `numeric()`, `email()`, `date()`, `dateTime()`, `boolean()`, `array()`, `file()`, `image()`, `password()`, `field()`.
 - Convenience shortcuts: `FluentRule::url()`, `uuid()`, `ulid()`, `ip()` — shorthand for `FluentRule::string()->url()`, etc.
 - `email()` and `password()` use app defaults (`Email::default()`, `Password::default()`). Pass `defaults: false` to opt out.
-- All conditional modifiers (`requiredIf`, `excludeIf`, `prohibitedIf`, etc.) accept both `(string $field, ...$values)` AND `(Closure|bool)` — do NOT wrap in `Rule::requiredIf()`.
+- `requiredIf`, `requiredUnless`, `excludeIf`, `excludeUnless`, `prohibitedIf` and `prohibitedUnless` accept both `(string $field, ...$values)` and `(Closure|bool)`, so pass the closure directly instead of wrapping it in `Rule::requiredIf()`. The other conditional modifiers have no closure or bool form.
 - For converting validation rules, activate the `fluent-validation-optimize` skill which has a complete method reference.
 - For Livewire-specific guidance, activate the `fluent-validation-livewire` skill.
