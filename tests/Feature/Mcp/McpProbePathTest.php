@@ -3,13 +3,13 @@
 use App\Actions\Shops\ProbeShopUrl;
 use App\Actions\Shops\ShopDraft;
 use App\Mcp\Servers\DipCatchServer;
-use App\Mcp\Support\DraftToken;
 use App\Mcp\Tools\AddShopTool;
 use App\Mcp\Tools\CreateProductTool;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use App\Services\ShopFetcher\HostFetchMemory;
+use App\Support\Drafts\DraftToken;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;

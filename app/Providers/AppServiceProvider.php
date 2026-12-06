@@ -12,6 +12,8 @@ use App\Health\CheckjebonFreshnessCheck;
 use App\Health\LastSuccessfulScrapeCheck;
 use App\Health\SessionDriverCheck;
 use App\Health\StripeWebhookSecretCheck;
+use App\Http\Extension\ExtensionScope;
+use App\Models\OAuthClient;
 use App\PriceAdapters\AdapterResolver;
 use App\PriceAdapters\ShopAdapter;
 use App\Services\Offers\DekaMarktUpcomingOffers;
@@ -34,6 +36,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Cashier\Cashier;
+use Laravel\Mcp\Server\Registrar;
 use Laravel\Passport\Passport;
 use Livewire\Livewire;
 use SocialiteProviders\Apple\Provider as AppleProvider;
@@ -181,6 +184,18 @@ final class AppServiceProvider extends ServiceProvider
         // The photos of one name search's rows load at once, eight at most.
         RateLimiter::for('name-search-photo', fn (Request $request): Limit => Limit::perMinute(60)
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+
+        // The browser extension, per signed-in user. Behind `auth:api` too.
+        RateLimiter::for('extension', fn (Request $request): Limit => Limit::perMinute(60)
+            ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+
+        Passport::useClientModel(OAuthClient::class);
+
+        // The browser extension's scope. Merged, never set: `tokensCan`
+        // replaces the whole list, and laravel/mcp has put `mcp:use` there.
+        Passport::tokensCan(Registrar::ensureMcpScope() + [
+            ExtensionScope::NAME => ExtensionScope::DESCRIPTION,
+        ]);
 
         // The screen a user sees when an assistant asks for access to their
         // DipCatch account.

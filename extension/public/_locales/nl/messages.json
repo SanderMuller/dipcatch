@@ -1,0 +1,270 @@
+{
+    "extName": {
+        "message": "DipCatch"
+    },
+    "extDescription": {
+        "message": "Volg met DipCatch de prijs van de pagina waar je bent, bij elke webshop."
+    },
+    "actionTitle": {
+        "message": "Volg deze pagina met DipCatch"
+    },
+    "contextMenuTrack": {
+        "message": "Volg deze pagina in DipCatch"
+    },
+    "badgeProduct": {
+        "message": "Volg dit product met DipCatch"
+    },
+    "badgeTracked": {
+        "message": "Je volgt dit in DipCatch: $TITLE$",
+        "placeholders": {
+            "title": {
+                "content": "$1"
+            }
+        }
+    },
+    "saveButton": {
+        "message": "Bewaar in DipCatch"
+    },
+    "close": {
+        "message": "Sluiten"
+    },
+    "settings": {
+        "message": "Instellingen"
+    },
+    "back": {
+        "message": "Terug"
+    },
+    "loading": {
+        "message": "$SHOP$ lezen…",
+        "placeholders": {
+            "shop": {
+                "content": "$1"
+            }
+        }
+    },
+    "cancel": {
+        "message": "Annuleren"
+    },
+    "tryAgain": {
+        "message": "Opnieuw proberen"
+    },
+    "signedOutBody": {
+        "message": "Log in bij DipCatch om deze pagina te volgen."
+    },
+    "signIn": {
+        "message": "Inloggen"
+    },
+    "signInFailed": {
+        "message": "Inloggen is niet afgerond. Vroeg DipCatch je om je e-mailadres te bevestigen? Doe dat dan eerst."
+    },
+    "trackedHeading": {
+        "message": "Je volgt deze pagina al"
+    },
+    "trackedShops": {
+        "message": "Winkels: $COUNT$",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "openInDipCatch": {
+        "message": "Openen in DipCatch"
+    },
+    "strongHeading": {
+        "message": "Je volgt dit product al"
+    },
+    "addThisShop": {
+        "message": "Voeg deze winkel toe"
+    },
+    "trackAsNew": {
+        "message": "Volg als nieuw product"
+    },
+    "chooseHeading": {
+        "message": "Hetzelfde als een product dat je volgt?"
+    },
+    "newProduct": {
+        "message": "Nieuw product"
+    },
+    "continue": {
+        "message": "Verder"
+    },
+    "noneHeading": {
+        "message": "Volg dit product"
+    },
+    "titleLabel": {
+        "message": "Naam"
+    },
+    "noPriceYet": {
+        "message": "Nog geen prijs"
+    },
+    "variantHeading": {
+        "message": "Deze pagina verkoopt meer dan één versie. Kies er een."
+    },
+    "notesHeading": {
+        "message": "Controleer dit voor je het toevoegt"
+    },
+    "notePackSize": {
+        "message": "Deze pagina verkoopt $PAGE$. De winkels bij dit product verkopen $PRODUCT$. Dat is een andere verpakking, geen lagere prijs.",
+        "placeholders": {
+            "page": {
+                "content": "$1"
+            },
+            "product": {
+                "content": "$2"
+            }
+        }
+    },
+    "noteVariantPicked": {
+        "message": "De pagina noemt geen versie, dus DipCatch koos de versie die bij je product past."
+    },
+    "noteDoubts": {
+        "message": "DipCatch twijfelt of deze pagina hetzelfde product verkoopt. Vergelijk de namen en verpakkingen."
+    },
+    "noteTrackedElsewhere": {
+        "message": "Je volgt deze pagina ook als: $TITLES$",
+        "placeholders": {
+            "titles": {
+                "content": "$1"
+            }
+        }
+    },
+    "notePriceChanged": {
+        "message": "De prijs op de pagina is nu $PRICE$.",
+        "placeholders": {
+            "price": {
+                "content": "$1"
+            }
+        }
+    },
+    "addAnyway": {
+        "message": "Toch toevoegen"
+    },
+    "savedHeading": {
+        "message": "Bewaard"
+    },
+    "savedBody": {
+        "message": "DipCatch houdt de prijs nu voor je in de gaten."
+    },
+    "findMoreShops": {
+        "message": "Zoek meer winkels en stel meldingen in"
+    },
+    "openProduct": {
+        "message": "Product openen"
+    },
+    "planLimitAction": {
+        "message": "Bekijk Pro"
+    },
+    "keepAsLink": {
+        "message": "Bewaar als link"
+    },
+    "addByHand": {
+        "message": "Voeg het zelf toe in DipCatch"
+    },
+    "error_verify_email": {
+        "message": "Bevestig eerst je e-mailadres in DipCatch."
+    },
+    "error_rate_limited": {
+        "message": "Wacht een minuut en probeer het opnieuw."
+    },
+    "error_invalid_input": {
+        "message": "Er klopte iets niet in dit verzoek."
+    },
+    "error_not_found": {
+        "message": "Dat product staat niet in je DipCatch."
+    },
+    "error_invalid_url": {
+        "message": "Deze pagina heeft geen adres dat DipCatch kan volgen."
+    },
+    "error_page_unreadable": {
+        "message": "DipCatch kon op deze pagina geen prijs lezen."
+    },
+    "error_shop_refuses_reading": {
+        "message": "Deze winkel laat DipCatch zijn pagina's niet lezen."
+    },
+    "error_shop_not_servable": {
+        "message": "Deze winkel maakt zijn prijzen pas in de browser, dus DipCatch kan ze niet lezen."
+    },
+    "error_not_a_shop": {
+        "message": "Dit is een vergelijkingssite, geen winkel. Open de winkel die het verkoopt."
+    },
+    "error_currency_mismatch": {
+        "message": "Deze pagina gebruikt een andere valuta dan dat product."
+    },
+    "error_not_listed": {
+        "message": "DipCatch kan dit product nog niet vinden bij deze winkel."
+    },
+    "error_duplicate": {
+        "message": "Deze pagina staat al bij dat product."
+    },
+    "error_plan_limit": {
+        "message": "Je hebt de limiet van je abonnement bereikt."
+    },
+    "error_draft_expired": {
+        "message": "Dit voorbeeld is te oud. Lees de pagina opnieuw."
+    },
+    "error_draft_spent": {
+        "message": "Dit voorbeeld is te oud. Lees de pagina opnieuw."
+    },
+    "error_draft_invalid": {
+        "message": "Dit voorbeeld is te oud. Lees de pagina opnieuw."
+    },
+    "error_offline": {
+        "message": "DipCatch is niet bereikbaar."
+    },
+    "error_server_error": {
+        "message": "DipCatch had een probleem. Probeer het later opnieuw."
+    },
+    "notAShopLeads": {
+        "message": "Winkels die het verkopen:"
+    },
+    "pageAccessTitle": {
+        "message": "Toon DipCatch op winkelpagina's"
+    },
+    "pageAccessOn": {
+        "message": "Aan"
+    },
+    "pageAccessOff": {
+        "message": "Uit"
+    },
+    "pageAccessDisclosure": {
+        "message": "Als dit aan staat, kijkt DipCatch of de pagina's die je bezoekt producten zijn. Bij een productpagina stuurt het alleen het adres van de winkel (bijvoorbeeld coolblue.nl) naar DipCatch, om te zien of je daar al iets volgt. De pagina zelf gaat pas mee als je klikt."
+    },
+    "turnOn": {
+        "message": "Aanzetten"
+    },
+    "turnOff": {
+        "message": "Uitzetten"
+    },
+    "hiddenSites": {
+        "message": "Sites zonder de knop"
+    },
+    "noHiddenSites": {
+        "message": "Geen"
+    },
+    "showAgain": {
+        "message": "Weer tonen"
+    },
+    "hideOnSite": {
+        "message": "Verberg de knop op $HOST$",
+        "placeholders": {
+            "host": {
+                "content": "$1"
+            }
+        }
+    },
+    "signedInAs": {
+        "message": "Ingelogd als $NAME$",
+        "placeholders": {
+            "name": {
+                "content": "$1"
+            }
+        }
+    },
+    "signOut": {
+        "message": "Uitloggen"
+    },
+    "privacy": {
+        "message": "Privacy"
+    }
+}

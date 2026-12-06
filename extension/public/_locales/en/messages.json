@@ -1,0 +1,270 @@
+{
+    "extName": {
+        "message": "DipCatch"
+    },
+    "extDescription": {
+        "message": "Track the price of the page you are on with DipCatch, at any webshop."
+    },
+    "actionTitle": {
+        "message": "Track this page with DipCatch"
+    },
+    "contextMenuTrack": {
+        "message": "Track this page in DipCatch"
+    },
+    "badgeProduct": {
+        "message": "Track this product with DipCatch"
+    },
+    "badgeTracked": {
+        "message": "Tracked in DipCatch: $TITLE$",
+        "placeholders": {
+            "title": {
+                "content": "$1"
+            }
+        }
+    },
+    "saveButton": {
+        "message": "Save to DipCatch"
+    },
+    "close": {
+        "message": "Close"
+    },
+    "settings": {
+        "message": "Settings"
+    },
+    "back": {
+        "message": "Back"
+    },
+    "loading": {
+        "message": "Reading $SHOP$…",
+        "placeholders": {
+            "shop": {
+                "content": "$1"
+            }
+        }
+    },
+    "cancel": {
+        "message": "Cancel"
+    },
+    "tryAgain": {
+        "message": "Try again"
+    },
+    "signedOutBody": {
+        "message": "Sign in to DipCatch to track this page."
+    },
+    "signIn": {
+        "message": "Sign in"
+    },
+    "signInFailed": {
+        "message": "Sign-in did not finish. If DipCatch asked you to verify your e-mail address, do that first."
+    },
+    "trackedHeading": {
+        "message": "You already track this page"
+    },
+    "trackedShops": {
+        "message": "Shops: $COUNT$",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "openInDipCatch": {
+        "message": "Open in DipCatch"
+    },
+    "strongHeading": {
+        "message": "You track this product already"
+    },
+    "addThisShop": {
+        "message": "Add this shop"
+    },
+    "trackAsNew": {
+        "message": "Track as a new product"
+    },
+    "chooseHeading": {
+        "message": "Same as a product you track?"
+    },
+    "newProduct": {
+        "message": "New product"
+    },
+    "continue": {
+        "message": "Continue"
+    },
+    "noneHeading": {
+        "message": "Track this product"
+    },
+    "titleLabel": {
+        "message": "Name"
+    },
+    "noPriceYet": {
+        "message": "No price yet"
+    },
+    "variantHeading": {
+        "message": "This page sells more than one version. Pick one."
+    },
+    "notesHeading": {
+        "message": "Check before you add it"
+    },
+    "notePackSize": {
+        "message": "This page sells $PAGE$. The shops on this product sell $PRODUCT$. That is a different pack, not a cheaper price.",
+        "placeholders": {
+            "page": {
+                "content": "$1"
+            },
+            "product": {
+                "content": "$2"
+            }
+        }
+    },
+    "noteVariantPicked": {
+        "message": "The page names no version, so DipCatch picked the one that matches your product."
+    },
+    "noteDoubts": {
+        "message": "DipCatch doubts that this page sells the same product. Compare the names and pack sizes."
+    },
+    "noteTrackedElsewhere": {
+        "message": "You also track this page as: $TITLES$",
+        "placeholders": {
+            "titles": {
+                "content": "$1"
+            }
+        }
+    },
+    "notePriceChanged": {
+        "message": "The price on the page is now $PRICE$.",
+        "placeholders": {
+            "price": {
+                "content": "$1"
+            }
+        }
+    },
+    "addAnyway": {
+        "message": "Add anyway"
+    },
+    "savedHeading": {
+        "message": "Saved"
+    },
+    "savedBody": {
+        "message": "DipCatch now checks the price for you."
+    },
+    "findMoreShops": {
+        "message": "Find more shops and set alerts"
+    },
+    "openProduct": {
+        "message": "Open product"
+    },
+    "planLimitAction": {
+        "message": "See Pro"
+    },
+    "keepAsLink": {
+        "message": "Keep as a link"
+    },
+    "addByHand": {
+        "message": "Add it by hand in DipCatch"
+    },
+    "error_verify_email": {
+        "message": "Verify your e-mail address in DipCatch first."
+    },
+    "error_rate_limited": {
+        "message": "Wait a minute and try again."
+    },
+    "error_invalid_input": {
+        "message": "Something in this request was not valid."
+    },
+    "error_not_found": {
+        "message": "That product is not in your DipCatch."
+    },
+    "error_invalid_url": {
+        "message": "This page has no address DipCatch can track."
+    },
+    "error_page_unreadable": {
+        "message": "DipCatch could not read a price on this page."
+    },
+    "error_shop_refuses_reading": {
+        "message": "This shop does not let DipCatch read its pages."
+    },
+    "error_shop_not_servable": {
+        "message": "This shop builds its prices in the browser, so DipCatch cannot read them."
+    },
+    "error_not_a_shop": {
+        "message": "This is a comparison site, not a shop. Open the shop that sells it."
+    },
+    "error_currency_mismatch": {
+        "message": "This page uses a different currency from that product."
+    },
+    "error_not_listed": {
+        "message": "DipCatch cannot find this product at this shop yet."
+    },
+    "error_duplicate": {
+        "message": "This page is already on that product."
+    },
+    "error_plan_limit": {
+        "message": "You have reached the limit of your plan."
+    },
+    "error_draft_expired": {
+        "message": "This preview is too old. Read the page again."
+    },
+    "error_draft_spent": {
+        "message": "This preview is too old. Read the page again."
+    },
+    "error_draft_invalid": {
+        "message": "This preview is too old. Read the page again."
+    },
+    "error_offline": {
+        "message": "DipCatch cannot be reached."
+    },
+    "error_server_error": {
+        "message": "DipCatch had a problem. Try again later."
+    },
+    "notAShopLeads": {
+        "message": "Shops that sell it:"
+    },
+    "pageAccessTitle": {
+        "message": "Show DipCatch on shop pages"
+    },
+    "pageAccessOn": {
+        "message": "On"
+    },
+    "pageAccessOff": {
+        "message": "Off"
+    },
+    "pageAccessDisclosure": {
+        "message": "With this on, DipCatch checks the pages you visit for products. For a product page, it sends only the shop's address (for example coolblue.nl) to DipCatch, to see if you already track something there. It sends the page itself only when you click."
+    },
+    "turnOn": {
+        "message": "Turn on"
+    },
+    "turnOff": {
+        "message": "Turn off"
+    },
+    "hiddenSites": {
+        "message": "Sites without the button"
+    },
+    "noHiddenSites": {
+        "message": "None"
+    },
+    "showAgain": {
+        "message": "Show again"
+    },
+    "hideOnSite": {
+        "message": "Hide the button on $HOST$",
+        "placeholders": {
+            "host": {
+                "content": "$1"
+            }
+        }
+    },
+    "signedInAs": {
+        "message": "Signed in as $NAME$",
+        "placeholders": {
+            "name": {
+                "content": "$1"
+            }
+        }
+    },
+    "signOut": {
+        "message": "Sign out"
+    },
+    "privacy": {
+        "message": "Privacy"
+    }
+}

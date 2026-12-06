@@ -2,12 +2,12 @@
 
 use App\Livewire\Shops\AddShop;
 use App\Mcp\Servers\DipCatchServer;
-use App\Mcp\Support\DraftToken;
 use App\Mcp\Tools\CreateProductTool;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use App\PriceAdapters\PromotionWindow;
+use App\Support\Drafts\DraftToken;
 use App\Support\ProductTitle;
 use Carbon\CarbonImmutable;
 use Livewire\Livewire;

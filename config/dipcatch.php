@@ -324,4 +324,13 @@ return [
 
     'openai_apps_challenge' => env('DIPCATCH_OPENAI_APPS_CHALLENGE_TOKEN'),
 
+    /*
+    | The browser extension's own OAuth client: public, created and updated
+    | by `php artisan dipcatch:extension-client`. Its id is not a secret — every
+    | extension build carries it. Kept out of the unused-client prune.
+    */
+    'extension' => [
+        'oauth_client_id' => env('EXTENSION_OAUTH_CLIENT_ID'),
+    ],
+
 ];

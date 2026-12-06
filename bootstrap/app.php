@@ -17,24 +17,34 @@ use App\Console\Commands\RefreshBolOffersCommand;
 use App\Console\Commands\RefreshCheckjebonDatasetCommand;
 use App\Console\Commands\RetryReferenceShopsCommand;
 use App\Console\Commands\RunAdapterCanaryCommand;
+use App\Enums\ExtensionErrorCode;
+use App\Http\Extension\ExtensionError;
 use App\Http\Middleware\RequireVerifiedEmailToAddCredentials;
 use App\Http\Middleware\SecurityHeaders;
 use App\Models\EmptySearch;
 use App\Models\FailedShopPage;
 use App\Services\BolApi\BolCatalogClient;
 use App\Services\BolFeed\BolFeedDownloader;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Console\PruneCommand;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Session\Middleware\AuthenticateSession;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\ValidationException;
+use Laravel\Passport\Exceptions\MissingScopeException;
 use Laravel\Passport\Http\Middleware\CheckToken;
 use Laravel\Passport\Http\Middleware\CheckTokenForAnyScope;
 use Sentry\Laravel\Integration;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Zae\StrictTransportSecurity\Middleware\L5\StrictTransportSecurity;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -42,6 +52,9 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__ . '/../routes/web.php',
         commands: __DIR__ . '/../routes/console.php',
         health: '/up',
+        then: function (): void {
+            Route::middleware('api')->group(__DIR__ . '/../routes/extension.php');
+        },
     )
     ->withCommands([
         RollupCommand::class,
@@ -192,6 +205,50 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);
+
+        // The browser extension reads one error shape. On its routes, an
+        // authentication, throttle, validation or 403 refusal is re-rendered
+        // into it; /mcp and the web keep theirs.
+        $exceptions->render(function (AuthenticationException $e, Request $request): ?JsonResponse {
+            return ExtensionError::appliesTo($request)
+                ? ExtensionError::of(ExtensionErrorCode::Unauthenticated)->toResponse($request)
+                : null;
+        });
+
+        $exceptions->render(function (ThrottleRequestsException $e, Request $request): ?JsonResponse {
+            if (! ExtensionError::appliesTo($request)) {
+                return null;
+            }
+
+            $retryAfter = $e->getHeaders()['Retry-After'] ?? null;
+
+            return ExtensionError::of(ExtensionErrorCode::RateLimited, retryAfter: is_numeric($retryAfter) ? (int) $retryAfter : null)->toResponse($request);
+        });
+
+        $exceptions->render(function (ValidationException $e, Request $request): ?JsonResponse {
+            return ExtensionError::appliesTo($request)
+                ? new ExtensionError(ExtensionErrorCode::InvalidInput, details: ['fields' => $e->errors()])->toResponse($request)
+                : null;
+        });
+
+        // Both arrive as a 403 HttpException: `verified` aborts with one, and
+        // Passport's MissingScopeException is an AuthorizationException the
+        // handler has already turned into one, with the original as previous.
+        $exceptions->render(function (HttpException $e, Request $request): ?JsonResponse {
+            if (! ExtensionError::appliesTo($request) || $e->getStatusCode() !== 403) {
+                return null;
+            }
+
+            $user = $request->user();
+
+            if ($user instanceof MustVerifyEmail && ! $user->hasVerifiedEmail()) {
+                return ExtensionError::of(ExtensionErrorCode::VerifyEmail)->toResponse($request);
+            }
+
+            return $e->getPrevious() instanceof MissingScopeException
+                ? ExtensionError::of(ExtensionErrorCode::MissingScope)->toResponse($request)
+                : null;
+        });
 
         // `oauth_clients.id` is a native uuid, so on Postgres a malformed
         // `client_id` raises SQLSTATE 22P02 inside Passport's own controllers

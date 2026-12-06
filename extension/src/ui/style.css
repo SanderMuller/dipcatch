@@ -1,0 +1,7 @@
+@import 'tailwindcss';
+
+@theme {
+    --color-brand: #3554ff;
+}
+
+@custom-variant dark (@media (prefers-color-scheme: dark));

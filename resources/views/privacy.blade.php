@@ -111,6 +111,13 @@
                         @endif
                     </section>
 
+                    <section id="browser-extension" class="scroll-mt-24">
+                        <h2>{{ __('The browser extension') }}</h2>
+                        <p class="mt-2">{{ __('The DipCatch browser extension sends a page to DipCatch only when you click it on that page. We then read that page as we read any shop page you add.') }}</p>
+                        <p class="mt-2">{{ __('If you turn on “Show DipCatch on shop pages”, the extension checks each page you open for a product, inside your browser. For a product page it sends only the shop’s address, for example coolblue.nl, to see if you already track something there. We do not store those addresses.') }}</p>
+                        <p class="mt-2">{{ __('The extension keeps your sign-in and its settings in your browser. To stop it, sign out in the extension, disconnect it on Connections, or remove it from your browser.') }}</p>
+                    </section>
+
                     <section>
                         <h2>{{ __('Who else sees it') }}</h2>
                         <ul class="mt-2">

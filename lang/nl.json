@@ -600,5 +600,9 @@
     "Don’t count my visits": "Tel mijn bezoeken niet",
     "Your browser sends this signal, so your visits are not counted.": "Je browser stuurt dit signaal, dus je bezoeken worden niet geteld.",
     "You can also ask us not to count your visits at all.": "Je kunt ook vragen om je bezoeken helemaal niet te tellen.",
-    "In the deal: :price": "In de aanbieding: :price"
+    "In the deal: :price": "In de aanbieding: :price",
+    "The browser extension": "De browserextensie",
+    "The DipCatch browser extension sends a page to DipCatch only when you click it on that page. We then read that page as we read any shop page you add.": "De DipCatch-browserextensie stuurt een pagina alleen naar DipCatch als je er op die pagina op klikt. Wij lezen die pagina dan zoals we elke winkelpagina lezen die je toevoegt.",
+    "If you turn on “Show DipCatch on shop pages”, the extension checks each page you open for a product, inside your browser. For a product page it sends only the shop’s address, for example coolblue.nl, to see if you already track something there. We do not store those addresses.": "Zet je “Toon DipCatch op winkelpagina’s” aan, dan kijkt de extensie in je browser of een pagina die je opent een product is. Bij een productpagina stuurt hij alleen het adres van de winkel, bijvoorbeeld coolblue.nl, om te zien of je daar al iets volgt. Die adressen bewaren we niet.",
+    "The extension keeps your sign-in and its settings in your browser. To stop it, sign out in the extension, disconnect it on Connections, or remove it from your browser.": "De extensie bewaart je aanmelding en zijn instellingen in je browser. Wil je stoppen, meld je dan af in de extensie, koppel hem los bij Koppelingen, of verwijder hem uit je browser."
 }

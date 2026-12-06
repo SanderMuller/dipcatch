@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-namespace App\Mcp\Support;
+namespace App\Support\Drafts;
 
 /**
  * Why {@see DraftToken::open()} refused a token.

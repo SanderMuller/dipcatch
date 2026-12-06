@@ -1,0 +1,33 @@
+@import '../ui/style.css';
+
+/*
+ * Inside a shop's page. Two things differ from the popup:
+ * - rem follows the shop's own root font size, so sizes are fixed in px;
+ * - @property does not register inside a shadow root, so Tailwind's
+ *   composed variables need their start values set here.
+ */
+@theme {
+    --spacing: 4px;
+    --text-xs: 12px;
+    --text-xs--line-height: 16px;
+    --text-sm: 14px;
+    --text-sm--line-height: 20px;
+    --text-base: 16px;
+    --text-base--line-height: 24px;
+    --radius-lg: 8px;
+}
+
+:host {
+    all: initial;
+    --tw-ring-offset-shadow: 0 0 #0000;
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-inset-shadow: 0 0 #0000;
+    --tw-inset-ring-shadow: 0 0 #0000;
+    --tw-shadow: 0 0 #0000;
+    --tw-ring-offset-width: 0px;
+    --tw-ring-offset-color: #fff;
+    --tw-ring-inset: ;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+}

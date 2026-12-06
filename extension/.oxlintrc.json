@@ -1,0 +1,16 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": ["typescript"],
+    "categories": {
+        "correctness": "error"
+    },
+    "ignorePatterns": ["dist", ".wxt", ".output"],
+    "rules": {
+        "curly": ["error", "all"],
+        "eqeqeq": "error",
+        "no-else-return": "warn",
+        "no-nested-ternary": "error",
+        "no-unused-vars": "error",
+        "typescript/no-explicit-any": "error"
+    }
+}
