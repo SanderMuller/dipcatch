@@ -1,2 +1,7 @@
 parameters:
 	ignoreErrors:
+		-
+			rawMessage: 'Parameter #1 $body of static method Illuminate\Http\Client\Factory::response() expects array|Psr\Http\Message\StreamInterface|resource|string|null, mixed given.'
+			identifier: argument.type
+			count: 1
+			path: tests/Feature/PriceAdapters/ClaimedRegularPriceTest.php

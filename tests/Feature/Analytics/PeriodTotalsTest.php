@@ -158,7 +158,7 @@ it('rounds the unique visitors in the widget, and keeps the app users exact', fu
     livewire(UniqueVisitorsWidget::class, ['pageFilters' => ['range' => '30']])
         ->assertSeeInOrder(['Week 47, 2026', '1,230', '7', 'November 2026', '< 10', '3'])
         ->assertDontSee('1,234')
-        ->assertDontSee('>8<', false);
+        ->assertDontSeeHtml('>8<');
 });
 
 it('lists the month a range starts in when the range starts on the 31st', function (): void {

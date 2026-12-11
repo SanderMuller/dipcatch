@@ -5,16 +5,16 @@ namespace App\Analytics\Console;
 use App\Analytics\Enums\StatPeriod;
 use App\Analytics\PageViewStats;
 use Carbon\CarbonImmutable;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Date;
 use Throwable;
 
+#[Description('Roll up one day of page views into daily totals')]
+#[Signature('analytics:rollup {--date= : The day to roll up, as YYYY-MM-DD. Defaults to yesterday.}')]
 final class RollupCommand extends Command
 {
-    protected $signature = 'analytics:rollup {--date= : The day to roll up, as YYYY-MM-DD. Defaults to yesterday.}';
-
-    protected $description = 'Roll up one day of page views into daily totals';
-
     public function handle(PageViewStats $stats): int
     {
         $option = $this->option('date');

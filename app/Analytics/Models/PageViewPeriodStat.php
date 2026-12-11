@@ -4,6 +4,8 @@ namespace App\Analytics\Models;
 
 use App\Analytics\Enums\StatPeriod;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -18,23 +20,21 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $users
  * @property int $visitors
  */
+#[Unguarded]
+#[WithoutTimestamps]
 final class PageViewPeriodStat extends Model
 {
     /** The `section` of the whole-site row: counted on its own, not summed. */
-    final public const string ALL_SECTIONS = 'all';
+    public const string ALL_SECTIONS = 'all';
 
     /* Attributes */
-    final public const string
+    public const string
         ID = 'id',
         PERIOD = 'period',
         SECTION = 'section',
         STARTS_ON = 'starts_on',
         USERS = 'users',
         VISITORS = 'visitors';
-
-    public $timestamps = false;
-
-    protected $guarded = [];
 
     /**
      * @return array<string, string>

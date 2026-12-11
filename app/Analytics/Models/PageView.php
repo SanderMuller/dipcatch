@@ -6,7 +6,9 @@ use App\Analytics\Enums\DeviceClass;
 use App\Analytics\Enums\PageViewSection;
 use Carbon\CarbonImmutable;
 use Database\Factories\PageViewFactory;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder as EloquentQueryBuilder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\MassPrunable;
@@ -38,6 +40,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read Model|null $user
  */
 #[UseFactory(PageViewFactory::class)]
+#[Unguarded]
+#[WithoutTimestamps]
 final class PageView extends Model
 {
     /** @use HasFactory<PageViewFactory> */
@@ -46,7 +50,7 @@ final class PageView extends Model
     use MassPrunable;
 
     /* Attributes */
-    final public const string
+    public const string
         COUNTRY = 'country',
         DEVICE = 'device',
         ID = 'id',
@@ -64,12 +68,8 @@ final class PageView extends Model
         VISITOR_ID = 'visitor_id';
 
     /* Relations */
-    final public const string
+    public const string
         USER = 'user';
-
-    public $timestamps = false;
-
-    protected $guarded = [];
 
     /**
      * @return EloquentQueryBuilder<self>

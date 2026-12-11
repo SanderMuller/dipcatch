@@ -142,12 +142,12 @@ it('spends the account\'s daily share of searches, not another account\'s', func
     $user = shopCheckUser();
 
     // The open search takes the account's one search; the Klarna search is refused.
-    new PrewarmShopSearches('Ecodor UF2000', 'nl', $user)->handle(app(WebSearches::class));
-    new PrewarmShopSearches('Ecodor UF3000', 'nl', $user)->handle(app(WebSearches::class));
+    new PrewarmShopSearches('Ecodor UF2000', account: $user)->handle(app(WebSearches::class));
+    new PrewarmShopSearches('Ecodor UF3000', account: $user)->handle(app(WebSearches::class));
 
     Http::assertSentCount(1);
 
-    new PrewarmShopSearches('Ecodor UF3000', 'nl', shopCheckUser())->handle(app(WebSearches::class));
+    new PrewarmShopSearches('Ecodor UF3000', account: shopCheckUser())->handle(app(WebSearches::class));
 
     Http::assertSentCount(2);
 });
