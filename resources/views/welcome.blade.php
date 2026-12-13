@@ -90,6 +90,7 @@
             'canonical' => $canonical,
             'ogTitle' => config('app.name') . ' — ' . $h1,
         ])
+        <meta name="business-profile-verification" content="7G4WOxzsrAxkAIn25AnAevtXJ3m3T5-L-7NV1kY5ENM">
         <link rel="alternate" hreflang="en" href="{{ route('home') }}">
         <link rel="alternate" hreflang="nl" href="{{ route('home', ['lang' => 'nl']) }}">
         <link rel="alternate" hreflang="x-default" href="{{ route('home') }}">
