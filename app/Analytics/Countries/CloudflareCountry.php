@@ -21,7 +21,7 @@ final class CloudflareCountry implements ResolvesCountry
 
         $country = strtoupper(trim($header));
 
-        if (preg_match('/^[A-Z]{2}$/', $country) !== 1 || in_array($country, ['XX', 'T1'], true)) {
+        if (preg_match('/^[A-Z]{2}$/', $country) !== 1 || in_array($country, ['XX', 'T1'], strict: true)) {
             return null;
         }
 

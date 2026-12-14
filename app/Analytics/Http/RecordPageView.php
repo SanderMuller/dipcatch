@@ -61,7 +61,7 @@ final class RecordPageView
         return $response;
     }
 
-    public function terminate(Request $request, Response $response): void
+    public function terminate(Request $request): void
     {
         $values = $request->attributes->get(self::ATTRIBUTE);
 
@@ -126,13 +126,7 @@ final class RecordPageView
 
     private function isPrefetch(Request $request): bool
     {
-        foreach (['Sec-Purpose', 'Purpose', 'X-Purpose', 'X-Moz'] as $header) {
-            if (str_contains(strtolower((string) $request->headers->get($header, '')), 'prefetch')) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(['Sec-Purpose', 'Purpose', 'X-Purpose', 'X-Moz'], fn (string $header): bool => str_contains(strtolower((string) $request->headers->get($header, '')), 'prefetch'));
     }
 
     /**
@@ -188,7 +182,7 @@ final class RecordPageView
      */
     private function visitorId(Request $request, Response $response, ?string $country): ?string
     {
-        if (! config()->boolean('analytics.visitor_cookie.enabled') || $country === null || ! in_array($country, config()->array('analytics.visitor_cookie.countries'), true)) {
+        if (! config()->boolean('analytics.visitor_cookie.enabled') || $country === null || ! in_array($country, config()->array('analytics.visitor_cookie.countries'), strict: true)) {
             return null;
         }
 
@@ -221,7 +215,7 @@ final class RecordPageView
     private function path(Request $request, Route $route): string
     {
         $name = $route->getName();
-        $isPublic = $name !== null && in_array($name, $this->stringList('analytics.public_path_routes'), true);
+        $isPublic = $name !== null && in_array($name, $this->stringList('analytics.public_path_routes'), strict: true);
         $path = $isPublic ? $request->path() : $route->uri();
 
         return '/' . trim($path, '/');

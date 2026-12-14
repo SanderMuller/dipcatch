@@ -5,6 +5,8 @@ namespace App\Analytics\Models;
 use App\Analytics\Enums\PageViewSection;
 use App\Analytics\Enums\StatDimension;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -21,10 +23,12 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $views
  * @property int $visitors
  */
+#[Unguarded]
+#[WithoutTimestamps]
 final class PageViewDailyStat extends Model
 {
     /* Attributes */
-    final public const string
+    public const string
         DATE = 'date',
         DIMENSION = 'dimension',
         ID = 'id',
@@ -33,10 +37,6 @@ final class PageViewDailyStat extends Model
         VALUE = 'value',
         VIEWS = 'views',
         VISITORS = 'visitors';
-
-    public $timestamps = false;
-
-    protected $guarded = [];
 
     /**
      * @return array<string, string>

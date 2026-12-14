@@ -8,6 +8,7 @@ use App\Analytics\Http\RecordPageView;
 use App\Analytics\Models\PageView;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Routing\ResponseFactory;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -174,7 +175,7 @@ it('drops a referrer from the app itself', function (): void {
 });
 
 it('stores the URI template for a route that is not public', function (): void {
-    Route::middleware('web')->get('/analytics-test/reset/{token}', fn () => response('<p>ok</p>'))->name('analytics-test.reset');
+    Route::middleware('web')->get('/analytics-test/reset/{token}', fn (): ResponseFactory|\Illuminate\Http\Response => response('<p>ok</p>'))->name('analytics-test.reset');
 
     analyticsVisit('/analytics-test/reset/s3cr3t-t0ken')->assertOk();
 
@@ -185,7 +186,7 @@ it('stores the URI template for a route that is not public', function (): void {
 it('truncates long values to the column length', function (): void {
     analyticsVisit('/pricing?utm_campaign=' . str_repeat('a', 300))->assertOk();
 
-    expect(mb_strlen((string) analyticsOnlyPageView()->utm_campaign))->toBe(100);
+    expect((string) analyticsOnlyPageView()->utm_campaign)->toHaveLength(100);
 });
 
 it('leaves the country empty when the header is missing or unknown', function (?string $header): void {
@@ -220,7 +221,8 @@ it('gives the same visitor the same hash on one day and a new hash the next day'
 });
 
 it('keeps the page working when collecting the values fails', function (): void {
-    config(['analytics.country_resolver' => stdClass::class]);
+    config()
+        ->set('analytics.country_resolver', stdClass::class);
     Exceptions::fake();
 
     analyticsVisit('/pricing')->assertOk();
@@ -236,13 +238,14 @@ it('reports and swallows a failed write after the response', function (): void {
 
     Exceptions::fake();
 
-    new RecordPageView()->terminate($request, response('ok'));
+    new RecordPageView()->terminate($request);
 
     Exceptions::assertReported(QueryException::class);
 });
 
 it('records nothing when analytics is switched off', function (): void {
-    config(['analytics.enabled' => false]);
+    config()
+        ->set('analytics.enabled', false);
 
     analyticsVisit('/pricing')->assertOk();
 
@@ -262,7 +265,10 @@ it('uses the section and country resolvers from the config', function (): void {
             return 'DE';
         }
     });
-    config(['analytics.section_resolver' => 'test.section', 'analytics.country_resolver' => 'test.country']);
+    config()
+        ->set('analytics.section_resolver', 'test.section');
+    config()
+        ->set('analytics.country_resolver', 'test.country');
 
     analyticsVisit('/pricing')->assertOk();
 

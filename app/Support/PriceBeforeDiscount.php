@@ -8,6 +8,7 @@ use App\Models\PriceCheck;
 use App\Models\Product;
 use App\Models\Shop;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
@@ -81,8 +82,12 @@ final class PriceBeforeDiscount
      */
     private static function check(Shop $shop, Collection $readings, CarbonImmutable $now): ?DiscountCheck
     {
-        if ($shop->repointed_at !== null) {
-            $readings = $readings->filter(static fn (PriceCheck $reading): bool => $reading->checked_at->greaterThan($shop->repointed_at));
+        $repointedAt = $shop->repointed_at;
+
+        if ($repointedAt instanceof CarbonInterface) {
+            $readings = $readings->filter(function (PriceCheck $reading) use ($repointedAt): bool {
+                return $reading->checked_at->greaterThan($repointedAt);
+            });
         }
 
         $today = $readings->last();

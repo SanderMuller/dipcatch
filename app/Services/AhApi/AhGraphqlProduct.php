@@ -158,7 +158,7 @@ final class AhGraphqlProduct
         $theme = data_get($discount, 'theme');
         $fields = [
             'bonusMechanism' => data_get($discount, 'description'),
-            'discountType' => in_array($theme, self::BONUS_THEMES, true) ? 'AH' : $theme,
+            'discountType' => in_array($theme, self::BONUS_THEMES, strict: true) ? 'AH' : $theme,
             'promotionType' => data_get($discount, 'promotionType'),
             'segmentType' => data_get($discount, 'segmentType'),
             'isVirtualBundle' => data_get($discount, 'type') === 'Bundle',

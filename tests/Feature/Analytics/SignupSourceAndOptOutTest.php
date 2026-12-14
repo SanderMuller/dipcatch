@@ -167,6 +167,6 @@ it('shows the switch on the profile page', function (): void {
 it('explains visit counting on the privacy page', function (): void {
     $this->get(route('privacy'))
         ->assertOk()
-        ->assertSee('we count the pages people open on this site ourselves, without cookies or analytics scripts.', false)
-        ->assertSee('Page visits are kept for 32 days', false);
+        ->assertSeeHtml('we count the pages people open on this site ourselves, without cookies or analytics scripts.')
+        ->assertSeeHtml('Page visits are kept for 32 days');
 });

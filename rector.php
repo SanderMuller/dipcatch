@@ -191,6 +191,7 @@ return Preset::app(typeDeclarationDocblocks: true)
     // The preset detects ALL, POLISH and SIMPLIFY.
     ->withSets([
         FluentValidationSetList::SCHEMA,
+        FluentValidationSetList::VALIDATED_INPUT,
     ])
     // The preset turns this set off on a Pest project. The tests still extend PHPUnit's TestCase.
     ->withComposerBased(phpunit: true)

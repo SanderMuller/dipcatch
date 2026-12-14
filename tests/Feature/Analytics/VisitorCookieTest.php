@@ -282,5 +282,6 @@ it('renders the Dutch privacy page with the switch on without an untranslated st
         Lang::handleMissingKeysUsing(null);
     }
 
-    expect(array_keys($missing))->toBe([]);
+    expect(array_keys($missing))
+        ->toBeEmpty();
 });

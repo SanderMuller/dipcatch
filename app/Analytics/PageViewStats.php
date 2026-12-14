@@ -104,7 +104,7 @@ final class PageViewStats
             ->where(PageViewPeriodStat::SECTION, PageViewPeriodStat::ALL_SECTIONS)
             ->whereDate(PageViewPeriodStat::STARTS_ON, '<=', $until->toDateString())
             ->whereDate(PageViewPeriodStat::STARTS_ON, '>', $from->startOfDay()->subMonthNoOverflow()->toDateString())
-            ->orderByDesc(PageViewPeriodStat::STARTS_ON)
+            ->latest(PageViewPeriodStat::STARTS_ON)
             ->orderBy(PageViewPeriodStat::PERIOD)
             ->get()
             ->filter(static fn (PageViewPeriodStat $stat): bool => $stat->period->endAfter($stat->starts_on)->greaterThan($from->startOfDay()))

@@ -21,14 +21,14 @@ final class UsageTracking extends Component
         $this->usage_tracking = $this->user()->allowsUsageTracking();
     }
 
-    public function save(UnlinkPageViews $unlink): void
+    public function save(UnlinkPageViews $unlinker): void
     {
         $user = $this->user();
 
-        $user->forceFill(['usage_tracking_opted_out' => ! $this->usage_tracking])->save();
+        $user->forceFill(['usage_tracking_opted_out' => ! $this->usage_tracking])->saveOrFail();
 
         if (! $this->usage_tracking) {
-            $unlink($user);
+            $unlinker($user);
         }
 
         Flux::toast(variant: 'success', text: __('Saved.'));

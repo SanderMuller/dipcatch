@@ -115,6 +115,10 @@ parameters:
     # more info at https://phpstan.org/user-guide/rule-levels
     level: max
 
+    # An application: no code outside this repository calls or extends these classes, so a return type
+    # wider than any path returns is reported.
+    projectType: closed
+
     strictRules:
         allRules: false
 

@@ -82,7 +82,7 @@ final readonly class LidlShelfPrice
      */
     private static function words(string $name): array
     {
-        return preg_split('/[^\p{L}]+/u', mb_strtolower($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        return preg_split('/[^\p{L}]+/u', mb_strtolower($name), flags: PREG_SPLIT_NO_EMPTY) ?: [];
     }
 
     /**
