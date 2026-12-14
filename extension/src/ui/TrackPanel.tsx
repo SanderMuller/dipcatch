@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { PagePreview, ProductSummary } from '../api/types';
+import type { LocalProduct } from '../detect/product';
 import { config } from '../shared/config';
 import { errorText, formatAmount, formatPrice, t } from '../shared/i18n';
-import { Actions, Body, Button, Heading, ProductRow, Thumb } from './components';
+import { Actions, Body, Button, Framed, Heading, ItemRow, ProductRow, TrackingPill } from './components';
 import { useFocusRescue } from './focus';
 import { TrackFlow, type FlowState, type Sender } from './flow';
 
@@ -10,7 +11,20 @@ interface TrackPanelProps {
     url: string;
     sender: Sender;
     openUrl: (url: string) => void;
+    /** Whether the page shows a product, by its own data or by the shop's product address; null when nothing checked it. */
+    pageHasProduct?: boolean | null;
+    /** The product as the page states it, shown until DipCatch's first answer. */
+    localPage?: LocalProduct | null;
+    onSaved?: () => void;
+    onSignedIn?: () => void;
 }
+
+/**
+ * Failures that, on a page with no product data, mean the page holds no
+ * product: a shop's home page that has no price, or that the shop does not
+ * serve to readers while its product pages are fine (bol.com).
+ */
+const NO_PRODUCT_CODES = new Set(['page_unreadable', 'shop_refuses_reading']);
 
 /**
  * Track the page at `url`: the same steps in the toolbar popup and in the
@@ -25,22 +39,47 @@ export function TrackPanel(props: TrackPanelProps) {
     }, [flow]);
 
     const container = useFocusRescue<HTMLDivElement>(state);
+    const [answered, setAnswered] = useState(false);
+
+    useEffect(() => {
+        if (state.kind !== 'loading') {
+            setAnswered(true);
+        }
+
+        if (state.kind === 'saved') {
+            props.onSaved?.();
+        }
+    }, [state.kind]);
 
     return (
         <div ref={container} tabIndex={-1} class="space-y-3 outline-none" aria-live="polite">
-            <StateView state={state} flow={flow} openUrl={props.openUrl} />
+            <StateView state={state} flow={flow} openUrl={props.openUrl} pageHasProduct={props.pageHasProduct ?? null} onSignedIn={props.onSignedIn} localPage={answered ? null : props.localPage ?? null} />
         </div>
     );
 }
 
-function StateView(props: { state: FlowState; flow: TrackFlow; openUrl: (url: string) => void }) {
-    const { state, flow, openUrl } = props;
+function StateView(props: { state: FlowState; flow: TrackFlow; openUrl: (url: string) => void; pageHasProduct: boolean | null; onSignedIn?: () => void; localPage: LocalProduct | null }) {
+    const { state, flow, openUrl, localPage } = props;
 
     switch (state.kind) {
         case 'loading':
+            if (localPage !== null && localPage.title !== null) {
+                return (
+                    <div class="space-y-3" role="status">
+                        <Framed>
+                            <ItemRow image={localPage.image} title={localPage.title} price={formatPrice(localPage.price, localPage.currency)} meta={state.shop} lang={localPage.lang} />
+                        </Framed>
+                        <p class="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
+                            <span aria-hidden="true" class="size-3.5 animate-spin rounded-full border-2 border-solid border-zinc-300 border-t-zinc-700 motion-reduce:animate-none dark:border-zinc-600 dark:border-t-zinc-200" />
+                            {t('checkingWithDipCatch')}
+                        </p>
+                    </div>
+                );
+            }
+
             return (
                 <div class="flex items-center gap-3" role="status">
-                    <div class="size-12 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800" />
+                    <div class="size-14 shrink-0 animate-pulse rounded-xl bg-amber-100/70 dark:bg-zinc-800" />
                     <Body>{t('loading', [state.shop ?? ''])}</Body>
                 </div>
             );
@@ -49,7 +88,7 @@ function StateView(props: { state: FlowState; flow: TrackFlow; openUrl: (url: st
                 <>
                     <Body>{state.failed ? t('signInFailed') : t('signedOutBody')}</Body>
                     <Actions>
-                        <Button onClick={() => void flow.signIn()}>{state.failed ? t('tryAgain') : t('signIn')}</Button>
+                        <Button onClick={() => void flow.signIn().then(() => flow.state.kind !== 'signedOut' && props.onSignedIn?.())}>{state.failed ? t('tryAgain') : t('signIn')}</Button>
                     </Actions>
                 </>
             );
@@ -59,12 +98,12 @@ function StateView(props: { state: FlowState; flow: TrackFlow; openUrl: (url: st
             return (
                 <>
                     <Heading>{t('variantHeading')}</Heading>
-                    <ul class="space-y-1">
+                    <ul class="space-y-2">
                         {state.variants.map((variant) => (
                             <li key={variant.key}>
-                                <button type="button" class="w-full rounded-lg px-3 py-2 text-left text-sm ring-1 ring-zinc-200 hover:bg-zinc-50 dark:ring-zinc-700 dark:hover:bg-zinc-800" onClick={() => void flow.chooseVariant(variant.key, state.productId)}>
+                                <button type="button" class="w-full rounded-xl bg-white/60 px-3 py-2 text-left text-sm font-medium ring-1 ring-line hover:bg-white dark:bg-zinc-900 dark:hover:bg-zinc-800" onClick={() => void flow.chooseVariant(variant.key, state.productId)}>
                                     {variant.title ?? variant.key}
-                                    {variant.price !== null ? <span class="text-zinc-500 dark:text-zinc-400"> · {variant.price}</span> : null}
+                                    {variant.price !== null ? <span class="font-normal text-zinc-500 tabular-nums dark:text-zinc-400"> · {variant.price}</span> : null}
                                 </button>
                             </li>
                         ))}
@@ -76,8 +115,11 @@ function StateView(props: { state: FlowState; flow: TrackFlow; openUrl: (url: st
         case 'saved':
             return (
                 <>
-                    <Heading>{t('savedHeading')}</Heading>
-                    <ProductRow product={state.product} />
+                    <div class="flex items-center gap-2">
+                        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" class="size-5 shrink-0 text-savings-strong"><path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.86-9.86a.75.75 0 0 0-1.22-.88l-3.24 4.5-1.6-1.6a.75.75 0 1 0-1.06 1.06l2.22 2.22a.75.75 0 0 0 1.14-.09l3.76-5.21Z" clip-rule="evenodd" /></svg>
+                        <Heading>{t('savedHeading')}</Heading>
+                    </div>
+                    <Framed><ProductRow product={state.product} /></Framed>
                     <Body>{t('savedBody')}</Body>
                     <Actions>
                         <Button onClick={() => openUrl(state.product.next_steps_url)}>{t('findMoreShops')}</Button>
@@ -86,7 +128,9 @@ function StateView(props: { state: FlowState; flow: TrackFlow; openUrl: (url: st
                 </>
             );
         case 'error':
-            return <ErrorView state={state} flow={flow} openUrl={openUrl} />;
+            return props.pageHasProduct === false && state.productId === null && NO_PRODUCT_CODES.has(state.error.code)
+                ? <Body>{t('noProductOnPage')}</Body>
+                : <ErrorView state={state} flow={flow} openUrl={openUrl} />;
     }
 }
 
@@ -99,13 +143,7 @@ function PreviewView(props: { preview: PagePreview; flow: TrackFlow; openUrl: (u
     const draft = preview.draft;
 
     const pageRow = page === null ? null : (
-        <div class="flex items-center gap-3">
-            <Thumb src={page.image_url} />
-            <div class="min-w-0">
-                <p class="truncate text-sm font-medium text-zinc-900 dark:text-zinc-50">{page.title}</p>
-                <p class="text-xs text-zinc-500 dark:text-zinc-400">{[price, page.shop].filter(Boolean).join(' · ')}</p>
-            </div>
-        </div>
+        <Framed><ItemRow image={page.image_url} title={page.title} price={price} meta={page.shop} /></Framed>
     );
 
     if (preview.match.kind === 'tracked') {
@@ -113,8 +151,15 @@ function PreviewView(props: { preview: PagePreview; flow: TrackFlow; openUrl: (u
 
         return (
             <>
-                <Heading>{t('trackedHeading')}</Heading>
-                {preview.match.products.map((product) => <ProductRow key={product.id} product={product} />)}
+                <div class="flex items-start justify-between gap-3">
+                    <Heading>{t('trackedHeading')}</Heading>
+                    <TrackingPill />
+                </div>
+                <Framed>
+                    <div class="space-y-3">
+                        {preview.match.products.map((product) => <ProductRow key={product.id} product={product} />)}
+                    </div>
+                </Framed>
                 {first !== undefined ? (
                     <Actions>
                         <Button onClick={() => openUrl(first.url)}>{t('openInDipCatch')}</Button>
@@ -148,13 +193,13 @@ function PreviewView(props: { preview: PagePreview; flow: TrackFlow; openUrl: (u
                 <fieldset class="space-y-2">
                     <legend class="sr-only">{t('chooseHeading')}</legend>
                     {preview.match.products.map((product) => (
-                        <label key={product.id} class="flex cursor-pointer items-center gap-2 rounded-lg p-2 ring-1 ring-zinc-200 has-[:checked]:ring-2 has-[:checked]:ring-brand dark:ring-zinc-700">
-                            <input type="radio" name="dipcatch-choice" value={product.id} checked={choice === product.id} onChange={() => setChoice(product.id)} />
+                        <label key={product.id} class="flex cursor-pointer items-center gap-3 rounded-xl bg-white/60 p-2.5 ring-1 ring-line has-[:checked]:bg-white has-[:checked]:ring-2 has-[:checked]:ring-zinc-800 dark:bg-zinc-900 dark:has-[:checked]:ring-white">
+                            <input type="radio" class="accent-zinc-800 dark:accent-white" name="dipcatch-choice" value={product.id} checked={choice === product.id} onChange={() => setChoice(product.id)} />
                             <ProductRow product={product} />
                         </label>
                     ))}
-                    <label class="flex cursor-pointer items-center gap-2 rounded-lg p-2 ring-1 ring-zinc-200 has-[:checked]:ring-2 has-[:checked]:ring-brand dark:ring-zinc-700">
-                        <input type="radio" name="dipcatch-choice" value="new" checked={choice === 'new'} onChange={() => setChoice('new')} />
+                    <label class="flex cursor-pointer items-center gap-3 rounded-xl bg-white/60 p-2.5 ring-1 ring-line has-[:checked]:bg-white has-[:checked]:ring-2 has-[:checked]:ring-zinc-800 dark:bg-zinc-900 dark:has-[:checked]:ring-white">
+                        <input type="radio" class="accent-zinc-800 dark:accent-white" name="dipcatch-choice" value="new" checked={choice === 'new'} onChange={() => setChoice('new')} />
                         <span class="text-sm font-medium">{t('newProduct')}</span>
                     </label>
                 </fieldset>
@@ -180,9 +225,9 @@ function PreviewView(props: { preview: PagePreview; flow: TrackFlow; openUrl: (u
         <>
             <Heading>{t('noneHeading')}</Heading>
             {pageRow}
-            <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-300">
+            <label class="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
                 {t('titleLabel')}
-                <input type="text" class="mt-1 block w-full rounded-lg px-3 py-2 text-sm ring-1 ring-zinc-500 dark:bg-zinc-900 dark:ring-zinc-400" value={title} maxLength={255} onInput={(event) => setTitle(event.currentTarget.value)} />
+                <input type="text" class="mt-1.5 block w-full rounded-lg bg-white px-3 py-2 text-sm text-zinc-900 shadow-xs ring-1 ring-zinc-500 outline-none focus:ring-2 focus:ring-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:ring-zinc-400 dark:focus:ring-white" value={title} maxLength={255} onInput={(event) => setTitle(event.currentTarget.value)} />
             </label>
             <Actions>
                 {draft !== null ? (
@@ -221,9 +266,9 @@ function NotesView(props: { state: Extract<FlowState, { kind: 'notes' }>; flow: 
     return (
         <>
             <Heading>{t('notesHeading')}</Heading>
-            <ProductRow product={shop.product} />
+            <Framed><ProductRow product={shop.product} /></Framed>
             <Body>{[shop.page.title, formatPrice(shop.page.price, shop.page.currency)].filter((part) => part !== null && part !== '').join(' · ')}</Body>
-            <ul class="list-disc space-y-1 pl-5 text-sm text-zinc-700 dark:text-zinc-200">
+            <ul class="list-disc space-y-1 rounded-xl bg-soft-yellow/50 py-3 pr-3 pl-8 text-sm text-zinc-800 ring-1 ring-amber-200 dark:bg-soft-yellow dark:text-zinc-100 dark:ring-amber-900/60">
                 {lines.map((line) => <li key={line}>{line}</li>)}
             </ul>
             <Actions>
@@ -250,7 +295,7 @@ function ErrorView(props: { state: Extract<FlowState, { kind: 'error' }>; flow: 
     }, [waiting, error.retryAfter]);
 
     const leads = Array.isArray(error.details.leads) ? (error.details.leads as Array<{ shop?: string; host: string }>) : [];
-    const retry = () => void (productId === null ? flow.preview() : flow.addTo(productId));
+    const retry = () => void (productId === null ? flow.retryPreview() : flow.addTo(productId));
 
     return (
         <>

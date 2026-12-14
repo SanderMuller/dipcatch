@@ -1,4 +1,5 @@
-import { watchNavigation } from '../src/content/watch';
+import { isProductPage } from '../src/detect/product';
+import { watchForProduct, watchNavigation } from '../src/content/watch';
 
 describe('single-page navigation', () => {
     beforeEach(() => {
@@ -49,5 +50,69 @@ describe('single-page navigation', () => {
         await vi.advanceTimersByTimeAsync(600);
         expect(onChange).toHaveBeenCalledTimes(1);
         stop();
+    });
+});
+
+describe('product data that arrives late', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        document.head.innerHTML = '';
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    const addProduct = () => {
+        const script = document.createElement('script');
+        script.type = 'application/ld+json';
+        script.textContent = '{"@type":"Product","offers":{"price":"1"}}';
+        document.head.appendChild(script);
+    };
+
+    it('calls once when the shop adds product data', async () => {
+        const onFound = vi.fn();
+        watchForProduct(document, isProductPage, onFound);
+
+        addProduct();
+        await vi.advanceTimersByTimeAsync(400);
+        addProduct();
+        await vi.advanceTimersByTimeAsync(400);
+
+        expect(onFound).toHaveBeenCalledTimes(1);
+    });
+
+    it('finds data the shop added before the watch started', async () => {
+        const onFound = vi.fn();
+        addProduct();
+        watchForProduct(document, isProductPage, onFound);
+
+        await vi.advanceTimersByTimeAsync(400);
+
+        expect(onFound).toHaveBeenCalledTimes(1);
+    });
+
+    it('notices a shop that changes an existing tag to say product', async () => {
+        const onFound = vi.fn();
+        document.head.innerHTML = '<meta property="og:type" content="website"><meta property="product:price:amount" content="9.99">';
+        watchForProduct(document, isProductPage, onFound);
+        await vi.advanceTimersByTimeAsync(400);
+        expect(onFound).not.toHaveBeenCalled();
+
+        document.head.querySelector('meta[property="og:type"]')!.setAttribute('content', 'product');
+        await vi.advanceTimersByTimeAsync(400);
+
+        expect(onFound).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives up after a while', async () => {
+        const onFound = vi.fn();
+        watchForProduct(document, isProductPage, onFound);
+
+        await vi.advanceTimersByTimeAsync(11_000);
+        addProduct();
+        await vi.advanceTimersByTimeAsync(400);
+
+        expect(onFound).not.toHaveBeenCalled();
     });
 });

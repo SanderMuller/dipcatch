@@ -14,7 +14,10 @@
     --text-sm--line-height: 20px;
     --text-base: 16px;
     --text-base--line-height: 24px;
+    --radius-md: 6px;
     --radius-lg: 8px;
+    --radius-xl: 12px;
+    --radius-2xl: 16px;
 }
 
 :host {
@@ -27,7 +30,9 @@
     --tw-ring-offset-width: 0px;
     --tw-ring-offset-color: #fff;
     --tw-ring-inset: ;
-    font-family: ui-sans-serif, system-ui, sans-serif;
+    /* Tailwind sets this through @property, which a shadow root ignores: without it a focus outline has no style. */
+    --tw-outline-style: solid;
+    font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.5;
 }

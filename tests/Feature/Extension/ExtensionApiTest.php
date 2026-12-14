@@ -6,6 +6,7 @@ use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Passport\AccessToken;
@@ -84,6 +85,64 @@ test('tracked lists only the users own shops on the normalised host', function (
         ->assertJsonPath('pages.0.path', '/p/1')
         ->assertJsonPath('pages.0.query', 'color=red');
 });
+
+test('shops lists every host DipCatch reads, the same for every user', function (): void {
+    extensionUser();
+
+    $hosts = $this->getJson('/api/extension/v1/shops')
+        ->assertOk()
+        ->collect('hosts');
+
+    expect($hosts->all())
+        ->toContain('dirk.nl', 'ah.nl', 'amazon.de', 'zooplus.de')
+        ->not->toContain('www.dirk.nl')
+        ->toBe($hosts->unique()->values()->all());
+});
+
+test('shops gives the product path patterns the extension tests too, for shops whose pages carry no structured data', function (): void {
+    extensionUser();
+
+    $patterns = $this->getJson('/api/extension/v1/shops')->assertOk()->collect('product_paths');
+
+    expect($patterns)->not->toHaveKey('dirk.nl')
+        ->and($patterns->get('amazon.de'))->toBe($patterns->get('amazon.nl'));
+
+    foreach (extensionProductPathCases() as $host => $case) {
+        expect($patterns->get($host))->toBe($case['pattern']);
+
+        foreach ($case['matches'] as $path) {
+            expect(preg_match('~' . $case['pattern'] . '~', $path))->toBe(1, "{$host}{$path} should be a product page");
+        }
+
+        foreach ($case['misses'] as $path) {
+            expect(preg_match('~' . $case['pattern'] . '~', $path))->toBe(0, "{$host}{$path} should not be a product page");
+        }
+    }
+});
+
+/**
+ * The product-path cases that the extension's knownShops test runs through JavaScript too.
+ *
+ * @return array<string, array{pattern: string, matches: list<string>, misses: list<string>}>
+ */
+function extensionProductPathCases(): array
+{
+    $cases = [];
+
+    foreach (File::json(base_path('tests/Fixtures/extension/product-paths.json')) as $host => $case) {
+        if (! is_string($host) || ! is_array($case) || ! is_string($case['pattern'] ?? null) || ! is_array($case['matches'] ?? null) || ! is_array($case['misses'] ?? null)) {
+            throw new UnexpectedValueException('A product-path case needs a pattern, matches and misses.');
+        }
+
+        $cases[$host] = [
+            'pattern' => $case['pattern'],
+            'matches' => array_values(array_filter($case['matches'], is_string(...))),
+            'misses' => array_values(array_filter($case['misses'], is_string(...))),
+        ];
+    }
+
+    return $cases;
+}
 
 test('previewing a new page returns the page, no match and a draft that creates the product', function (): void {
     Http::fake(fakeJsonLdOffer());

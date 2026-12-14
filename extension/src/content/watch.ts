@@ -55,3 +55,38 @@ export function watchNavigation(win: Window, onChange: () => void, debounceMs = 
         win.removeEventListener('click', wake, { capture: true });
     };
 }
+
+/**
+ * Calls `onFound` once when `isProduct` turns true: a shop that renders in
+ * the browser may add its product data after the first check. Gives up after
+ * `giveUpAfterMs`, so a page that never shows a product costs nothing later.
+ */
+export function watchForProduct(doc: Document, isProduct: (doc: Document) => boolean, onFound: () => void, debounceMs = 300, giveUpAfterMs = 10_000): () => void {
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+
+    const check = (): void => {
+        clearTimeout(debounce);
+        debounce = setTimeout(() => {
+            if (isProduct(doc)) {
+                stop();
+                onFound();
+            }
+        }, debounceMs);
+    };
+
+    const observer = new MutationObserver(check);
+
+    const giveUp = setTimeout(() => stop(), giveUpAfterMs);
+
+    function stop(): void {
+        observer.disconnect();
+        clearTimeout(debounce);
+        clearTimeout(giveUp);
+    }
+
+    observer.observe(doc.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['content', 'property', 'itemprop', 'itemtype'] });
+    // Data the shop added while the first answer was on its way.
+    check();
+
+    return stop;
+}

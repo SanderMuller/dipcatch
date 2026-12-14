@@ -1,17 +1,80 @@
-import { TrackFlow } from '../src/ui/flow';
+import { TrackFlow, type Sender } from '../src/ui/flow';
 import { apiError, fakeSender, page, preview, product, shopPreview, signedIn } from './fakes';
 
 const URL = 'https://www.shop.test/p/1';
 
 describe('TrackFlow', () => {
-    it('asks a signed-out user to sign in, without reading the page', async () => {
-        const sender = fakeSender({ 'auth:status': [{ signedIn: false, account: null }] });
+    it('asks a signed-out user to sign in when the read comes back unauthenticated', async () => {
+        const sender = fakeSender({ 'auth:status': [{ signedIn: false, account: null }], 'api:previewPage': [apiError('unauthenticated', ['sign_in'])] });
         const flow = new TrackFlow(URL, sender);
 
         await flow.start();
 
         expect(flow.state).toEqual({ kind: 'signedOut', failed: false });
-        expect(sender.calls.map((call) => call.type)).toEqual(['auth:status']);
+    });
+
+    it('asks for sign-in when the server refused the session, whatever answer came first', async () => {
+        let answerStatus: (value: { signedIn: boolean; account: null }) => void = () => undefined;
+        const sender = (async (type: string) => {
+            if (type === 'auth:status') {
+                return new Promise((resolve) => {
+                    answerStatus = resolve;
+                });
+            }
+
+            return preview('none');
+        }) as unknown as Sender;
+        const flow = new TrackFlow(URL, sender);
+
+        await flow.start();
+        expect(flow.state.kind).toBe('preview');
+
+        answerStatus({ signedIn: false, account: null });
+        await vi.waitFor(() => expect(flow.state).toEqual({ kind: 'signedOut', failed: false }));
+    });
+
+    it('keeps the sign-in step when the page read answers after the refusal', async () => {
+        let answerPreview: (value: unknown) => void = () => undefined;
+        const sender = (async (type: string) => {
+            if (type === 'auth:status') {
+                return { signedIn: false, account: null };
+            }
+
+            return new Promise((resolve) => {
+                answerPreview = resolve;
+            });
+        }) as unknown as Sender;
+        const flow = new TrackFlow(URL, sender);
+
+        const started = flow.start();
+        await vi.waitFor(() => expect(flow.state).toEqual({ kind: 'signedOut', failed: false }));
+        answerPreview(preview('none'));
+        await started;
+
+        expect(flow.state).toEqual({ kind: 'signedOut', failed: false });
+    });
+
+    it('starts the page read without waiting for the account', async () => {
+        let answerStatus: (value: { signedIn: boolean; account: null }) => void = () => undefined;
+        const calls: string[] = [];
+        const sender = (async (type: string) => {
+            calls.push(type);
+
+            if (type === 'auth:status') {
+                return new Promise((resolve) => {
+                    answerStatus = resolve;
+                });
+            }
+
+            return preview('none');
+        }) as unknown as Sender;
+        const flow = new TrackFlow(URL, sender);
+
+        await flow.start();
+
+        expect(calls).toEqual(['auth:status', 'api:previewPage']);
+        expect(flow.state.kind).toBe('preview');
+        answerStatus({ signedIn: true, account: null });
     });
 
     it('shows a failed sign-in with a way to try again', async () => {
@@ -142,7 +205,7 @@ describe('TrackFlow', () => {
         await flow.start();
         await flow.trackAsNew('draft-new', null);
 
-        expect(sender.calls.filter((call) => call.type === 'api:previewPage')).toHaveLength(2);
+        expect(sender.calls.filter((call) => call.type === 'api:previewPage').map((call) => (call.payload as { fresh: boolean }).fresh)).toEqual([false, true]);
         expect(flow.state.kind).toBe('preview');
 
         await flow.trackAsNew('draft-new', null);
@@ -162,7 +225,7 @@ describe('TrackFlow', () => {
 
         await flow.chooseVariant('red', null);
 
-        expect(sender.calls.at(-1)).toEqual({ type: 'api:previewPage', payload: { url: URL, variantKey: 'red' } });
+        expect(sender.calls.at(-1)).toEqual({ type: 'api:previewPage', payload: { url: URL, variantKey: 'red', fresh: false } });
         expect(flow.state.kind).toBe('preview');
     });
 

@@ -4,6 +4,8 @@ import { ApiClient } from '../api/client';
 import { accessToken } from '../auth/session';
 import { createHandlers, dispatch } from '../background/handlers';
 import { HostCache } from '../background/hostCache';
+import { KnownShops } from '../background/knownShops';
+import { PreviewCache } from '../background/previewCache';
 import { CONTENT_SCRIPT_FILE, syncPageScript as syncPageScriptWith } from '../background/pageScript';
 import { config } from '../shared/config';
 import { t } from '../shared/i18n';
@@ -14,6 +16,7 @@ const MENU_ID = 'dipcatch-track-page';
 export default defineBackground(() => {
     const api = new ApiClient(config.apiUrl, (force) => accessToken(force));
     const hosts = new HostCache();
+    const knownShops = new KnownShops(api);
 
     const syncPageScript = (): Promise<void> => syncPageScriptWith(config.apiUrl);
 
@@ -33,6 +36,8 @@ export default defineBackground(() => {
     const handlers = createHandlers({
         api,
         hosts,
+        knownShops,
+        previews: new PreviewCache(),
         setBadge,
         onPageAccessChanged: async () => {
             await syncPageScript();
@@ -50,7 +55,7 @@ export default defineBackground(() => {
         }
 
         // The page script runs inside a shop's page: it gets only what the
-        // button and the panel need.
+        // handle and the drawer need.
         const fromPage = !(sender.url ?? '').startsWith(browser.runtime.getURL('/'));
 
         if (fromPage && !PAGE_MESSAGES.has(message.type)) {
@@ -66,6 +71,7 @@ export default defineBackground(() => {
             title: t('contextMenuTrack'),
             contexts: ['page'],
         }));
+        void knownShops.expire().then(() => knownShops.refreshIfStale());
     });
 
     browser.contextMenus.onClicked.addListener((info, tab) => {

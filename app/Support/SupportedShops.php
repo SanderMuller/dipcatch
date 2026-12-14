@@ -5,6 +5,7 @@ namespace App\Support;
 use App\PriceAdapters\Hosts\HostUrl;
 use App\PriceAdapters\Hosts\StructuredDataHostAdapter;
 use App\PriceAdapters\OwnsHosts;
+use App\PriceAdapters\RecognisesProductPaths;
 
 /**
  * Shops with a dedicated adapter or data source: the host, the favicon, the
@@ -46,6 +47,50 @@ final readonly class SupportedShops
     public static function highlights(): array
     {
         return self::pick(config('site.highlight_hosts'));
+    }
+
+    /**
+     * Every host DipCatch has a reader for: every supported shop, those read
+     * from page data included, plus each host an adapter owns (such as the
+     * other Amazon and zooplus country sites). Normalized, without `www.`, sorted.
+     *
+     * @return list<string>
+     */
+    public static function hostsWithReader(): array
+    {
+        $hosts = array_column(self::rows(), 'host');
+
+        foreach (self::hostOwners() as $adapter) {
+            $hosts = [...$hosts, ...$adapter->ownedHosts()];
+        }
+
+        $hosts = array_values(array_unique($hosts));
+        sort($hosts);
+
+        return $hosts;
+    }
+
+    /**
+     * For each host whose product pages carry no structured data, the path
+     * pattern that marks a product page ({@see RecognisesProductPaths}).
+     *
+     * @return array<string, string>
+     */
+    public static function productPathPatterns(): array
+    {
+        $patterns = [];
+
+        foreach (self::hostOwners() as $adapter) {
+            if ($adapter instanceof RecognisesProductPaths) {
+                foreach ($adapter->ownedHosts() as $host) {
+                    $patterns[$host] ??= $adapter->productPathPattern();
+                }
+            }
+        }
+
+        ksort($patterns);
+
+        return $patterns;
     }
 
     /**
@@ -125,6 +170,24 @@ final readonly class SupportedShops
      */
     private static function readsFromPageData(string $host): bool
     {
+        foreach (self::hostOwners() as $adapter) {
+            if (HostUrl::matchesAny("https://{$host}/", $adapter->ownedHosts())) {
+                return $adapter instanceof StructuredDataHostAdapter;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The configured adapters written for particular shops, in chain order.
+     *
+     * @return list<OwnsHosts>
+     */
+    private static function hostOwners(): array
+    {
+        $owners = [];
+
         foreach (config()->array('dipcatch.adapters') as $class) {
             if (! is_string($class) || ! is_subclass_of($class, OwnsHosts::class)) {
                 continue;
@@ -132,12 +195,12 @@ final readonly class SupportedShops
 
             $adapter = app($class);
 
-            if ($adapter instanceof OwnsHosts && HostUrl::matchesAny("https://{$host}/", $adapter->ownedHosts())) {
-                return $adapter instanceof StructuredDataHostAdapter;
+            if ($adapter instanceof OwnsHosts) {
+                $owners[] = $adapter;
             }
         }
 
-        return false;
+        return $owners;
     }
 
     /**

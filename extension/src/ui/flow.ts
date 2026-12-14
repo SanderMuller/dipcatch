@@ -30,6 +30,9 @@ export class TrackFlow {
     /** The page the last page preview showed, to tell whether the shop preview changed it. */
     private previewedPage: PageSummary | null = null;
 
+    /** Only the latest page read may change the state. */
+    private reads = 0;
+
     private variantKey: string | null = null;
 
     private retriedDraft = false;
@@ -42,15 +45,28 @@ export class TrackFlow {
         this.state = { kind: 'loading', shop: TrackFlow.hostOf(url) };
     }
 
+    /**
+     * The page read starts at once. The account only fills a few error
+     * screens, so it loads beside the read rather than before it; signed out,
+     * the read comes back `unauthenticated` without a network call.
+     */
     async start(): Promise<void> {
-        const status = await this.sendMessage('auth:status', {});
-        this.account = status.account;
+        void this.sendMessage('auth:status', {}).then((status) => {
+            this.account = status.account;
 
-        if (!status.signedIn) {
-            this.set({ kind: 'signedOut', failed: false });
+            // The server refused the session: a stored answer must not stay
+            // on screen, and a read still on its way must not replace this.
+            if (!status.signedIn && this.state.kind !== 'signedOut') {
+                this.reads++;
+                this.set({ kind: 'signedOut', failed: false });
 
-            return;
-        }
+                return;
+            }
+
+            if (this.state.kind === 'error') {
+                this.set({ ...this.state });
+            }
+        }).catch(() => undefined);
 
         await this.preview();
     }
@@ -68,17 +84,27 @@ export class TrackFlow {
         await this.preview();
     }
 
-    async preview(variantKey: string | null = this.variantKey): Promise<void> {
+    async preview(variantKey: string | null = this.variantKey, fresh = false): Promise<void> {
+        const read = ++this.reads;
         this.variantKey = variantKey;
         this.set({ kind: 'loading', shop: TrackFlow.hostOf(this.url) });
 
         try {
-            const preview = await this.sendMessage('api:previewPage', { url: this.url, variantKey });
-            this.previewedPage = preview.page;
-            this.set({ kind: 'preview', preview });
+            const preview = await this.sendMessage('api:previewPage', { url: this.url, variantKey, fresh });
+
+            if (read === this.reads) {
+                this.previewedPage = preview.page;
+                this.set({ kind: 'preview', preview });
+            }
         } catch (error) {
-            await this.fail(error, null, () => this.preview(variantKey));
+            if (read === this.reads) {
+                await this.fail(error, null, () => this.preview(variantKey, true));
+            }
         }
+    }
+
+    retryPreview(): Promise<void> {
+        return this.preview(this.variantKey, true);
     }
 
     async trackAsNew(draft: string, title: string | null): Promise<void> {
@@ -88,7 +114,7 @@ export class TrackFlow {
             const product = await this.sendMessage('api:storeProduct', { draft, title, host: TrackFlow.hostOf(this.url) });
             this.set({ kind: 'saved', product });
         } catch (error) {
-            await this.fail(error, null, () => this.preview());
+            await this.fail(error, null, () => this.retryPreview());
         }
     }
 

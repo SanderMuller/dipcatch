@@ -1,0 +1,31 @@
+{
+    "amazon.nl": {
+        "pattern": "^/(?:[^/]+/)?(?:dp|gp/product|gp/aw/d)/[A-Z0-9]{10}(?:/|$)",
+        "matches": [
+            "/Lichtsnoer-lichtketting-kerstdecoratie/dp/B000KNFE9E",
+            "/HP-100-Muis-Bedraad-Zwart/dp/B08X5KM71D/ref=pd_sbs_d_sccl_1_3/257-0855239-6505501",
+            "/dp/B000KNFE9E",
+            "/gp/product/B000KNFE9E",
+            "/gp/aw/d/B000KNFE9E"
+        ],
+        "misses": [
+            "/",
+            "/s",
+            "/gp/cart/view.html",
+            "/stores/page/ABC",
+            "/dp/B000KNFE9"
+        ]
+    },
+    "zooplus.nl": {
+        "pattern": "^/shop/.+/[0-9]+/?$",
+        "matches": [
+            "/shop/honden/eukanuba/2385221",
+            "/shop/katten/kattenvoer/feliway/123456/"
+        ],
+        "misses": [
+            "/",
+            "/shop/katten/verzorging/huisapotheek",
+            "/shop"
+        ]
+    }
+}

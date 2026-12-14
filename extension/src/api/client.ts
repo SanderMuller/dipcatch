@@ -28,6 +28,10 @@ export class ApiClient {
         return this.request('GET', `tracked?${new URLSearchParams({ host }).toString()}`);
     }
 
+    knownShops(): Promise<{ hosts: string[]; product_paths: Record<string, string> }> {
+        return this.request('GET', 'shops');
+    }
+
     previewPage(url: string, variantKey: string | null = null): Promise<PagePreview> {
         return this.request('POST', 'pages/preview', { url, variant_key: variantKey });
     }
@@ -92,6 +96,7 @@ export class ApiClient {
                     ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
                 },
                 body: body === undefined ? undefined : JSON.stringify(body),
+                cache: 'no-store',
                 signal: AbortSignal.timeout(TIMEOUT_MS),
             });
         } catch (error) {

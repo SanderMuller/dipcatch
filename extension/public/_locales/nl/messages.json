@@ -25,6 +25,39 @@
     "saveButton": {
         "message": "Bewaar in DipCatch"
     },
+    "handleTracked": {
+        "message": "Je volgt dit in DipCatch"
+    },
+    "handleNoProduct": {
+        "message": "DipCatch: geen product herkend op deze pagina"
+    },
+    "pageAccessOfferTitle": {
+        "message": "DipCatch tonen op winkelpagina's?"
+    },
+    "pageAccessOfferBody": {
+        "message": "DipCatch zet dan een kleine knop \"Bewaar in DipCatch\" aan de rechterrand van productpagina's, zodat je een product in één klik bewaart."
+    },
+    "notNow": {
+        "message": "Niet nu"
+    },
+    "pageAccessOfferLater": {
+        "message": "Je kunt dit later wijzigen bij Instellingen."
+    },
+    "checkingWithDipCatch": {
+        "message": "Controleren bij DipCatch…"
+    },
+    "moveUp": {
+        "message": "Omhoog"
+    },
+    "moveDown": {
+        "message": "Omlaag"
+    },
+    "turnOffEverywhere": {
+        "message": "Uitzetten op alle sites"
+    },
+    "handleMoveHint": {
+        "message": "Sleep hem, of gebruik de pijltjestoetsen, om hem omhoog of omlaag te zetten"
+    },
     "close": {
         "message": "Sluiten"
     },
@@ -60,13 +93,19 @@
     "trackedHeading": {
         "message": "Je volgt deze pagina al"
     },
-    "trackedShops": {
-        "message": "Winkels: $COUNT$",
+    "shopCountOne": {
+        "message": "1 winkel"
+    },
+    "shopCountOther": {
+        "message": "$COUNT$ winkels",
         "placeholders": {
             "count": {
                 "content": "$1"
             }
         }
+    },
+    "trackingPill": {
+        "message": "Volgen"
     },
     "openInDipCatch": {
         "message": "Openen in DipCatch"
@@ -227,8 +266,26 @@
     "pageAccessOff": {
         "message": "Uit"
     },
+    "appearanceTitle": {
+        "message": "Weergave"
+    },
+    "appearanceSite": {
+        "message": "DipCatch"
+    },
+    "appearanceLight": {
+        "message": "Licht"
+    },
+    "appearanceDark": {
+        "message": "Donker"
+    },
+    "appearanceSystem": {
+        "message": "Systeem"
+    },
+    "appearanceHint": {
+        "message": "“DipCatch” volgt de instelling Weergave op de DipCatch-site."
+    },
     "pageAccessDisclosure": {
-        "message": "Als dit aan staat, kijkt DipCatch of de pagina's die je bezoekt producten zijn. Bij een productpagina stuurt het alleen het adres van de winkel (bijvoorbeeld coolblue.nl) naar DipCatch, om te zien of je daar al iets volgt. De pagina zelf gaat pas mee als je klikt."
+        "message": "Als dit aan staat, kijkt DipCatch of de pagina's die je bezoekt producten zijn. Op een productpagina, of een pagina van een winkel die DipCatch leest, stuurt het alleen het adres van de winkel (bijvoorbeeld coolblue.nl) naar DipCatch, om te zien of je daar al iets volgt. De pagina zelf gaat pas mee als je klikt."
     },
     "turnOn": {
         "message": "Aanzetten"
@@ -237,7 +294,7 @@
         "message": "Uitzetten"
     },
     "hiddenSites": {
-        "message": "Sites zonder de knop"
+        "message": "Verborgen op deze sites"
     },
     "noHiddenSites": {
         "message": "Geen"
@@ -246,7 +303,7 @@
         "message": "Weer tonen"
     },
     "hideOnSite": {
-        "message": "Verberg de knop op $HOST$",
+        "message": "Verberg DipCatch op $HOST$",
         "placeholders": {
             "host": {
                 "content": "$1"
@@ -266,5 +323,8 @@
     },
     "privacy": {
         "message": "Privacy"
+    },
+    "noProductOnPage": {
+        "message": "DipCatch kon op deze pagina geen product herkennen."
     }
 }

@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use App\Http\Controllers\Extension\AccountController;
+use App\Http\Controllers\Extension\KnownShopController;
 use App\Http\Controllers\Extension\PageController;
 use App\Http\Controllers\Extension\ProductController;
 use App\Http\Controllers\Extension\ShopController;
@@ -23,6 +24,7 @@ Route::prefix('api/extension/v1')
         Route::delete('token', [AccountController::class, 'destroyToken'])->name('token.destroy');
 
         Route::get('tracked', [PageController::class, 'tracked'])->name('tracked');
+        Route::get('shops', KnownShopController::class)->name('shops');
         Route::post('pages/preview', [PageController::class, 'preview'])->name('pages.preview');
 
         Route::post('products', [ProductController::class, 'store'])->name('products.store');

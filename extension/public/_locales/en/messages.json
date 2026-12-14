@@ -25,6 +25,39 @@
     "saveButton": {
         "message": "Save to DipCatch"
     },
+    "handleTracked": {
+        "message": "Tracked in DipCatch"
+    },
+    "handleNoProduct": {
+        "message": "DipCatch: no product detected on this page"
+    },
+    "pageAccessOfferTitle": {
+        "message": "Show DipCatch on shop pages?"
+    },
+    "pageAccessOfferBody": {
+        "message": "DipCatch then puts a small \"Save to DipCatch\" button on the right edge of product pages, so you can save a product in one click."
+    },
+    "notNow": {
+        "message": "Not now"
+    },
+    "pageAccessOfferLater": {
+        "message": "You can change this later in Settings."
+    },
+    "checkingWithDipCatch": {
+        "message": "Checking with DipCatch…"
+    },
+    "moveUp": {
+        "message": "Move up"
+    },
+    "moveDown": {
+        "message": "Move down"
+    },
+    "turnOffEverywhere": {
+        "message": "Turn off on all sites"
+    },
+    "handleMoveHint": {
+        "message": "Drag it, or use the arrow keys, to move it up or down"
+    },
     "close": {
         "message": "Close"
     },
@@ -60,13 +93,19 @@
     "trackedHeading": {
         "message": "You already track this page"
     },
-    "trackedShops": {
-        "message": "Shops: $COUNT$",
+    "shopCountOne": {
+        "message": "1 shop"
+    },
+    "shopCountOther": {
+        "message": "$COUNT$ shops",
         "placeholders": {
             "count": {
                 "content": "$1"
             }
         }
+    },
+    "trackingPill": {
+        "message": "Tracking"
     },
     "openInDipCatch": {
         "message": "Open in DipCatch"
@@ -227,8 +266,26 @@
     "pageAccessOff": {
         "message": "Off"
     },
+    "appearanceTitle": {
+        "message": "Appearance"
+    },
+    "appearanceSite": {
+        "message": "DipCatch"
+    },
+    "appearanceLight": {
+        "message": "Light"
+    },
+    "appearanceDark": {
+        "message": "Dark"
+    },
+    "appearanceSystem": {
+        "message": "System"
+    },
+    "appearanceHint": {
+        "message": "“DipCatch” follows the Appearance setting on the DipCatch site."
+    },
     "pageAccessDisclosure": {
-        "message": "With this on, DipCatch checks the pages you visit for products. For a product page, it sends only the shop's address (for example coolblue.nl) to DipCatch, to see if you already track something there. It sends the page itself only when you click."
+        "message": "With this on, DipCatch checks the pages you visit for products. On a product page, or any page of a shop DipCatch reads, it sends only the shop's address (for example coolblue.nl) to DipCatch, to see if you already track something there. It sends the page itself only when you click."
     },
     "turnOn": {
         "message": "Turn on"
@@ -237,7 +294,7 @@
         "message": "Turn off"
     },
     "hiddenSites": {
-        "message": "Sites without the button"
+        "message": "Hidden on these sites"
     },
     "noHiddenSites": {
         "message": "None"
@@ -246,7 +303,7 @@
         "message": "Show again"
     },
     "hideOnSite": {
-        "message": "Hide the button on $HOST$",
+        "message": "Hide DipCatch on $HOST$",
         "placeholders": {
             "host": {
                 "content": "$1"
@@ -266,5 +323,8 @@
     },
     "privacy": {
         "message": "Privacy"
+    },
+    "noProductOnPage": {
+        "message": "DipCatch could not detect a product on this page."
     }
 }

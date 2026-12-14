@@ -6,13 +6,14 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
 }
 
 describe('ApiClient', () => {
-    it('sends the bearer token and reads the answer', async () => {
+    it('sends the bearer token past the browser cache and reads the answer', async () => {
         const fetcher = vi.fn(async () => json({ name: 'Alex' }));
         const client = new ApiClient('https://dipcatch.test', async () => 'token-1', fetcher);
 
         await expect(client.me()).resolves.toEqual({ name: 'Alex' });
         expect(fetcher).toHaveBeenCalledWith('https://dipcatch.test/api/extension/v1/me', expect.objectContaining({
             headers: expect.objectContaining({ Authorization: 'Bearer token-1' }),
+            cache: 'no-store',
         }));
     });
 

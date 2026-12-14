@@ -2,7 +2,7 @@ import type { TrackedPage } from '../api/types';
 
 /**
  * Does the open page look like one the user tracks? A hint for the badge
- * only: the server decides when the user clicks.
+ * and the handle's check mark only: the server decides when the user clicks.
  *
  * The path must match after one trailing slash is dropped, and every query
  * parameter of the tracked address must be on the page with the same value.

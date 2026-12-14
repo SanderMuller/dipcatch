@@ -6,6 +6,7 @@ use App\PriceAdapters\AdapterContext;
 use App\PriceAdapters\ExtractionResult;
 use App\PriceAdapters\PageMarkup;
 use App\PriceAdapters\PriceNormalizer;
+use App\PriceAdapters\RecognisesProductPaths;
 use App\PriceAdapters\ShopSnapshot;
 use JsonException;
 use Symfony\Component\DomCrawler\Crawler;
@@ -16,7 +17,7 @@ use Symfony\Component\DomCrawler\Crawler;
  * load. Multiple price containers are tried because Amazon's PDP layout
  * varies by category and TLD.
  */
-final readonly class AmazonAdapter extends HostAdapter
+final readonly class AmazonAdapter extends HostAdapter implements RecognisesProductPaths
 {
     /**
      * Ordered CSS selectors for the buy-box price. Live-price scopes
@@ -41,6 +42,11 @@ final readonly class AmazonAdapter extends HostAdapter
         '#priceblock_dealprice',
         '#priceblock_saleprice',
     ];
+
+    public function productPathPattern(): string
+    {
+        return '^/(?:[^/]+/)?(?:dp|gp/product|gp/aw/d)/[A-Z0-9]{10}(?:/|$)';
+    }
 
     public function key(): string
     {

@@ -6,6 +6,7 @@ use App\PriceAdapters\AdapterContext;
 use App\PriceAdapters\JsonLdOfferPrice;
 use App\PriceAdapters\PageMarkup;
 use App\PriceAdapters\PriceNormalizer;
+use App\PriceAdapters\RecognisesProductPaths;
 use App\PriceAdapters\ShopSnapshot;
 use Symfony\Component\DomCrawler\Crawler;
 
@@ -24,8 +25,14 @@ use Symfony\Component\DomCrawler\Crawler;
  * `?activeVariant=…`) carries a `Variant_activeVariant__<hash>` class on its
  * wrapping price cell.
  */
-final readonly class ZooplusAdapter extends HostAdapter
+final readonly class ZooplusAdapter extends HostAdapter implements RecognisesProductPaths
 {
+    /** A product page ends in its numeric id (`/shop/honden/eukanuba/2385221`); a category page does not. */
+    public function productPathPattern(): string
+    {
+        return '^/shop/.+/[0-9]+/?$';
+    }
+
     public function key(): string
     {
         return 'zooplus';

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { trackedPageFor } from '../src/detect/tracked';
-import { isProductPage } from '../src/detect/product';
+import { isProductPage, productSummary } from '../src/detect/product';
 
 const own = join(__dirname, 'fixtures');
 // The pages the PHP price adapters are tested on: real shops, trimmed.
@@ -18,6 +18,7 @@ const productPages = [
     join(shared, 'variant-names', 'medpets_variants.html'),
     join(own, 'product-microdata.html'),
     join(own, 'product-opengraph.html'),
+    join(own, 'product-no-offer.html'),
 ];
 
 const otherPages = [
@@ -39,9 +40,9 @@ describe('product-page detection', () => {
         expect(isProductPage(documentFrom(path))).toBe(false);
     });
 
-    it('misses a shop that publishes no structured data, so the toolbar button is the way in there', () => {
-        // zooplus renders its product from script data only. The popup still
-        // reads it through the server; only the badge and inline button stay away.
+    it('misses a shop that publishes no structured data, so the known-shop list is the way in there', () => {
+        // zooplus renders its product from script data only. The server reads
+        // it, so its host is on the list of shops that get the handle anyway.
         expect(isProductPage(documentFrom(join(shared, 'scraper', 'zooplus_feliway.html')))).toBe(false);
     });
 
@@ -50,6 +51,62 @@ describe('product-page detection', () => {
             '@context': 'https://schema.org',
             '@graph': [{ '@type': 'WebPage' }, { '@type': 'Product', name: 'X', offers: { '@type': 'AggregateOffer', lowPrice: '9.99' } }],
         })}</script>`, 'text/html');
+
+        expect(isProductPage(doc)).toBe(true);
+    });
+
+    it('reads a price key written with a capital, as Dirk does', () => {
+        const doc = new DOMParser().parseFromString(`<script type="application/ld+json">${JSON.stringify({
+            '@context': 'https://schema.org',
+            '@graph': [
+                { '@type': ['WebPage', 'ItemPage'] },
+                { '@type': 'Product', name: '1 de Beste Halvarine', offers: { '@type': 'Offer', priceCurrency: 'EUR', Price: 0.42 } },
+                // A second product: only the price can mark this a product page.
+                { '@type': 'Product', name: 'Related product' },
+            ],
+        })}</script>`, 'text/html');
+
+        expect(isProductPage(doc)).toBe(true);
+    });
+
+    it('reads types and keys in any spelling', () => {
+        const page = (nodes: unknown[]) => new DOMParser().parseFromString(`<script type="application/ld+json">${JSON.stringify(nodes)}</script>`, 'text/html');
+
+        expect(isProductPage(page([{ '@type': 'https://schema.org/Product', offers: { price: '1.00' } }]))).toBe(true);
+        expect(isProductPage(page([{ '@type': 'schema:Product', offers: { price: '2.00' } }]))).toBe(true);
+        expect(isProductPage(page([{ '@type': 'Product', Offers: { PRICE: '1.00' } }, { '@type': 'Product', name: 'Related product' }]))).toBe(true);
+    });
+
+    it('counts a product group with its variants as one product', () => {
+        const doc = new DOMParser().parseFromString(`<script type="application/ld+json">${JSON.stringify({
+            '@type': 'ProductGroup', name: 'Shirt', hasVariant: [{ '@type': 'Product', name: 'S' }, { '@type': 'Product', name: 'M' }],
+        })}</script>`, 'text/html');
+
+        expect(isProductPage(doc)).toBe(true);
+    });
+
+    it('counts a sold-out group as one product, whatever order the graph lists its variants in', () => {
+        const page = (graph: unknown[]) => new DOMParser().parseFromString(`<script type="application/ld+json">${JSON.stringify({ '@graph': graph })}</script>`, 'text/html');
+        const small = { '@type': 'Product', '@id': '#s', name: 'S' };
+        const medium = { '@type': 'Product', '@id': '#m', name: 'M' };
+        const group = { '@type': 'ProductGroup', name: 'Shirt', hasVariant: [{ '@id': '#s' }, { '@id': '#m' }] };
+
+        expect(isProductPage(page([small, medium, group]))).toBe(true);
+        expect(isProductPage(page([group, small, medium]))).toBe(true);
+        expect(isProductPage(page([{ ...small, isVariantOf: { '@id': '#shirt' } }, { ...medium, isVariantOf: { '@id': '#shirt' } }, { ...group, '@id': '#shirt', hasVariant: undefined }]))).toBe(true);
+    });
+
+    it('counts one product listed twice under the same @id once', () => {
+        const product = { '@type': 'Product', '@id': '#product', name: 'Lamp' };
+        const doc = new DOMParser().parseFromString(`<script type="application/ld+json">${JSON.stringify({
+            '@graph': [{ '@type': 'WebPage', mainEntity: product }, product],
+        })}</script>`, 'text/html');
+
+        expect(isProductPage(doc)).toBe(true);
+    });
+
+    it('reads a single microdata product without a price', () => {
+        const doc = new DOMParser().parseFromString('<div itemscope itemtype="https://schema.org/Product"><h1 itemprop="name">Lamp</h1></div>', 'text/html');
 
         expect(isProductPage(doc)).toBe(true);
     });
@@ -89,3 +146,27 @@ describe('tracked-page hint', () => {
         expect(trackedPageFor(new URL('https://shop.test/p/lamp-2'), pages)).toBeNull();
     });
 });
+
+describe('the product as the page states it', () => {
+    const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+
+    it('reads name, first image and offer price from JSON-LD, a relative image against the page', () => {
+        const doc = parse(`<html lang="nl"><base href="https://shop.example/p/1"><script type="application/ld+json">${JSON.stringify({
+            '@graph': [{ '@type': 'ProductGroup', name: 'Shirt', image: ['/img/shirt.jpg', '/img/back.jpg'], hasVariant: [{ '@type': 'Product', offers: { Price: 19.5, priceCurrency: 'EUR' } }] }],
+        })}</script>`);
+
+        expect(productSummary(doc)).toEqual({ title: 'Shirt', image: 'https://shop.example/img/shirt.jpg', price: '19.5', currency: 'EUR', lang: 'nl' });
+    });
+
+    it('falls back to Open Graph, then to the page heading', () => {
+        expect(productSummary(documentFrom(join(own, 'product-opengraph.html')))).toEqual({ title: 'Lamp', image: null, price: '39.00', currency: 'EUR', lang: null });
+        expect(productSummary(parse('<title>Shop | Lamp</title><h1>  Lamp \n Ranarp </h1>')).title).toBe('Lamp Ranarp');
+    });
+
+    it('never passes on an image address that is not http or https', () => {
+        const doc = parse(`<script type="application/ld+json">${JSON.stringify({ '@type': 'Product', name: 'X', image: 'javascript:alert(1)' })}</script><meta property="og:image" content="data:image/png;base64,AAAA">`);
+
+        expect(productSummary(doc).image).toBeNull();
+    });
+});
+

@@ -113,3 +113,45 @@ test('only the extension client gets the extension scope, and nothing else', fun
     expect(grantedScopes($extension))->toBe([ExtensionScope::NAME])
         ->and(grantedScopes($assistant))->toBe(['mcp:use']);
 });
+
+test('the extension signs in through the consent screen and its token reaches the extension api', function (): void {
+    $redirect = 'https://abc.chromiumapp.org/';
+    $this->artisan('dipcatch:extension-client', ['--redirect' => [$redirect]])->assertSuccessful();
+    $client = Client::query()->sole();
+    Config::set('dipcatch.extension.oauth_client_id', $client->getKey());
+    $verifier = str_repeat('v', 64);
+
+    $consent = $this->actingAs(User::factory()->create())->get('/oauth/authorize?' . http_build_query([
+        'client_id' => $client->getKey(),
+        'redirect_uri' => $redirect,
+        'response_type' => 'code',
+        'scope' => ExtensionScope::NAME,
+        'state' => 'state-1',
+        'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='),
+        'code_challenge_method' => 'S256',
+    ]))->assertOk();
+
+    preg_match('/name="auth_token" value="([^"]+)"/', (string) $consent->getContent(), $authToken);
+
+    $approved = $this->post(route('passport.authorizations.approve'), [
+        'state' => 'state-1',
+        'client_id' => $client->getKey(),
+        'auth_token' => $authToken[1] ?? '',
+    ]);
+
+    parse_str((string) parse_url((string) $approved->headers->get('Location'), PHP_URL_QUERY), $callback);
+    expect($approved->headers->get('Location'))->toStartWith($redirect)
+        ->and($callback['state'] ?? null)->toBe('state-1');
+
+    $token = $this->post('/oauth/token', [
+        'grant_type' => 'authorization_code',
+        'client_id' => $client->getKey(),
+        'redirect_uri' => $redirect,
+        'code_verifier' => $verifier,
+        'code' => $callback['code'] ?? '',
+    ])->assertOk()->json('access_token');
+
+    expect($token)->toBeString();
+    $this->app['auth']->forgetGuards();
+    $this->withToken(is_string($token) ? $token : '')->getJson('/api/extension/v1/me')->assertOk();
+});

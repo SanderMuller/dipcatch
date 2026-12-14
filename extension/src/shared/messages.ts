@@ -11,19 +11,25 @@ export interface MessageMap {
     'auth:status': { request: Record<string, never>; response: { signedIn: boolean; account: Account | null } };
     'auth:signIn': { request: Record<string, never>; response: { account: Account | null } };
     'auth:signOut': { request: Record<string, never>; response: null };
-    'api:previewPage': { request: { url: string; variantKey: string | null }; response: PagePreview };
+    /** `fresh` skips the stored answer: Try again, or a draft that went stale. */
+    'api:previewPage': { request: { url: string; variantKey: string | null; fresh?: boolean }; response: PagePreview };
     'api:storeProduct': { request: { draft: string; title: string | null; host: string | null }; response: ProductSummary };
     'api:previewShop': { request: { productId: string; url: string; variantKey: string | null }; response: ShopPreview };
     'api:storeShop': { request: { productId: string; draft: string; host: string | null }; response: ProductSummary };
     'api:keepAsLink': { request: { productId: string; url: string; host: string | null }; response: ProductSummary };
-    'page:detected': { request: { url: string; isProduct: boolean }; response: { showButton: boolean } };
+    'page:detected': { request: { url: string; isProduct: boolean }; response: { showHandle: boolean; found: boolean } };
+    'page:tracked': { request: { url: string }; response: { tracked: boolean } };
     'settings:pageAccessChanged': { request: { enabled: boolean }; response: null };
     'settings:hideHost': { request: { host: string }; response: null };
+    'settings:pageAccessOff': { request: Record<string, never>; response: null };
 }
 
 export type MessageType = keyof MessageMap;
 
-/** What the page script and its panel may ask; signing out and page access stay with the popup. */
+/**
+ * What the page script and its panel may ask. Signing out and turning page
+ * access on stay with the popup; the handle may only turn page access off.
+ */
 export const PAGE_MESSAGES: ReadonlySet<string> = new Set<MessageType>([
     'auth:status',
     'auth:signIn',
@@ -33,7 +39,9 @@ export const PAGE_MESSAGES: ReadonlySet<string> = new Set<MessageType>([
     'api:storeShop',
     'api:keepAsLink',
     'page:detected',
+    'page:tracked',
     'settings:hideHost',
+    'settings:pageAccessOff',
 ]);
 
 export interface Envelope<T extends MessageType = MessageType> {
