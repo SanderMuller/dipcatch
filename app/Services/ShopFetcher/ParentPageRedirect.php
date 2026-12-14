@@ -3,6 +3,7 @@
 namespace App\Services\ShopFetcher;
 
 use App\Services\ShopFetcher\Exceptions\HttpError;
+use App\Support\SupportedShops;
 use App\Support\UrlNormalizer;
 
 /**
@@ -21,7 +22,7 @@ final readonly class ParentPageRedirect
      */
     public static function refuse(string $finalUrl, string $requested, bool $redirected): void
     {
-        if ($redirected && self::dropsProduct($finalUrl, $requested)) {
+        if ($redirected && self::dropsProduct($finalUrl, $requested) && ! self::landsOnProductPage($finalUrl)) {
             throw new HttpError(404, "Redirected to {$finalUrl}, a page above the one asked for: the shop no longer has it.");
         }
 
@@ -47,6 +48,20 @@ final readonly class ParentPageRedirect
         $hasProductSegment = static fn (string $url): bool => in_array('p', explode('/', (string) parse_url($url, PHP_URL_PATH)), strict: true);
 
         return $hasProductSegment($requested) && ! $hasProductSegment($finalUrl);
+    }
+
+    /**
+     * Whether the shop's own adapter takes `$finalUrl` for a product page.
+     * Amazon redirects `/dp/B00552K0GM/ref=…/257-0855239-6505501` to
+     * `/dp/B00552K0GM`: the session id reads like a product number, and the
+     * ASIN that stays does not (amazon.nl, 2026-12-15).
+     */
+    private static function landsOnProductPage(string $finalUrl): bool
+    {
+        $host = parse_url($finalUrl, PHP_URL_HOST);
+        $pattern = is_string($host) ? (SupportedShops::productPathPatterns()[UrlNormalizer::normalizeHost($host)] ?? null) : null;
+
+        return $pattern !== null && preg_match('~' . $pattern . '~', (string) parse_url($finalUrl, PHP_URL_PATH)) === 1;
     }
 
     /**

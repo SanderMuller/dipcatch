@@ -29,6 +29,12 @@ return [
 
     'entries' => [
         [
+            'date' => '2026-12-15',
+            'category' => 'fix',
+            'title' => 'Amazon links from suggested products work now',
+            'body' => 'Some Amazon links could not be added, such as the one you get after clicking a suggested product. DipCatch now reads them like any other Amazon link.',
+        ],
+        [
             'date' => '2026-11-23',
             'category' => 'fix',
             'title' => 'Right prices at Viking Direct',

@@ -307,6 +307,37 @@ test('a redirect that drops a size or a numbered slug below the product number s
     'a size below a numbered slug' => ['https://shop.test/p/kibble-12345/1000', 'https://shop.test/p/kibble-12345'],
 ]);
 
+test('an Amazon link that carries a ref and a session id still reads the product it redirects to', function (string $requested, string $target): void {
+    // amazon.nl, 2026-12-15: a link from a product list answers 301 to the
+    // product's own page, dropping `/ref=…` and the session id `257-0855239-6505501`.
+    RateLimiter::clear(ShopFetcher::throttleKey('amazon.nl'));
+
+    Http::fake([
+        'https://www.amazon.nl/robots.txt' => Http::response('', 404),
+        $requested => Http::response('', 301, ['Location' => $target]),
+        $target => Http::response('<html>ok</html>', 200),
+    ]);
+
+    expect(app(ShopFetcher::class)->fetch($requested)->finalUrl)->toBe($target);
+})->with([
+    'a slug, a ref and a session id' => ['https://www.amazon.nl/Logitech-USB-mini-ontvanger/dp/B00552K0GM/ref=pd_sbs_d_sccl_1_4/257-0855239-6505501?th=1', 'https://www.amazon.nl/Logitech-USB-mini-ontvanger/dp/B00552K0GM'],
+    'gp/product, a ref and a session id' => ['https://www.amazon.nl/gp/product/B00552K0GM/ref=ppx_yo_dt_b_asin_title_o00/262-1234567-7654321', 'https://www.amazon.nl/gp/product/B00552K0GM'],
+    'a ref only' => ['https://www.amazon.nl/dp/B00552K0GM/ref=sr_1_1', 'https://www.amazon.nl/dp/B00552K0GM'],
+]);
+
+test('an Amazon product that redirects to the home page is still reported gone', function (): void {
+    RateLimiter::clear(ShopFetcher::throttleKey('amazon.nl'));
+
+    Http::fake([
+        'https://www.amazon.nl/robots.txt' => Http::response('', 404),
+        'https://www.amazon.nl/dp/B00552K0GM/ref=sr_1_1/257-0855239-6505501' => Http::response('', 301, ['Location' => 'https://www.amazon.nl/']),
+        'https://www.amazon.nl/' => Http::response('<html>a list of other products</html>', 200),
+    ]);
+
+    expect(fn (): mixed => app(ShopFetcher::class)->fetch('https://www.amazon.nl/dp/B00552K0GM/ref=sr_1_1/257-0855239-6505501'))
+        ->toThrow(HttpError::class, 'a page above the one asked for');
+});
+
 test('a redirect that drops only a slug still reads the product', function (): void {
     RateLimiter::clear(ShopFetcher::throttleKey('shop.test'));
 

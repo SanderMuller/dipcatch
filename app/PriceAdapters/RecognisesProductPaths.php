@@ -4,8 +4,9 @@ namespace App\PriceAdapters;
 
 /**
  * An adapter for shops whose product pages often show no structured data in
- * the browser. Its pattern lets the browser extension tell a product page from the address
- * alone, on each host the adapter owns.
+ * the browser. Its pattern tells a product page from the address alone, on
+ * each host the adapter owns: for the browser extension, and for the fetcher
+ * when a shop redirects to one.
  */
 interface RecognisesProductPaths extends OwnsHosts
 {
