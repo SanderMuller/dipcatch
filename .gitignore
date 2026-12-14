@@ -70,4 +70,3 @@ frankenphp-worker.php
 
 # Subagent memory (memory: project in .claude/agents/*.md).
 .claude/agent-memory
-extension/

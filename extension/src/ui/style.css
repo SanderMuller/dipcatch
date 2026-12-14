@@ -1,0 +1,41 @@
+@import 'tailwindcss';
+
+/* Set from the appearance setting (ui/theme.ts), not from the system alone. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * The app's brand kit (resources/css/app.css), so the popup and the panel
+ * read as the same product. The zinc names carry the app's neutral greys.
+ */
+@theme {
+    --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+
+    --color-zinc-50: #fafafa;
+    --color-zinc-100: #f5f5f5;
+    --color-zinc-200: #e5e5e5;
+    --color-zinc-300: #d4d4d4;
+    --color-zinc-400: #a3a3a3;
+    --color-zinc-500: #737373;
+    --color-zinc-600: #525252;
+    --color-zinc-700: #404040;
+    --color-zinc-800: #262626;
+    --color-zinc-900: #171717;
+    --color-zinc-950: #0a0a0a;
+
+    --color-paper: #fffdf7;
+    --color-line: #dedad2;
+    --color-savings: #13a970;
+    --color-savings-strong: #0b7a52;
+    --color-soft-yellow: #fff0b8;
+}
+
+@layer theme {
+    .dark {
+        color-scheme: dark;
+        --color-paper: var(--color-zinc-900);
+        --color-line: var(--color-zinc-800);
+        --color-savings: #34d399;
+        --color-savings-strong: #34d399;
+        --color-soft-yellow: #3a2f0b;
+    }
+}

@@ -66,24 +66,31 @@ $wrapperTest = static fn (): Shell => Shell::run(
     id: 'affected-tests-wrapper',
 )->tagged('backend');
 
-$affectedTests = static function (StepCollection $steps) use ($withTestDatabase, $wrapperTest): void {
+/*
+ * Exits 0 at once when nothing under extension/ changed, so a PHP-only change
+ * pays nothing.
+ */
+$extensionChecks = static fn (): Shell => Shell::run('bash tools/verify/extension.sh', id: 'extension')->timeout(600)->tagged('frontend');
+
+$affectedTests = static function (StepCollection $steps) use ($withTestDatabase, $wrapperTest, $extensionChecks): void {
     $steps->append($withTestDatabase(
         Shell::run('bash tools/verify/affected-tests.sh', id: 'affected-tests')->timeout(1500)->tagged('backend')
     ));
     $steps->append($wrapperTest());
+    $steps->append($extensionChecks());
 };
 
 return [
     'closeout' => Pipeline::configure()
         ->withPurpose('Gate the branch before a pull request. Adds Rector and the whole PHP suite to the change checks.')
-        ->withSteps(static function (Steps $steps) use ($withTestDatabase, $formatting, $staticAnalysis, $wrapperTest): void {
+        ->withSteps(static function (Steps $steps) use ($withTestDatabase, $formatting, $staticAnalysis, $wrapperTest, $extensionChecks): void {
             $steps->in(Refactoring::class)
                 ->append(Shell::run('vendor/bin/rector process --dry-run')->timeout(900)->tagged('backend'));
 
             $steps->in(Formatting::class)->parallel($formatting);
             $steps->in(StaticAnalysis::class)->parallel($staticAnalysis);
 
-            $steps->in(Tests::class)->parallel(static function (StepCollection $steps) use ($withTestDatabase, $wrapperTest): void {
+            $steps->in(Tests::class)->parallel(static function (StepCollection $steps) use ($withTestDatabase, $wrapperTest, $extensionChecks): void {
                 // The default 128M limit runs out partway through the whole suite
                 // and reads like a test failure, so the limit is raised here.
                 // `--no-tia`: Pest's local test impact analysis can replay cached
@@ -93,6 +100,7 @@ return [
                     Shell::run('php -d memory_limit=1G vendor/bin/pest --compact --no-tia', id: 'test-php')->timeout(1500)->tagged('backend')
                 ));
                 $steps->append($wrapperTest());
+                $steps->append($extensionChecks());
             });
         }),
 

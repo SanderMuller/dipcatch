@@ -2,20 +2,14 @@
 
 namespace App\Mcp\Tools;
 
-use App\Actions\Products\CreateProductWithShop;
-use App\Actions\Products\ProductDraft;
-use App\Actions\Shops\ProbeOutcome;
-use App\Actions\Shops\ProbeShopUrl;
-use App\Actions\Shops\ShopDraft;
-use App\Actions\Shops\TrackedElsewhere;
+use App\Actions\Tracking\ConfirmNewProduct;
+use App\Actions\Tracking\PreviewNewProduct;
 use App\Billing\PlanLimitReached;
 use App\Enums\ProductCategory;
 use App\Mcp\Concerns\InteractsWithOwner;
-use App\Mcp\Support\DraftFailure;
-use App\Mcp\Support\DraftToken;
 use App\Mcp\Support\ProbeReporter;
 use App\Mcp\Support\ProductPresenter;
-use App\Models\FailedShopPage;
+use App\Support\Drafts\DraftFailure;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Validation\Rule;
@@ -41,7 +35,6 @@ final class CreateProductTool extends Tool
     use InteractsWithOwner;
 
     public function __construct(
-        private readonly ProbeShopUrl $probe,
         private readonly ProbeReporter $reporter,
         private readonly ProductPresenter $presenter,
     ) {}
@@ -77,53 +70,36 @@ final class CreateProductTool extends Tool
         $user = $this->user($request);
 
         if ($confirming) {
-            $draft = DraftToken::open($user, $this->str($validated, 'draft'));
-
-            if ($draft instanceof DraftFailure) {
-                return Response::error($draft->message('create_product'));
-            }
-
             try {
-                $product = app(CreateProductWithShop::class)(
+                $product = app(ConfirmNewProduct::class)(
                     $user,
-                    new ProductDraft(
-                        title: $this->productTitle($validated, $draft),
-                        category: is_string($validated['category'] ?? null) ? ProductCategory::from($validated['category']) : null,
-                    ),
-                    $draft,
+                    $this->str($validated, 'draft'),
+                    $this->givenTitle($validated),
+                    is_string($validated['category'] ?? null) ? ProductCategory::from($validated['category']) : null,
                 );
             } catch (PlanLimitReached $e) {
                 return Response::error($e->getMessage());
             }
 
-            $product->load('shops');
+            if ($product instanceof DraftFailure) {
+                return Response::error($product->message('create_product'));
+            }
 
             return Response::structured($this->presenter->detail($product));
         }
 
         $variantKey = is_string($validated['variant_key'] ?? null) ? $validated['variant_key'] : null;
 
-        $outcome = $this->runProbe($this->str($validated, 'url'), $request, $variantKey);
+        $preview = app(PreviewNewProduct::class)($user, $this->str($validated, 'url'), $variantKey, $this->givenTitle($validated));
 
-        if (! $outcome->isSuccess()) {
-            return $this->reporter->explain($outcome);
+        if (! $preview->isSuccess()) {
+            return $this->reporter->explain($preview->outcome);
         }
 
-        $snapshot = ShopDraft::flatten($outcome);
-
         return Response::structured([
-            'found' => $this->reporter->preview($snapshot, $outcome),
-            // Every product of this user's already on this page and variant,
-            // not just the first one found: two duplicates read as one.
-            'already_tracked_as' => TrackedElsewhere::productTitles($user->getKey(), $outcome->normalizedUrl, $variantKey),
-            'draft' => DraftToken::issue(
-                $user,
-                $snapshot,
-                (string) $outcome->normalizedUrl,
-                (string) $outcome->adapterKey,
-                $variantKey,
-                titleOverride: $this->givenTitle($validated),
-            ),
+            'found' => $this->reporter->preview((array) $preview->snapshot, $preview->outcome),
+            'already_tracked_as' => $preview->alreadyTrackedAs,
+            'draft' => $preview->draft,
             'next' => 'Show this to the user. If they agree, call create_product again with the draft and confirm: true.',
         ]);
     }
@@ -146,32 +122,10 @@ final class CreateProductTool extends Tool
     /**
      * @param  array<string, mixed>  $validated
      */
-    private function productTitle(array $validated, ShopDraft $draft): string
-    {
-        // A title on the confirm call wins; one given on the first call is
-        // carried by the draft. Before that it was accepted and dropped, and
-        // the product got the page's name either way.
-        return $this->givenTitle($validated)
-            ?? $draft->titleOverride
-            ?? $draft->title
-            ?? 'Untitled product';
-    }
-
-    /**
-     * @param  array<string, mixed>  $validated
-     */
     private function givenTitle(array $validated): ?string
     {
         $given = $validated['title'] ?? null;
 
         return is_string($given) && trim($given) !== '' ? trim($given) : null;
-    }
-
-    private function runProbe(string $url, Request $request, ?string $variantKey): ProbeOutcome
-    {
-        $outcome = ($this->probe)(null, $url, $this->user($request), [], null, $variantKey);
-        FailedShopPage::recordOutcome($url, $outcome, $this->user($request));
-
-        return $outcome;
     }
 }

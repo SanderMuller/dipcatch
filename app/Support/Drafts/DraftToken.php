@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-namespace App\Mcp\Support;
+namespace App\Support\Drafts;
 
 use App\Actions\Shops\ShopDraft;
 use App\Models\User;
@@ -61,7 +61,8 @@ final readonly class DraftToken
 
     /**
      * The draft, or the reason it was refused. Each reason has its own
-     * recovery, so they never collapse into one message.
+     * recovery for an MCP client; the browser extension recovers from all
+     * of them the same way, by reading the page again.
      */
     public static function open(User $owner, string $token, ?string $productId = null, bool $countsItems = false): ShopDraft|DraftFailure
     {

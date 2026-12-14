@@ -1,0 +1,38 @@
+@import '../ui/style.css';
+
+/*
+ * Inside a shop's page. Two things differ from the popup:
+ * - rem follows the shop's own root font size, so sizes are fixed in px;
+ * - @property does not register inside a shadow root, so Tailwind's
+ *   composed variables need their start values set here.
+ */
+@theme {
+    --spacing: 4px;
+    --text-xs: 12px;
+    --text-xs--line-height: 16px;
+    --text-sm: 14px;
+    --text-sm--line-height: 20px;
+    --text-base: 16px;
+    --text-base--line-height: 24px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-xl: 12px;
+    --radius-2xl: 16px;
+}
+
+:host {
+    all: initial;
+    --tw-ring-offset-shadow: 0 0 #0000;
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-inset-shadow: 0 0 #0000;
+    --tw-inset-ring-shadow: 0 0 #0000;
+    --tw-shadow: 0 0 #0000;
+    --tw-ring-offset-width: 0px;
+    --tw-ring-offset-color: #fff;
+    --tw-ring-inset: ;
+    /* Tailwind sets this through @property, which a shadow root ignores: without it a focus outline has no style. */
+    --tw-outline-style: solid;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+}

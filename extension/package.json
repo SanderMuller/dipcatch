@@ -1,0 +1,37 @@
+{
+    "name": "dipcatch-extension",
+    "private": true,
+    "type": "module",
+    "description": "Track the page you are on with DipCatch.",
+    "packageManager": "yarn@1.22.22",
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "dev": "wxt",
+        "dev:firefox": "wxt -b firefox --mv3",
+        "build": "wxt build",
+        "build:firefox": "wxt build -b firefox --mv3",
+        "zip": "wxt zip",
+        "zip:firefox": "wxt zip -b firefox --mv3",
+        "compile": "tsc --noEmit",
+        "lint": "oxlint src tests",
+        "test": "vitest run",
+        "postinstall": "wxt prepare"
+    },
+    "dependencies": {
+        "preact": "^11"
+    },
+    "devDependencies": {
+        "@tailwindcss/vite": "^4",
+        "@testing-library/preact": "^3.2.6",
+        "happy-dom": "^21.0.4",
+        "oxlint": "^1.96.0",
+        "tailwindcss": "^4",
+        "typescript": "^5",
+        "vite": "^8",
+        "vitest": "^5.1.2",
+        "wxt": "^0.21.5"
+    },
+    "version": "0.1.0"
+}
