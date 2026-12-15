@@ -109,6 +109,11 @@ test('a link to a public page loads it in full, and an app link navigates in pla
         ->and($app->linkIsInApp())->toBeTrue();
 });
 
+test('the extension link opens its Chrome Web Store page', function (): void {
+    $this->get(route('extension.chrome'))
+        ->assertRedirect('https://chromewebstore.google.com/detail/dipcatch/bhejcelhggkljcaiemdcfonnjnegdnne');
+});
+
 test('every committed changelog entry is valid, and its link and media exist', function (): void {
     $entries = Changelog::entries();
 

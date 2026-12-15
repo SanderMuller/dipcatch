@@ -30,6 +30,14 @@ return [
     'entries' => [
         [
             'date' => '2026-12-15',
+            'category' => 'feature',
+            'title' => 'DipCatch extension for Chrome',
+            'body' => "With the DipCatch extension for Chrome, you can track a product from the shop's own page. Click the DipCatch button in the toolbar, and you don't have to copy the link. If you already track the product, you can add the shop to it.\n\nTurn on \"Show DipCatch on shop pages\" in the extension, and product pages get a \"Save to DipCatch\" button. A green check on it means you already track that product.",
+            'image' => ['src' => 'changelog/chrome-extension.png', 'alt' => 'The DipCatch panel open next to a desk lamp on a shop page, with the name, the price and a button to track it'],
+            'link' => ['route' => 'extension.chrome', 'label' => 'Get it from the Chrome Web Store'],
+        ],
+        [
+            'date' => '2026-12-15',
             'category' => 'fix',
             'title' => 'Amazon links from suggested products work now',
             'body' => 'Some Amazon links could not be added, such as the one you get after clicking a suggested product. DipCatch now reads them like any other Amazon link.',

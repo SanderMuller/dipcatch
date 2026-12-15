@@ -74,6 +74,11 @@ Route::view('terms-of-service', 'terms')->middleware(MarketingLocale::class)->na
 // rendering a second copy. The locale query rides along.
 Route::get('privacy-policy', fn (): RedirectResponse => redirect()->route('privacy', request()->query(), 301))
     ->name('privacy-policy');
+
+// The browser extension's store page, so every link to it names one route.
+Route::redirect('extension/chrome', 'https://chromewebstore.google.com/detail/dipcatch/bhejcelhggkljcaiemdcfonnjnegdnne')
+    ->name('extension.chrome');
+
 Route::view('pricing', 'pricing')->middleware(MarketingLocale::class)->name('pricing');
 
 // One landing page per repeat-purchase category. The slug is constrained to
