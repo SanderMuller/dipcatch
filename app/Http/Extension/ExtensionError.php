@@ -7,6 +7,7 @@ use App\Enums\ExtensionErrorCode;
 use App\Enums\ProbeFailure;
 use App\PriceAdapters\VariantCandidate;
 use App\Support\Drafts\DraftFailure;
+use Illuminate\Contracts\Debug\ShouldntReport;
 use Illuminate\Contracts\Support\Responsable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,8 +16,11 @@ use RuntimeException;
 /**
  * A refusal in the extension API's one error shape:
  * `{ "error": { "code", "message", "actions", "details" } }`.
+ *
+ * Not reported: every code is an answer the extension shows its user, such as
+ * a page that is not a shop, and not a defect.
  */
-final class ExtensionError extends RuntimeException implements Responsable
+final class ExtensionError extends RuntimeException implements Responsable, ShouldntReport
 {
     /**
      * @param  list<string>  $actions

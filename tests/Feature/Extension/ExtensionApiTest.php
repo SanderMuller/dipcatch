@@ -6,6 +6,7 @@ use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
@@ -204,6 +205,21 @@ test('a page that cannot be read offers to keep it as a link', function (): void
         ->assertJsonPath('error.code', 'page_unreadable')
         ->assertJsonPath('error.actions', ['keep_as_link', 'try_again']);
 });
+
+test('a page the extension cannot track is answered without an error report', function (string $url, string $code): void {
+    Exceptions::fake();
+    Http::fake(['https://shop.example.com/*' => Http::response('<html><body>nothing</body></html>')]);
+    extensionUser();
+
+    $this->postJson('/api/extension/v1/pages/preview', ['url' => $url])
+        ->assertUnprocessable()
+        ->assertJsonPath('error.code', $code);
+
+    Exceptions::assertNothingReported();
+})->with([
+    'a comparison site' => ['https://tweakers.net/pricewatch/1234567/lamp.html', 'not_a_shop'],
+    'a page without a price' => ['https://shop.example.com/p/1', 'page_unreadable'],
+]);
 
 test('a missing url is invalid input in the extension shape', function (): void {
     extensionUser();
