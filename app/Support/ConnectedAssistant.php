@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder as EloquentQueryBuilder;
 use Laravel\Passport\Token;
 
 final class ConnectedAssistant
@@ -15,15 +14,7 @@ final class ConnectedAssistant
      */
     public static function nameFor(User $user): ?string
     {
-        $token = Token::query()
-            ->with('client')
-            ->where('user_id', $user->id)
-            ->where('revoked', false)
-            ->where(fn (EloquentQueryBuilder $query): EloquentQueryBuilder => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->whereHas('client', fn (EloquentQueryBuilder $client): EloquentQueryBuilder => $client->where('revoked', false))
-            ->latest('created_at')
-            ->get()
-            ->first(fn (Token $token): bool => $token->can('mcp:use'));
+        $token = LiveGrant::withScope($user, 'mcp:use');
 
         if (! $token instanceof Token) {
             return null;

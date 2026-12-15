@@ -11,6 +11,7 @@ use App\Actions\Shops\ProbeOutcome;
 use App\Billing\PlanLimitReached;
 use App\Billing\PlanLimits;
 use App\Enums\TrackingIdea;
+use App\Http\Extension\ExtensionScope;
 use App\Jobs\PrewarmShopSearches;
 use App\Livewire\Concerns\DrivesShopProbe;
 use App\Livewire\Concerns\EditsAlertFields;
@@ -25,6 +26,7 @@ use App\Services\ShopDiscovery\WebShopDiscovery;
 use App\Support\AlertSuggestion\AlertSuggestion;
 use App\Support\ConnectedAssistant;
 use App\Support\Iso4217;
+use App\Support\LiveGrant;
 use App\Support\UnitTargetGuide;
 use App\Support\UnitWord;
 use App\Support\UrlNormalizer;
@@ -33,6 +35,7 @@ use Illuminate\Database\Eloquent\Builder as EloquentQueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Laravel\Passport\Token;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -424,11 +427,12 @@ final class AddProductWizard extends Component
         // this wizard, so the field follows them into a new unit too.
         $this->rebaseUnitPriceTarget($product);
 
+        $showsOtherWays = $product === null && $this->mode === 'url' && in_array($this->state, ['idle', 'error'], strict: true);
+
         return view('livewire.products.add-product-wizard', [
             'product' => $product,
-            'connectedAssistant' => $product === null && $this->mode === 'url' && in_array($this->state, ['idle', 'error'], strict: true)
-                ? ConnectedAssistant::nameFor($this->currentUser())
-                : null,
+            'connectedAssistant' => $showsOtherWays ? ConnectedAssistant::nameFor($this->currentUser()) : null,
+            'offersExtension' => $showsOtherWays && ! LiveGrant::withScope($this->currentUser(), ExtensionScope::NAME) instanceof Token,
             'trackingIdea' => TrackingIdea::tryFrom($this->idea),
             'shopImages' => $product === null ? [] : UpdateProductDetails::shopImages($product),
             'canAddShop' => $product !== null && app(PlanLimits::class)->canAddShop($product),

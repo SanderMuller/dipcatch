@@ -2,6 +2,7 @@
 
 use App\Actions\Shops\ProbeBudget;
 use App\Actions\Shops\ProbeShopUrl;
+use App\Http\Extension\ExtensionScope;
 use App\Livewire\Products\AddProductWizard;
 use App\Models\PriceCheck;
 use App\Models\Product;
@@ -470,7 +471,32 @@ test('a disconnected Claude counts as not connected', function (): void {
         ->assertDontSee('Claude is connected.');
 });
 
-test('the hint leaves once a product is looked up', function (): void {
+test('the page offers the Chrome extension to someone who does not use it yet', function (): void {
+    $user = User::factory()->create();
+    connectAssistantFor($user);
+    $this->actingAs($user);
+
+    Livewire::test(AddProductWizard::class)
+        ->assertSeeHtml('data-test="extension-hint"')
+        ->assertSeeHtml('href="' . route('extension.chrome') . '"');
+});
+
+test('the extension offer leaves once the person is signed in to the extension, and returns after they sign out', function (): void {
+    $user = User::factory()->create();
+    connectAssistantFor($user);
+    Token::query()->where('user_id', $user->getKey())->update(['scopes' => json_encode([ExtensionScope::NAME])]);
+    $this->actingAs($user);
+
+    Livewire::test(AddProductWizard::class)
+        ->assertDontSeeHtml('data-test="extension-hint"')
+        ->assertSeeHtml('data-test="assistant-hint"');
+
+    Token::query()->where('user_id', $user->getKey())->update(['revoked' => true]);
+
+    Livewire::test(AddProductWizard::class)->assertSeeHtml('data-test="extension-hint"');
+});
+
+test('the hints leave once a product is looked up', function (): void {
     Http::fake(fakeCreateFlowOffer());
     $this->actingAs(User::factory()->create());
 
@@ -478,6 +504,7 @@ test('the hint leaves once a product is looked up', function (): void {
         ->set('url', 'https://shop.example.com/p/1')
         ->call('probe')
         ->assertSet('state', 'preview')
+        ->assertDontSeeHtml('data-test="extension-hint"')
         ->assertDontSeeHtml('data-test="assistant-hint"');
 });
 

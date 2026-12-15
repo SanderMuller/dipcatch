@@ -115,23 +115,38 @@
             @if ($nameResults !== null)
                 @include('livewire.products.partials.name-search-results')
             @else
-                {{-- Another way in, for someone adding many products: the assistant
-                     runs the same lookup and shows what it found before it saves. --}}
-                <flux:callout icon="sparkles" color="zinc" class="mt-6" data-test="assistant-hint">
-                    <flux:callout.heading>{{ __('Add products and shops from :assistant', ['assistant' => $connectedAssistant ?? 'Claude']) }}</flux:callout.heading>
-                    @if ($connectedAssistant !== null)
-                        <flux:callout.text>
-                            {{ __(':assistant is connected. Paste a product link and ask it to track it, or ask it to add a shop to a product you follow. It shows the name and the price it found before it saves anything.', ['assistant' => $connectedAssistant]) }}
-                        </flux:callout.text>
-                    @else
-                        <flux:callout.text>
-                            {{ __('Connect Claude once, then paste a product link and ask it to track it, or ask it to add a shop to a product you follow. It shows the name and the price it found before it saves anything.') }}
-                        </flux:callout.text>
-                        <x-slot name="actions">
-                            <flux:button size="sm" :href="route('app.connections')" wire:navigate>{{ __('Connect Claude') }}</flux:button>
-                        </x-slot>
+                <div class="mt-6 space-y-4">
+                    @if ($offersExtension)
+                        {{-- Not on a touch device: a phone's browser cannot install it. --}}
+                        <flux:callout icon="puzzle-piece" color="zinc" class="pointer-coarse:hidden" data-test="extension-hint">
+                            <flux:callout.heading>{{ __('Start tracking from your shop’s site') }}</flux:callout.heading>
+                            <flux:callout.text>
+                                {{ __('With the DipCatch extension for Chrome, you can track a product while you look at it in the shop. You don’t have to copy the link.') }}
+                            </flux:callout.text>
+                            <x-slot name="actions">
+                                <flux:button size="sm" icon:trailing="arrow-top-right-on-square" :href="route('extension.chrome')" target="_blank" rel="noopener noreferrer">{{ __('Get it from the Chrome Web Store') }}</flux:button>
+                            </x-slot>
+                        </flux:callout>
                     @endif
-                </flux:callout>
+
+                    {{-- Another way in, for someone adding many products: the assistant
+                         runs the same lookup and shows what it found before it saves. --}}
+                    <flux:callout icon="sparkles" color="zinc" data-test="assistant-hint">
+                        <flux:callout.heading>{{ __('Add products and shops from :assistant', ['assistant' => $connectedAssistant ?? 'Claude']) }}</flux:callout.heading>
+                        @if ($connectedAssistant !== null)
+                            <flux:callout.text>
+                                {{ __(':assistant is connected. Paste a product link and ask it to track it, or ask it to add a shop to a product you follow. It shows the name and the price it found before it saves anything.', ['assistant' => $connectedAssistant]) }}
+                            </flux:callout.text>
+                        @else
+                            <flux:callout.text>
+                                {{ __('Connect Claude once, then paste a product link and ask it to track it, or ask it to add a shop to a product you follow. It shows the name and the price it found before it saves anything.') }}
+                            </flux:callout.text>
+                            <x-slot name="actions">
+                                <flux:button size="sm" :href="route('app.connections')" wire:navigate>{{ __('Connect Claude') }}</flux:button>
+                            </x-slot>
+                        @endif
+                    </flux:callout>
+                </div>
             @endif
         @endif
 
