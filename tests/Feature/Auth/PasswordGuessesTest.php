@@ -54,6 +54,10 @@ test('the right password resets the count of wrong guesses', function (): void {
     $this->post(route('password.confirm.store'), ['password' => 'password'])
         ->assertSessionHasNoErrors();
 
+    // Past Fortify's own limit of six requests a minute on this page, and
+    // well inside the window the wrong guesses are counted in.
+    $this->travel(61)->seconds();
+
     guessWrongOnConfirmPage(PasswordGuesses::WRONG_GUESSES - 1);
 
     $this->post(route('password.confirm.store'), ['password' => 'password'])
