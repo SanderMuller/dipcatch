@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'wxt';
+import { assertStoreBuild } from './src/shared/storeBuild';
 
 /**
  * One config, two browsers. `manifestVersion: 3` keeps Firefox on MV3, which
@@ -8,8 +9,6 @@ import { defineConfig } from 'wxt';
  * Values come from the environment file (see `.env.example`). None of them is
  * a secret: the OAuth client is public and the Chrome `key` is a public key.
  */
-const apiUrl = (process.env.WXT_DIPCATCH_URL ?? 'https://dipcatch.eu').replace(/\/$/, '');
-
 export default defineConfig({
     srcDir: 'src',
     outDir: 'dist',
@@ -24,6 +23,7 @@ export default defineConfig({
         },
     }),
     hooks: {
+        'zip:start': () => assertStoreBuild(process.env),
         'build:manifestGenerated': (_wxt, manifest) => {
             // The page script is registered at run time, and only once the
             // user grants page access. WXT adds its match pattern to the
@@ -45,7 +45,9 @@ export default defineConfig({
         // Asked for only by the "Show DipCatch on shop pages" setting.
         optional_host_permissions: ['https://*/*'],
         // The DipCatch API itself.
-        host_permissions: [`${apiUrl}/*`],
+        // Read here, not at the top of this file: WXT loads the environment
+        // file after it reads this one.
+        host_permissions: [`${(process.env.WXT_DIPCATCH_URL ?? 'https://dipcatch.eu').replace(/\/$/, '')}/*`],
         commands: {
             _execute_action: {
                 suggested_key: {
