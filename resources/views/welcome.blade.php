@@ -15,7 +15,7 @@
     $headerLabelShort = $authed ? __('Open app') : __('Sign up');
     $contactEmail = config('site.contact_email');
     $steps = [
-        ['n' => '01', 'icon' => 'link', 'title' => __('Paste a product link'), 'body' => __('DipCatch picks up the name, the photo, the price and the pack size by itself. You install nothing.')],
+        ['n' => '01', 'icon' => 'link', 'title' => __('Paste a product link'), 'body' => __('DipCatch picks up the name, the photo, the price and the pack size by itself. You don’t have to install anything. With our Chrome extension, you can also add a product from the shop’s own page.')],
         ['n' => '02', 'icon' => 'magnifying-glass', 'title' => __('Add more shops to track'), 'body' => __('Add the same thing at other shops. DipCatch shows which one is cheapest and works out the price per kilo or per litre. So you can see whether the big pack really is the better deal.')],
         ['n' => '03', 'icon' => 'bell', 'title' => __('You hear about it'), 'body' => __('Say what a good price is for you. We check the shops and let you know the moment one of them goes below it. One email a day, a note in the app, or a message in your browser.')],
     ];
@@ -62,7 +62,7 @@
         ['q' => __('Is it free?'), 'a' => $freeProducts === null
             ? __('Yes. The free plan has no product limit, you do not need a card, and there is no trial that runs out.')
             : __('Yes, for your first :count products. You do not need a card, and there is no trial that runs out. Pro raises the limit to :pro when you want more.', ['count' => $freeProducts, 'pro' => \App\Billing\Entitlements::of(\App\Billing\Plan::Pro)->maxProducts()])],
-        ['q' => __('Do I need an extension or app?'), 'a' => __('No. You paste a link in your browser. You hear from us in one email a day, under the bell in the app, or in your browser if you switch that on.')],
+        ['q' => __('Do I need an extension or app?'), 'a' => __('No. You can paste a link in any browser. If you use Chrome on a computer, you can also get the DipCatch extension. It lets you track a product from the shop’s own page, so you don’t have to copy the link. You hear from us in one email a day, under the bell in the app, or in your browser if you switch that on.'), 'link' => ['url' => route('extension.chrome'), 'label' => __('Get it from the Chrome Web Store')]],
         ['q' => __('Can I use DipCatch in ChatGPT or Claude?'), 'a' => __('Yes. Ask it to follow something new, to add another shop, to change the price you want, or to show you how a price moved. Before it saves anything, it shows you what it found: the name and the price. That way you can spot a link that points at the wrong pack. Connect DipCatch once on the Connections page in your account.')],
         ['q' => __('Can I compare different pack sizes?'), 'a' => __('Yes. When DipCatch can read how much is in the pack, it shows a price per kilo, litre or piece next to that shop. A 200 g bag and a 370 g bag then compare fairly.')],
         ['q' => __('Can I share a comparison?'), 'a' => __('Yes. Every product can get its own public page with the price at each shop. Once there is enough history, it also shows a graph of the lowest price over the last 90 days. Anyone with the link can look at it, and it says nothing about you or your account.')],
@@ -300,6 +300,9 @@
                                     @foreach ($column as $item)
                                         <flux:accordion.item :heading="$item['q']">
                                             {{ $item['a'] }}
+                                            @isset($item['link'])
+                                                <a href="{{ $item['link']['url'] }}" target="_blank" rel="noopener noreferrer" class="mt-2 block w-fit font-medium text-ink underline underline-offset-4 hover:text-brand">{{ $item['link']['label'] }}</a>
+                                            @endisset
                                         </flux:accordion.item>
                                     @endforeach
                                 </flux:accordion>

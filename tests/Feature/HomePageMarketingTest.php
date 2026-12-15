@@ -154,6 +154,13 @@ test('the FAQ section shows every question the page defines', function (): void 
         ->assertSee('Can I share a comparison?');
 });
 
+test('the FAQ answer about the extension links to its store page', function (): void {
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertSeeHtml('href="' . route('extension.chrome') . '"')
+        ->assertSee('Get it from the Chrome Web Store');
+});
+
 test('the FAQ JSON-LD matches the visible questions and has plain-text answers', function (): void {
     $content = $this->get(route('home'))->assertOk()->getContent();
 
