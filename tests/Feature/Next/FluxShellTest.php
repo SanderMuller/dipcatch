@@ -101,10 +101,11 @@ it('lays the shell out as a horizontal header, not a sidebar', function (): void
     $body = (string) $this->get(route('app.dashboard'))->getContent();
 
     // The nav bar itself: primary links, a "More" dropdown for the rest and
-    // a search bar, in place of the Flux sidebar.
+    // a search bar, in place of the Flux sidebar. Looks for the element:
+    // Flux buttons name "data-flux-sidebar" in their classes on every page.
     expect($body)->toContain('data-test="more-menu-button"')
         ->and($body)->toContain('data-test="app-search-bar"')
-        ->and($body)->not->toContain('data-flux-sidebar');
+        ->and($body)->not->toContain('<ui-sidebar');
 });
 
 it('leaves the dashboard out of the bar, because the logo goes there', function (): void {
