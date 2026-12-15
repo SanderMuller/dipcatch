@@ -1,4 +1,9 @@
-@import 'tailwindcss';
+/*
+ * Reads class names from `src` only. Otherwise the tests and the files beside
+ * `src` add styles too, and Mozilla's rebuild from the source zip, which does
+ * not have all of those files, differs from the store zip.
+ */
+@import 'tailwindcss' source('..');
 
 /* Set from the appearance setting (ui/theme.ts), not from the system alone. */
 @custom-variant dark (&:where(.dark, .dark *));
