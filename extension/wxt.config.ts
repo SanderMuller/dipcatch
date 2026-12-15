@@ -63,10 +63,12 @@ export default defineConfig({
                 browser_specific_settings: {
                     gecko: {
                         id: process.env.WXT_GECKO_ID ?? 'extension@dipcatch.eu',
-                        // optional_host_permissions arrived in Firefox 128.
-                        strict_min_version: '128.0',
+                        // Firefox asks for consent to the data below from 140. Mozilla
+                        // refuses an older minimum without a consent page of our own.
+                        strict_min_version: '140.0',
                         data_collection_permissions: {
-                            required: ['browsingActivity'],
+                            // The pages a user tracks, and their DipCatch sign-in.
+                            required: ['browsingActivity', 'authenticationInfo'],
                         },
                     },
                 },
