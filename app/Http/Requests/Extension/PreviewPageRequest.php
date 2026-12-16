@@ -3,7 +3,8 @@
 namespace App\Http\Requests\Extension;
 
 use Illuminate\Foundation\Http\FormRequest;
-use SanderMuller\FluentValidation\FluentRule;
+use SanderMuller\FluentValidation\Contracts\FluentRuleContract;
+use SanderMuller\FluentValidation\FluentSchema;
 use SanderMuller\FluentValidation\HasFluentRules;
 
 /**
@@ -14,14 +15,14 @@ final class PreviewPageRequest extends FormRequest
     use HasFluentRules;
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, FluentRuleContract>
      */
-    public function rules(): array
+    public function schema(FluentSchema $rules): array
     {
         return [
-            'url' => FluentRule::string()->required()->max(2048),
+            'url' => $rules->string()->required()->max(2048),
             // A key can be an offer URL, so longer than a name; the column is text.
-            'variant_key' => FluentRule::string()->nullable()->max(2048),
+            'variant_key' => $rules->string()->nullable()->max(2048),
         ];
     }
 

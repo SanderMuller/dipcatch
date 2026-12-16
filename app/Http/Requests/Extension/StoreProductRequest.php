@@ -3,7 +3,8 @@
 namespace App\Http\Requests\Extension;
 
 use Illuminate\Foundation\Http\FormRequest;
-use SanderMuller\FluentValidation\FluentRule;
+use SanderMuller\FluentValidation\Contracts\FluentRuleContract;
+use SanderMuller\FluentValidation\FluentSchema;
 use SanderMuller\FluentValidation\HasFluentRules;
 
 final class StoreProductRequest extends FormRequest
@@ -11,13 +12,13 @@ final class StoreProductRequest extends FormRequest
     use HasFluentRules;
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, FluentRuleContract>
      */
-    public function rules(): array
+    public function schema(FluentSchema $rules): array
     {
         return [
-            'draft' => FluentRule::string()->required(),
-            'title' => FluentRule::string()->nullable()->max(255),
+            'draft' => $rules->string()->required(),
+            'title' => $rules->string()->nullable()->max(255),
         ];
     }
 

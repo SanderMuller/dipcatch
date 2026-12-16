@@ -7,7 +7,7 @@ use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use App\Support\UrlNormalizer;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Builder as EloquentQueryBuilder;
 use InvalidArgumentException;
 
 /**
@@ -74,7 +74,7 @@ final readonly class FindOwnProductMatches
         $query = Shop::query()
             ->with('product')
             ->where('url_hash', $hash)
-            ->whereHas('product', fn (Builder $products) => $products->where('user_id', $user->getKey()));
+            ->whereHas('product', fn (EloquentQueryBuilder $products) => $products->where('user_id', $user->getKey()));
 
         if (! $anyVariant) {
             $variantKey === null
@@ -127,7 +127,7 @@ final readonly class FindOwnProductMatches
         }
 
         return array_values($this->ownProducts($user, $draft)
-            ->whereHas('shops', fn (Builder $shops) => $shops->whereRaw("ltrim(trim(gtin), '0') = ?", [$gtin]))
+            ->whereHas('shops', fn (EloquentQueryBuilder $shops) => $shops->whereRaw("ltrim(trim(gtin), '0') = ?", [$gtin]))
             ->latest()
             ->get()
             ->all());
@@ -160,9 +160,9 @@ final readonly class FindOwnProductMatches
      * The user's products a shop in this currency could join. A product in
      * another currency would refuse the shop at the probe anyway.
      *
-     * @return Builder<Product>
+     * @return EloquentQueryBuilder<Product>
      */
-    private function ownProducts(User $user, ShopDraft $draft): Builder
+    private function ownProducts(User $user, ShopDraft $draft): EloquentQueryBuilder
     {
         return Product::query()
             ->where('user_id', $user->getKey())

@@ -224,7 +224,7 @@ test('a page the extension cannot track is answered without an error report', fu
 test('a missing url is invalid input in the extension shape', function (): void {
     extensionUser();
 
-    $this->postJson('/api/extension/v1/pages/preview', [])
+    $this->postJson('/api/extension/v1/pages/preview')
         ->assertUnprocessable()
         ->assertJsonPath('error.code', 'invalid_input')
         ->assertJsonStructure(['error' => ['details' => ['fields' => ['url']]]]);

@@ -23,15 +23,17 @@ test('the client command creates one public client and updates it by configured 
 
     $client = Client::query()->where('name', ExtensionClientCommand::CLIENT_NAME)->sole();
 
-    expect($client->confidential())->toBeFalse();
-    expect($client->getAttribute('redirect_uris'))->toBe(['https://abc.chromiumapp.org/']);
+    expect($client->confidential())->toBeFalse()
+        ->and($client->getAttribute('redirect_uris'))
+        ->toBe(['https://abc.chromiumapp.org/']);
 
     Config::set('dipcatch.extension.oauth_client_id', $client->getKey());
 
     $this->artisan('dipcatch:extension-client', ['--redirect' => ['https://abc.chromiumapp.org/', 'https://def.extensions.allizom.org/']])->assertSuccessful();
 
-    expect(Client::query()->where('name', ExtensionClientCommand::CLIENT_NAME)->count())->toBe(1);
-    expect($client->fresh()?->getAttribute('redirect_uris'))->toBe(['https://abc.chromiumapp.org/', 'https://def.extensions.allizom.org/']);
+    expect(Client::query()->where('name', ExtensionClientCommand::CLIENT_NAME)->count())->toBe(1)
+        ->and($client->fresh()?->getAttribute('redirect_uris'))
+        ->toBe(['https://abc.chromiumapp.org/', 'https://def.extensions.allizom.org/']);
 });
 
 test('the client command refuses a redirect that is not https', function (): void {
@@ -152,6 +154,6 @@ test('the extension signs in through the consent screen and its token reaches th
     ])->assertOk()->json('access_token');
 
     expect($token)->toBeString();
-    $this->app['auth']->forgetGuards();
+    $this->app->make('auth')->forgetGuards();
     $this->withToken(is_string($token) ? $token : '')->getJson('/api/extension/v1/me')->assertOk();
 });

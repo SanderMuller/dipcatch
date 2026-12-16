@@ -16,6 +16,7 @@ use App\Models\WebDiscovery;
 use App\Models\WebSearch;
 use App\Models\WebShopFinding;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
@@ -226,7 +227,7 @@ it('is scheduled daily', function (): void {
 it('searches the newest products never searched at once when shop checks go on, up to the cap', function (): void {
     $user = User::factory()->create();
     subscribeUser($user);
-    $products = collect(range(1, SwitchOnAiFeature::DISCOVERIES_AT_SWITCH_ON + 2))->map(function (int $day) use ($user): Product {
+    $products = Collection::range(1, SwitchOnAiFeature::DISCOVERIES_AT_SWITCH_ON + 2)->map(function (int $day) use ($user): Product {
         $product = Product::factory()->for($user)->create(['currency' => 'EUR', 'created_at' => now()->subDays($day)]);
         Shop::factory()->for($product)->create();
 

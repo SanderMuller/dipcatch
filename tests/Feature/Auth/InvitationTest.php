@@ -77,7 +77,8 @@ test('redeem rejects with 404 when token gets redeemed concurrently after valida
     // would have passed. The lockForUpdate() inside the transaction must
     // re-validate and 404, instead of letting User::create reach the
     // unique:email validator (which would yield a confusing 422).
-    Invitation::query()->where('id', $invitation->id)->update(['redeemed_at' => now()]);
+    Invitation::query()
+        ->whereKey($invitation)->update(['redeemed_at' => now()]);
 
     $this->post(route('invitation.redeem', ['token' => $invitation->token]), [
         'name' => 'X',

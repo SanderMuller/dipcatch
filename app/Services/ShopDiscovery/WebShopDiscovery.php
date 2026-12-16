@@ -171,7 +171,7 @@ final readonly class WebShopDiscovery
         // found by the barcode ({@see BarcodeSearch}) is not in the title
         // search, and must not be dropped for that.
         $ownSearch = WebSearch::query()
-            ->whereIn('id', $findings->pluck('web_search_id')->filter()->all())
+            ->whereKey($findings->pluck('web_search_id')->filter()->all())
             // A title of digits only reads as a barcode.
             ->whereKeyNot($search->id)
             ->get(['id', 'query'])

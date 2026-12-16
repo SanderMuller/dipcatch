@@ -116,7 +116,7 @@ final class ShopsTable
                         ->requiresConfirmation()
                         ->action(function (EloquentCollection $records): void {
                             Shop::query()
-                                ->whereIn('id', $records->modelKeys())
+                                ->whereKey($records->modelKeys())
                                 ->update([
                                     'active' => false,
                                     'health' => ShopHealth::Dead->value,
@@ -136,7 +136,7 @@ final class ShopsTable
     {
         $productIds = $shops->pluck('product_id')->unique()->all();
 
-        Product::query()->whereIn('id', $productIds)->each(
+        Product::query()->whereKey($productIds)->each(
             fn (Product $product) => $product->recomputeCheapestShop(),
         );
     }

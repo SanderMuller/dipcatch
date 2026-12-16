@@ -87,9 +87,7 @@ final class AddShopTool extends Tool
         if ($confirming) {
             try {
                 $shop = app(ConfirmShop::class)($this->user($request), $product, $this->str($validated, 'draft'));
-            } catch (DuplicateShop $e) {
-                return Response::error($e->getMessage());
-            } catch (PlanLimitReached $e) {
+            } catch (DuplicateShop|PlanLimitReached $e) {
                 return Response::error($e->getMessage());
             }
 

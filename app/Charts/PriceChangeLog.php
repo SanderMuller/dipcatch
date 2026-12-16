@@ -45,7 +45,7 @@ final readonly class PriceChangeLog
         $changes = $this->changes();
 
         $triggers = array_values(array_filter(array_map(static fn (array $change): ?int => $change['segment']->triggering_price_check_id, $changes)));
-        $readings = PriceCheck::query()->whereIn('id', $triggers)->get(['id', 'shop_id', 'status', 'in_stock'])->keyBy('id');
+        $readings = PriceCheck::query()->whereKey($triggers)->get(['id', 'shop_id', 'status', 'in_stock'])->keyBy('id');
         $checks = LargeDropCheck::query()->whereIn('price_check_id', $triggers)->get()->keyBy('price_check_id');
         $answers = $checks->pluck('resolved_by_price_check_id')->filter()->values()->all();
         $alerted = PriceDropEvent::query()->whereIn('price_check_id', [...$triggers, ...$answers])->pluck('price_check_id')->flip();

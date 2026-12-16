@@ -3,7 +3,8 @@
 namespace App\Http\Requests\Extension;
 
 use Illuminate\Foundation\Http\FormRequest;
-use SanderMuller\FluentValidation\FluentRule;
+use SanderMuller\FluentValidation\Contracts\FluentRuleContract;
+use SanderMuller\FluentValidation\FluentSchema;
 use SanderMuller\FluentValidation\HasFluentRules;
 
 final class StoreShopRequest extends FormRequest
@@ -11,14 +12,14 @@ final class StoreShopRequest extends FormRequest
     use HasFluentRules;
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, FluentRuleContract>
      */
-    public function rules(): array
+    public function schema(FluentSchema $rules): array
     {
         return [
-            'keep_as_link' => FluentRule::boolean()->nullable(),
-            'draft' => FluentRule::string()->requiredIf(! $this->keepsAsLink())->prohibitedIf($this->keepsAsLink()),
-            'url' => FluentRule::string()->requiredIf($this->keepsAsLink())->max(2048),
+            'keep_as_link' => $rules->boolean()->nullable(),
+            'draft' => $rules->string()->requiredIf(! $this->keepsAsLink())->prohibitedIf($this->keepsAsLink()),
+            'url' => $rules->string()->requiredIf($this->keepsAsLink())->max(2048),
         ];
     }
 

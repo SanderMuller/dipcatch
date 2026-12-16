@@ -134,7 +134,7 @@ final class PruneOldHistory implements ShouldBeUniqueUntilProcessing, ShouldQueu
         $query = PriceDropEvent::query()
             ->where('product_id', $productId)
             ->where('fired_at', '<', $cutoff)
-            ->whereNotIn('id', $keepIds);
+            ->whereKeyNot($keepIds);
 
         $this->exceptKeptHistory($query, $keptFrom, 'fired_at');
 
@@ -175,7 +175,7 @@ final class PruneOldHistory implements ShouldBeUniqueUntilProcessing, ShouldQueu
         PriceCheck::query()
             ->where('shop_id', $offerId)
             ->where('checked_at', '<', $cutoff)
-            ->whereNotIn('id', $protected)
+            ->whereKeyNot($protected)
             ->delete();
     }
 
