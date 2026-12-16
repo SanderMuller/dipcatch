@@ -10,7 +10,6 @@ use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Pest\Rector\Rules\SimplifyToLiteralBooleanRector;
 use Pest\Rector\Rules\UseToStartWithRector;
-use Rector\CodeQuality\Rector\ClassMethod\LocallyCalledStaticMethodToNonStaticRector;
 use Rector\CodeQuality\Rector\FuncCall\InlineIsAInstanceOfRector;
 use Rector\CodeQuality\Rector\If_\SimplifyIfReturnBoolRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPublicMethodParameterRector;
@@ -28,6 +27,7 @@ use RectorLaravel\Rector\ArrayDimFetch\RequestVariablesToRequestFacadeRector;
 use RectorLaravel\Rector\ArrayDimFetch\ServerVariableToRequestFacadeRector;
 use RectorLaravel\Rector\Class_\TablePropertyToTableAttributeRector;
 use RectorLaravel\Rector\FuncCall\AppToResolveRector;
+use RectorLaravel\Rector\MethodCall\EloquentQueryToModelStaticMethodRector;
 use RectorLaravel\Rector\MethodCall\RedirectRouteToToRouteHelperRector;
 use RectorLaravel\Rector\StaticCall\CarbonToDateFacadeRector;
 use SanderMuller\FluentValidationRector\Rector\SimplifyRuleWrappersRector;
@@ -108,12 +108,13 @@ return Preset::app(typeDeclarationDocblocks: true)
     /**
      * Aligns test request-payload keys with the endpoint's FormRequest constants, resolved
      * statically from the route files (internal endpoints → constant, public → wire literal).
-     * Route files come from the recursive routes/ scan above (mirroring RouteServiceProvider);
-     * the internal boundary is the bare Authenticate token (never injected via a group/alias in this app).
+     * Route files come from the recursive routes/ scan above.
+     * `auth:api` is left out: installed browser extensions and MCP clients call those routes,
+     * so their field names are a wire contract and the tests keep the literals.
      */
     ->withConfiguredRule(TestFieldStringToConstantRector::class, [
         TestFieldStringToConstantRector::ROUTE_FILES => $routeFiles,
-        TestFieldStringToConstantRector::INTERNAL_MIDDLEWARE => [Authenticate::class],
+        TestFieldStringToConstantRector::INTERNAL_MIDDLEWARE => ['auth', Authenticate::class],
         TestFieldStringToConstantRector::FIRST_PARTY_PREFIX => 'App\\',
     ])
     ->withSkip([
@@ -143,8 +144,10 @@ return Preset::app(typeDeclarationDocblocks: true)
             __DIR__ . '/routes',
             __DIR__ . '/config',
         ],
+        // This app starts every Eloquent query with `::query()`. The rule rewrites only
+        // some of those calls, so it leaves two styles next to each other.
+        EloquentQueryToModelStaticMethodRector::class,
         InlineIsAInstanceOfRector::class,
-        LocallyCalledStaticMethodToNonStaticRector::class,
         RedirectRouteToToRouteHelperRector::class,
         // `assert($x instanceof Foo)` after a container `make()` is what narrows
         // `mixed` to the concrete type for PHPStan. Rector reads those asserts as
@@ -190,6 +193,7 @@ return Preset::app(typeDeclarationDocblocks: true)
     ])
     // The preset detects ALL, POLISH and SIMPLIFY.
     ->withSets([
+        FluentValidationSetList::RULE_SET,
         FluentValidationSetList::SCHEMA,
         FluentValidationSetList::VALIDATED_INPUT,
     ])

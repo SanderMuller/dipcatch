@@ -716,13 +716,25 @@ For a defect reported on a deployed environment (staging, production), the datab
 | Linting clean    | The project's linter, output showing 0 errors                    |
 | Types check      | The project's type checker, output showing 0 errors              |
 | Bug fixed        | The previously failing test now passes                           |
-| Feature complete | All related tests pass                                           |
+| Feature complete | Each requirement traced to the code, and shown to work by a test that fails without the change or by a runtime check |
 
 Use the project's own commands — check its `composer.json` / `package.json` scripts, CI config, or sibling docs to find them. Do not assume a specific tool.
 
 ### Delegating the checks
 
 Where the project has dedicated quality-check skills synced, delegate to them — `backend-quality` for backend files, `frontend-quality` for frontend files, both when a change spans both. Otherwise, run the project's own equivalent commands directly.
+
+### A Green Suite Is a Partial Signal
+
+A passing test suite shows one thing: the behaviour that the existing tests cover did not break. It does not show that the change works. It does not show that code without a test still works, or that the change does everything that was asked. Run the suite before you claim the work is done, but do not let its result stand in for the other checks:
+
+- **The change works** — a test that fails without the change and passes with it, or the behaviour seen at runtime. Where the project has them, the inversion check in the `test-writing` skill and the red test in the `bug-fixing` skill do this.
+- **Nothing that was asked is missing** — walk each requirement against the code, requirement-down. Where the project has it, the final verification of the `implement-spec` skill does this.
+- **Nothing without a test broke** — no test run can show this. Name the changed paths that no test covers.
+
+When the app reports its errors to a local receiver, an unexpected new error event from your action is a failure, whatever the suite says. The `local-sentry-events` skill reads those events where the project has it.
+
+Word the report to match. "The full suite passes" is a regression result. Do not write it as "the feature works" or "verified".
 
 ### A Commit Is a Claim Too
 
