@@ -35,8 +35,6 @@ use SanderMuller\FluentValidationRector\Rector\UpdateRulesReturnTypeDocblockRect
 use SanderMuller\FluentValidationRector\Set\FluentValidationSetList;
 use SanderMuller\RectorPreset\Preset;
 
-// Mirror RouteServiceProvider's recursive File::allFiles(base_path('routes')) scan so
-// TestFieldStringToConstantRector classifies endpoints declared in nested route files too.
 $routeFiles = [];
 
 foreach (
