@@ -7,7 +7,7 @@ on:
   push:
     paths:
       - '**.php'
-      - 'phpstan.neon'
+      - 'phpstan.neon.dist'
       - 'phpstan-baseline.neon'
       - 'composer.json'
       - 'composer.lock'
@@ -15,7 +15,7 @@ on:
   pull_request:
     paths:
       - '**.php'
-      - 'phpstan.neon'
+      - 'phpstan.neon.dist'
       - 'phpstan-baseline.neon'
       - 'composer.json'
       - 'composer.lock'
@@ -63,7 +63,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/phpstan/
-          key: phpstan-result-cache-${{ hashFiles('composer.lock', 'phpstan.neon') }}
+          key: phpstan-result-cache-${{ hashFiles('composer.lock', 'phpstan.neon.dist') }}
           restore-keys: phpstan-result-cache-
 
       - name: Run PHPStan
