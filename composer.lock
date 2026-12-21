@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7dc3e02c8a7e80bdbd81cbac579cc5a5",
+    "content-hash": "0ca5eeb758232959339ed050618a6167",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -14408,16 +14408,16 @@
         },
         {
             "name": "hihaho/phpstan-rules",
-            "version": "v4.1.1",
+            "version": "v4.3.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/hihaho/phpstan-rules.git",
-                "reference": "b58bf3d9c32ab3ecc59969cef3e541b5355eb7d3"
+                "reference": "ff9ac3e38b95cf2bd8d84b555d2613503501e5b1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/hihaho/phpstan-rules/zipball/b58bf3d9c32ab3ecc59969cef3e541b5355eb7d3",
-                "reference": "b58bf3d9c32ab3ecc59969cef3e541b5355eb7d3",
+                "url": "https://api.github.com/repos/hihaho/phpstan-rules/zipball/ff9ac3e38b95cf2bd8d84b555d2613503501e5b1",
+                "reference": "ff9ac3e38b95cf2bd8d84b555d2613503501e5b1",
                 "shasum": ""
             },
             "require": {
@@ -14428,9 +14428,12 @@
                 "phpstan/phpstan": "^2.1.8"
             },
             "require-dev": {
+                "calebdw/phpstan-laravel": "^1.6",
                 "larastan/larastan": "^3.0",
                 "laravel/pao": "^1.1",
                 "laravel/pint": "^1.21",
+                "league/mime-type-detection": "^1.16",
+                "mockery/mockery": "^1.6.13",
                 "nikic/php-parser": "^5.4",
                 "nunomaduro/collision": "^8.9",
                 "orchestra/testbench": "^10.0||^11.0",
@@ -14444,13 +14447,13 @@
                 "sandermuller/boost-skills": "^2.36",
                 "sandermuller/package-boost-php": "^1.0",
                 "spatie/invade": "^2.1",
-                "spaze/phpstan-disallowed-calls": "^4.4",
+                "spaze/phpstan-disallowed-calls": "^4.9",
                 "symplify/phpstan-rules": "^14.19",
                 "tomasvotruba/cognitive-complexity": "^1.0",
                 "tomasvotruba/type-coverage": "^2.3"
             },
             "suggest": {
-                "spaze/phpstan-disallowed-calls": "Required by the opt-in presets in presets/ (^4.4)"
+                "spaze/phpstan-disallowed-calls": "Required by the disallowed-* presets (^4.4) and the artisan-pending-command preset (^4.9) in presets/"
             },
             "type": "phpstan-extension",
             "extra": {
@@ -14461,6 +14464,7 @@
                 },
                 "phpstan/extension-installer": {
                     "ignore": [
+                        "calebdw/phpstan-laravel",
                         "larastan/larastan"
                     ]
                 }
@@ -14486,10 +14490,10 @@
             "homepage": "https://guidelines.hihaho.com",
             "support": {
                 "issues": "https://github.com/hihaho/phpstan-rules/issues",
-                "source": "https://github.com/hihaho/phpstan-rules/tree/v4.1.1"
+                "source": "https://github.com/hihaho/phpstan-rules/tree/v4.3.0"
             },
-            "time": "2026-12-08T20:43:46+00:00",
-            "published-time": "2026-12-08T20:59:17+00:00"
+            "time": "2026-12-21T20:32:04+00:00",
+            "published-time": "2026-12-21T20:36:46+00:00"
         },
         {
             "name": "hihaho/rector-rules",
