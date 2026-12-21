@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0ca5eeb758232959339ed050618a6167",
+    "content-hash": "44cc5ec5e22d54751d50468ba85324a0",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -18412,6 +18412,175 @@
             },
             "time": "2026-12-13T23:05:49+00:00",
             "published-time": "2026-12-13T23:18:31+00:00"
+        },
+        {
+            "name": "sandermuller/phpstan-php-config",
+            "version": "v1.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/SanderMuller/phpstan-php-config.git",
+                "reference": "3b3fb855349b2f656ec2152d8fcac7581e300c0a"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/SanderMuller/phpstan-php-config/zipball/3b3fb855349b2f656ec2152d8fcac7581e300c0a",
+                "reference": "3b3fb855349b2f656ec2152d8fcac7581e300c0a",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.4",
+                "phpstan/phpstan": "^2.1"
+            },
+            "require-dev": {
+                "laravel/pao": "^1.0",
+                "laravel/pint": "^1.29",
+                "nunomaduro/collision": "^8.0",
+                "orchestra/testbench": "^11.0",
+                "pestphp/pest": "^5.0",
+                "pestphp/pest-plugin-agent": "^5.0",
+                "pestphp/pest-plugin-arch": "^5.0",
+                "pestphp/pest-plugin-phpstan": "^5.0",
+                "pestphp/pest-plugin-rector": "^5.0",
+                "phpstan/extension-installer": "^1.4",
+                "phpstan/phpstan-deprecation-rules": "^2.0",
+                "phpstan/phpstan-phpunit": "^2.0",
+                "phpstan/phpstan-strict-rules": "^2.0",
+                "rector/rector": "^2.8",
+                "sandermuller/boost-skills": "^2.27.0",
+                "sandermuller/package-boost-php": "^1.0",
+                "sandermuller/rector-preset": "^2.9.1",
+                "spaze/phpstan-disallowed-calls": "^4.13",
+                "stolt/php-lean": "^0.9.3",
+                "symfony/process": "^7.4 || ^8.0",
+                "symplify/phpstan-rules": "^14.19",
+                "tomasvotruba/cognitive-complexity": "^1.2",
+                "tomasvotruba/type-coverage": "^2.3"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "SanderMuller\\PhpstanPhpConfig\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Sander Muller",
+                    "email": "github@scode.nl",
+                    "role": "Developer"
+                }
+            ],
+            "description": "Fluent PHP config builder for PHPStan: write phpstan.php instead of NEON",
+            "homepage": "https://github.com/sandermuller/phpstan-php-config",
+            "keywords": [
+                "php",
+                "phpstan-php-config",
+                "sandermuller"
+            ],
+            "support": {
+                "issues": "https://github.com/SanderMuller/phpstan-php-config/issues",
+                "source": "https://github.com/SanderMuller/phpstan-php-config/tree/v1.0.0"
+            },
+            "time": "2026-12-21T18:08:15+00:00",
+            "published-time": "2026-12-21T18:37:41+00:00"
+        },
+        {
+            "name": "sandermuller/phpstan-preset",
+            "version": "v2.4.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/SanderMuller/phpstan-preset.git",
+                "reference": "aa8025c424f81877f9412953651a0a3839351f36"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/SanderMuller/phpstan-preset/zipball/aa8025c424f81877f9412953651a0a3839351f36",
+                "reference": "aa8025c424f81877f9412953651a0a3839351f36",
+                "shasum": ""
+            },
+            "require": {
+                "composer-runtime-api": "^2.2",
+                "php": "^8.4",
+                "phpstan/extension-installer": "^1.4",
+                "phpstan/phpstan": "~2.4.0",
+                "phpstan/phpstan-deprecation-rules": "^2.0",
+                "phpstan/phpstan-strict-rules": "^2.0",
+                "sandermuller/phpstan-php-config": "^1.0",
+                "spaze/phpstan-disallowed-calls": "^4.9",
+                "tomasvotruba/cognitive-complexity": "^1.0",
+                "tomasvotruba/type-coverage": "^2.3.6"
+            },
+            "conflict": {
+                "hihaho/phpstan-rules": "<4.0",
+                "larastan/larastan": "<3.4",
+                "mockery/mockery": "<1.6.13",
+                "rector/type-perfect": "*",
+                "symplify/phpstan-rules": "<14.19"
+            },
+            "require-dev": {
+                "hihaho/phpstan-rules": "^4.2",
+                "hihaho/rector-rules": "^1.8",
+                "larastan/larastan": "^3.4",
+                "laravel/pao": "^1.0",
+                "laravel/pint": "^1.29",
+                "mockery/mockery": "^1.6.13",
+                "nunomaduro/collision": "^8.0",
+                "orchestra/testbench": "^11.0",
+                "pestphp/pest": "^5.0",
+                "pestphp/pest-plugin-agent": "^5.0",
+                "pestphp/pest-plugin-arch": "^5.0",
+                "pestphp/pest-plugin-phpstan": "^5.0",
+                "pestphp/pest-plugin-rector": "^5.0",
+                "phpstan/phpstan-phpunit": "^2.0.13",
+                "rector/rector": "^2.8",
+                "sandermuller/boost-skills": "^2.27.0",
+                "sandermuller/package-boost-php": "^1.0",
+                "sandermuller/rector-preset": "^2.9.1",
+                "stolt/php-lean": "^0.9.3",
+                "symfony/process": "^7.4 || ^8.0",
+                "symplify/phpstan-rules": "^14.19"
+            },
+            "suggest": {
+                "calebdw/phpstan-laravel": "Laravel analysis in place of Larastan; the preset writes no settings for it",
+                "hihaho/phpstan-rules": "The preset adds its facade-spy and carbon-strict-mode presets and the route parameters",
+                "larastan/larastan": "Laravel analysis; the preset adds its parameters, its bootstrap file and the Laravel ignores",
+                "phpstan/phpstan-mockery": "Mockery-aware analysis; needs no settings",
+                "phpstan/phpstan-phpunit": "PHPUnit-aware analysis; needs no settings",
+                "symplify/phpstan-rules": "The preset turns its rule sets off and adds 11 hand-picked rules"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "SanderMuller\\PhpstanPreset\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Sander Muller",
+                    "email": "github@scode.nl",
+                    "role": "Developer"
+                }
+            ],
+            "description": "Opinionated PHPStan preset for Laravel apps and PHP packages, built on phpstan-php-config",
+            "homepage": "https://github.com/sandermuller/phpstan-preset",
+            "keywords": [
+                "php",
+                "phpstan-preset",
+                "sandermuller"
+            ],
+            "support": {
+                "issues": "https://github.com/SanderMuller/phpstan-preset/issues",
+                "source": "https://github.com/SanderMuller/phpstan-preset/tree/v2.4.0"
+            },
+            "time": "2026-12-21T18:41:19+00:00",
+            "published-time": "2026-12-21T19:45:58+00:00"
         },
         {
             "name": "sandermuller/project-boost-laravel",
