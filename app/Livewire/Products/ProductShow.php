@@ -74,6 +74,7 @@ final class ProductShow extends Component
     public ?string $shopMessage = null;
 
     /** The shop whose panel is open, and the fields it is editing. */
+    // @phpstan-ignore hihaho.livewire.unlockedIdProperty (the view clears it to close the panel, and shop() authorizes every use)
     public ?string $editingShopId = null;
 
     public string $editingUrl = '';

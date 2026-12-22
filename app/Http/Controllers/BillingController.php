@@ -87,10 +87,11 @@ final class BillingController extends Controller
             }
 
             return $this->startCheckout($user, $priceId, $billingInterval);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
             // Stripe down, wrong key, deleted price: the customer gets a
             // way forward instead of a 500.
             $lock->release();
+            report($e);
 
             return $this->failed('Stripe could not start the checkout. Please try again in a moment.');
         }
@@ -106,7 +107,9 @@ final class BillingController extends Controller
 
         try {
             return $user->redirectToBillingPortal(url('/app/billing'));
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            report($e);
+
             return $this->failed('Stripe could not open the billing portal. Please try again in a moment.');
         }
     }

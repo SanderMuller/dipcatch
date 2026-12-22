@@ -40,6 +40,7 @@ trait EditsAlertFields
     public ?string $unitPriceTargetUnit = null;
 
     /** The shop of the pack chosen under "Which pack do you buy?". A `pack` target is pinned to it. */
+    // @phpstan-ignore hihaho.livewire.unlockedIdProperty (the form picks it, and chosenPack() accepts only the product's own packs)
     public ?string $chosenPackShopId = null;
 
     /** The per-unit field as it loaded. Saving it unchanged leaves the owner's target alone. */

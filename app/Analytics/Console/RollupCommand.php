@@ -5,11 +5,11 @@ namespace App\Analytics\Console;
 use App\Analytics\Enums\StatPeriod;
 use App\Analytics\PageViewStats;
 use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Date;
-use Throwable;
 
 #[Description('Roll up one day of page views into daily totals')]
 #[Signature('analytics:rollup {--date= : The day to roll up, as YYYY-MM-DD. Defaults to yesterday.}')]
@@ -23,7 +23,7 @@ final class RollupCommand extends Command
             $day = is_string($option) && $option !== ''
                 ? CarbonImmutable::createFromFormat('!Y-m-d', $option, config()->string('app.timezone'))
                 : Date::now()->toImmutable()->subDay()->startOfDay();
-        } catch (Throwable) {
+        } catch (InvalidFormatException) {
             $day = false;
         }
 

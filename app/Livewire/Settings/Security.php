@@ -231,7 +231,9 @@ final class Security extends Component
 
             $this->qrCodeSvg = (string) $user->twoFactorQrCodeSvg();
             $this->manualSetupKey = $manualSetupKey;
-        } catch (Exception) {
+        } catch (Exception $e) {
+            report($e);
+
             $this->addError('setupData', 'Failed to fetch setup data.');
 
             $this->reset('qrCodeSvg', 'manualSetupKey');

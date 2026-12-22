@@ -62,7 +62,9 @@ final class RecoveryCodes extends Component
                 }
 
                 $this->recoveryCodes = $recoveryCodes;
-            } catch (Exception|TypeError) {
+            } catch (Exception|TypeError $e) {
+                report($e);
+
                 $this->addError('recoveryCodes', 'Failed to load recovery codes');
 
                 $this->recoveryCodes = [];

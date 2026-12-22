@@ -24,7 +24,9 @@ class ChargeOwnerResolver
 
         try {
             $charge = Cashier::stripe()->charges->retrieve($chargeId, []);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            report($e);
+
             return null;
         }
 

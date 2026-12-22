@@ -31,6 +31,7 @@ final class ShopSuggestions extends Component
 {
     use HidesShops;
 
+    #[Locked]
     public string $productId;
 
     /**

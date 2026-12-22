@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -272,6 +273,14 @@ test('another user cannot dismiss or accept by tampering with the product id', f
     ['keepAsLink', ['plus', 'beemster-plus-1']],
     ['dismissWeb', [1]],
 ]);
+
+test('the browser cannot change the product id', function (): void {
+    $owner = User::factory()->create();
+    $this->actingAs($owner);
+
+    Livewire::test(ShopSuggestions::class, ['product' => suggestionProduct($owner)])
+        ->set('productId', suggestionProduct($owner)->id);
+})->throws(CannotUpdateLockedPropertyException::class);
 
 test('add-shop refuses a probe or confirm for another user\'s product', function (string $method): void {
     $owner = User::factory()->create();

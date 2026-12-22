@@ -1,5 +1,6 @@
 <?php declare(strict_types=1);
 
+use App\Billing\ChargeOwnerResolver;
 use App\Billing\ProPrice;
 use App\Filament\Admin\Resources\Disputes\Pages\ListDisputes;
 use App\Filament\Admin\Resources\Subscribers\Pages\ListSubscribers;
@@ -12,6 +13,8 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Stripe\StripeClient;
 
 use function Pest\Livewire\livewire;
 
@@ -344,6 +347,36 @@ test('a comped account with no Stripe customer is offered no billing portal', fu
     $this->actingAs($user);
 
     $this->get('/app/billing')->assertOk()->assertDontSeeHtml('billing/portal');
+});
+
+it('reports a billing portal that Stripe could not open', function (): void {
+    Exceptions::fake();
+    app()->bind(StripeClient::class, static fn (): never => throw new RuntimeException('Stripe is down'));
+
+    $user = User::factory()->create(['stripe_id' => 'cus_down']);
+
+    $this->actingAs($user)->get('/billing/portal')->assertRedirect();
+
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'Stripe is down');
+});
+
+it('reports a checkout that Stripe could not start', function (): void {
+    configureStripe();
+    Exceptions::fake();
+    app()->bind(StripeClient::class, static fn (): never => throw new RuntimeException('Stripe is down'));
+
+    $this->actingAs(User::factory()->create())->post('/billing/checkout')->assertRedirect();
+
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'Stripe is down');
+});
+
+it('reports a charge lookup that failed and finds no owner', function (): void {
+    Exceptions::fake();
+    app()->bind(StripeClient::class, static fn (): never => throw new RuntimeException('Stripe is down'));
+
+    expect(new ChargeOwnerResolver()->forCharge('ch_down'))->toBeNull();
+
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'Stripe is down');
 });
 
 it('tells a free account at its product limit how far Pro goes', function (): void {
