@@ -4,8 +4,21 @@ use SanderMuller\PhpstanPreset\Preset;
 
 return Preset::app()
     ->withBootstrapFiles(['phpstan-bootstrap.php'])
-    ->withPaths(['.config', 'app', 'bootstrap', 'config', 'database/factories', 'database/migrations', 'database/seeders', 'routes', 'tests/Feature', 'tests/Unit'])
-    ->withParameters(['scanFiles' => ['tests/Pest.php']])
+    ->withPaths([
+        '.config',
+        'app',
+        'bootstrap',
+        'config',
+        'database/factories',
+        'database/migrations',
+        'database/seeders',
+        'routes',
+        'tests/Feature',
+        'tests/Unit',
+    ])
+    ->withParameters([
+        'scanFiles' => ['tests/Pest.php'],
+    ])
     ->withParameters([
         'checkConfigTypes' => false,
         'cognitive_complexity' => ['class' => 40],
@@ -14,11 +27,19 @@ return Preset::app()
         'reportMaybesInPropertyPhpDocTypes' => false,
         'reportUnmatchedIgnoredErrors' => false,
         'strictRules' => ['allRules' => false],
-        'type_perfect' => ['narrow_param' => false, 'narrow_return' => false, 'no_param_type_removal' => true, 'no_isset_on_object' => true, 'no_empty_on_object' => true],
+        'type_perfect' => [
+            'narrow_param' => false,
+            'narrow_return' => false,
+            'no_param_type_removal' => true,
+            'no_isset_on_object' => true,
+            'no_empty_on_object' => true,
+        ],
     ])
     // The preset turns this on. 16 @var tags in app/ and tests/ claim a type the value does not
     // have; fix them, then drop this line.
-    ->withParameters(['reportAnyTypeWideningInVarTag' => false])
+    ->withParameters([
+        'reportAnyTypeWideningInVarTag' => false,
+    ])
     ->withIgnoredError(identifier: 'greaterOrEqual.alwaysTrue', paths: ['config/database.php'])
     ->withIgnoredError(identifier: 'method.nonObject', paths: ['tests'])
     ->withIgnoredError(identifier: 'property.nonObject', paths: ['tests'])
