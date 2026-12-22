@@ -3,7 +3,6 @@
 use SanderMuller\PhpstanPreset\Preset;
 
 return Preset::app()
-    ->withBootstrapFiles(['phpstan-bootstrap.php'])
     ->withPaths([
         '.config',
         'app',
@@ -16,8 +15,8 @@ return Preset::app()
         'tests/Feature',
         'tests/Unit',
     ])
-    ->withParameters([
-        'scanFiles' => ['tests/Pest.php'],
+    ->withScanFiles([
+        'tests/Pest.php',
     ])
     ->withParameters([
         'checkConfigTypes' => false,
