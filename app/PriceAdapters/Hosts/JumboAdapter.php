@@ -12,8 +12,8 @@ use App\PriceAdapters\ShopSnapshot;
 use App\Services\Offers\JumboUpcomingPromotion;
 use App\Support\PackSize;
 use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidDateException;
 use Symfony\Component\DomCrawler\Crawler;
-use Throwable;
 
 /**
  * Host-specific adapter for jumbo.com. Jumbo ships JSON-LD (an
@@ -245,7 +245,7 @@ final readonly class JumboAdapter extends HostAdapter
                 startsAt: $start,
                 label: $label,
             );
-        } catch (Throwable) {
+        } catch (InvalidDateException) {
             return null;
         }
     }

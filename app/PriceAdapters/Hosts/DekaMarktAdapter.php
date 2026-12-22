@@ -13,7 +13,7 @@ use App\PriceAdapters\ShopSnapshot;
 use App\Services\Offers\DekaMarktUpcomingOffers;
 use App\Support\NuxtData;
 use Carbon\CarbonImmutable;
-use Throwable;
+use Carbon\Exceptions\InvalidFormatException;
 
 /**
  * Host-specific adapter for dekamarkt.nl. Same platform as dirk.nl — a Nuxt
@@ -272,7 +272,7 @@ final readonly class DekaMarktAdapter implements HostSpecificAdapter, OwnsHosts,
 
         try {
             return CarbonImmutable::parse($value);
-        } catch (Throwable) {
+        } catch (InvalidFormatException) {
             return null;
         }
     }

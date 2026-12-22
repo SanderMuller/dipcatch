@@ -2,6 +2,7 @@
 
 use App\Livewire\Settings\TwoFactor\RecoveryCodes;
 use App\Models\User;
+use Illuminate\Support\Facades\Exceptions;
 use Laravel\Fortify\Features;
 use Livewire\Livewire;
 
@@ -30,6 +31,8 @@ test('recovery codes contain the unencrypted stored values', function (): void {
 });
 
 test('invalid recovery code type reports an error', function (): void {
+    Exceptions::fake();
+
     $user = User::factory()->create();
 
     $user->forceFill([
@@ -43,4 +46,6 @@ test('invalid recovery code type reports an error', function (): void {
     Livewire::test(RecoveryCodes::class)
         ->assertSet('recoveryCodes', [])
         ->assertHasErrors('recoveryCodes');
+
+    Exceptions::assertReported(TypeError::class);
 });

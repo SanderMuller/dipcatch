@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "00c6f9f2fc140e4f73b24ddcafc738eb",
+    "content-hash": "6da622f9324734a20329f2bb49ac2328",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -18415,16 +18415,16 @@
         },
         {
             "name": "sandermuller/phpstan-php-config",
-            "version": "v1.2.0",
+            "version": "v1.3.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/SanderMuller/phpstan-php-config.git",
-                "reference": "1a19d75367289ced3a3c4b8cc44109d58bdd4278"
+                "reference": "18818bb482a297cb8a94fba661a6335573ae6a21"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/SanderMuller/phpstan-php-config/zipball/1a19d75367289ced3a3c4b8cc44109d58bdd4278",
-                "reference": "1a19d75367289ced3a3c4b8cc44109d58bdd4278",
+                "url": "https://api.github.com/repos/SanderMuller/phpstan-php-config/zipball/18818bb482a297cb8a94fba661a6335573ae6a21",
+                "reference": "18818bb482a297cb8a94fba661a6335573ae6a21",
                 "shasum": ""
             },
             "require": {
@@ -18482,23 +18482,23 @@
             ],
             "support": {
                 "issues": "https://github.com/SanderMuller/phpstan-php-config/issues",
-                "source": "https://github.com/SanderMuller/phpstan-php-config/tree/v1.2.0"
+                "source": "https://github.com/SanderMuller/phpstan-php-config/tree/v1.3.0"
             },
-            "time": "2026-12-22T11:48:36+00:00",
-            "published-time": "2026-12-22T11:50:12+00:00"
+            "time": "2026-12-22T14:12:58+00:00",
+            "published-time": "2026-12-22T14:13:45+00:00"
         },
         {
             "name": "sandermuller/phpstan-preset",
-            "version": "v2.4.1",
+            "version": "v2.4.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/SanderMuller/phpstan-preset.git",
-                "reference": "cd2013e42bd449d5d4eb04ae6a35f5786f1c27a0"
+                "reference": "6ca4e98fc24e3931ed799ab67ec8bca72ef260df"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/SanderMuller/phpstan-preset/zipball/cd2013e42bd449d5d4eb04ae6a35f5786f1c27a0",
-                "reference": "cd2013e42bd449d5d4eb04ae6a35f5786f1c27a0",
+                "url": "https://api.github.com/repos/SanderMuller/phpstan-preset/zipball/6ca4e98fc24e3931ed799ab67ec8bca72ef260df",
+                "reference": "6ca4e98fc24e3931ed799ab67ec8bca72ef260df",
                 "shasum": ""
             },
             "require": {
@@ -18507,8 +18507,10 @@
                 "phpstan/extension-installer": "^1.4",
                 "phpstan/phpstan": "~2.4.0",
                 "phpstan/phpstan-deprecation-rules": "^2.0",
+                "phpstan/phpstan-mockery": "^2.0.1",
+                "phpstan/phpstan-phpunit": "^2.0.13",
                 "phpstan/phpstan-strict-rules": "^2.0",
-                "sandermuller/phpstan-php-config": "^1.2",
+                "sandermuller/phpstan-php-config": "^1.3",
                 "spaze/phpstan-disallowed-calls": "^4.9",
                 "tomasvotruba/cognitive-complexity": "^1.0",
                 "tomasvotruba/type-coverage": "^2.3.6"
@@ -18534,7 +18536,6 @@
                 "pestphp/pest-plugin-arch": "^5.0",
                 "pestphp/pest-plugin-phpstan": "^5.0",
                 "pestphp/pest-plugin-rector": "^5.0",
-                "phpstan/phpstan-phpunit": "^2.0.13",
                 "rector/rector": "^2.8",
                 "sandermuller/boost-skills": "^2.27.0",
                 "sandermuller/package-boost-php": "^1.0",
@@ -18544,11 +18545,9 @@
                 "symplify/phpstan-rules": "^14.19"
             },
             "suggest": {
-                "calebdw/phpstan-laravel": "Laravel analysis in place of Larastan; the preset writes no settings for it",
+                "calebdw/phpstan-laravel": "Laravel analysis in place of Larastan; the preset sets its model property and static macro parameters",
                 "hihaho/phpstan-rules": "The preset adds its facade-spy and carbon-strict-mode presets and the route parameters",
                 "larastan/larastan": "Laravel analysis; the preset adds its parameters, its bootstrap file and the Laravel ignores",
-                "phpstan/phpstan-mockery": "Mockery-aware analysis; needs no settings",
-                "phpstan/phpstan-phpunit": "PHPUnit-aware analysis; needs no settings",
                 "symplify/phpstan-rules": "The preset turns its rule sets off and adds 11 hand-picked rules"
             },
             "type": "library",
@@ -18577,10 +18576,10 @@
             ],
             "support": {
                 "issues": "https://github.com/SanderMuller/phpstan-preset/issues",
-                "source": "https://github.com/SanderMuller/phpstan-preset/tree/v2.4.1"
+                "source": "https://github.com/SanderMuller/phpstan-preset/tree/v2.4.4"
             },
-            "time": "2026-12-22T12:03:05+00:00",
-            "published-time": "2026-12-22T12:03:30+00:00"
+            "time": "2026-12-22T19:45:39+00:00",
+            "published-time": "2026-12-22T19:46:35+00:00"
         },
         {
             "name": "sandermuller/project-boost-laravel",

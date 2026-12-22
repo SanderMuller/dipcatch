@@ -3,7 +3,7 @@
 namespace App\Filament\Admin\Widgets\Visitors;
 
 use Carbon\CarbonImmutable;
-use Throwable;
+use Carbon\Exceptions\InvalidFormatException;
 
 final readonly class VisitorRange
 {
@@ -53,7 +53,7 @@ final readonly class VisitorRange
 
         try {
             return CarbonImmutable::parse($value)->startOfDay();
-        } catch (Throwable) {
+        } catch (InvalidFormatException) {
             return null;
         }
     }

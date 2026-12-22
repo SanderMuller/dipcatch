@@ -12,7 +12,7 @@ use App\Support\PackSize;
 use App\Support\ProductTitle;
 use App\Support\PromotedPackSize;
 use Carbon\CarbonImmutable;
-use Throwable;
+use Carbon\Exceptions\InvalidFormatException;
 
 /**
  * Everything needed to write one shop row, resolved and flat.
@@ -275,7 +275,7 @@ final readonly class ShopDraft
                     : CarbonImmutable::parse($startsAt),
                 label: self::string($snapshot, 'promotion_label'),
             );
-        } catch (Throwable) {
+        } catch (InvalidFormatException) {
             return null;
         }
     }

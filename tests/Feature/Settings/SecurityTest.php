@@ -4,6 +4,7 @@ use App\Livewire\Settings\Security;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
@@ -109,6 +110,8 @@ test('manual setup key contains the unencrypted two factor secret', function ():
 });
 
 test('invalid two factor secret type reports a setup error', function (): void {
+    Exceptions::fake();
+
     $user = User::factory()->create();
 
     $user->forceFill([
@@ -125,6 +128,8 @@ test('invalid two factor secret type reports a setup error', function (): void {
         ->call('enable')
         ->assertSet('manualSetupKey', '')
         ->assertHasErrors('setupData');
+
+    Exceptions::assertReported(UnexpectedValueException::class);
 });
 
 test('password can be updated', function (): void {
