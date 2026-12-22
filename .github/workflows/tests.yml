@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.5']
+        php-version: ['8.5', '8.6']
         # Pest splits the classes into four parts of about equal run time, from
         # the timings in tests/.pest/shards.json. Refresh that file with
         # `vendor/bin/pest --parallel --update-shards` when the suite changes a lot.
