@@ -81,7 +81,7 @@
         "sandermuller/boost-skills": "^2.71.1",
         "sandermuller/laravel-fluent-validation-phpstan": "^0.5.2",
         "sandermuller/laravel-fluent-validation-rector": "^1.21.1",
-        "sandermuller/phpstan-preset": "^2.4.5",
+        "sandermuller/phpstan-preset": "^2.4.6",
         "sandermuller/project-boost-laravel": "^1.7.0",
         "sandermuller/rector-preset": "^2.9.2",
         "sandermuller/richter": "^0.91.4",

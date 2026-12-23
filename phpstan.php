@@ -3,20 +3,20 @@
 use SanderMuller\PhpstanPreset\Preset;
 
 return Preset::app()
+    // The test helpers in this file still have PHPStan errors.
+    ->withExcludePaths(
+        [
+            'tests/Pest.php',
+        ],
+        keepScanning: true,
+    )
+    ->withCognitiveComplexity(class: 40)
     ->withParameters([
         'checkConfigTypes' => false,
-        'cognitive_complexity' => ['class' => 40],
-        // Scanned, not analysed: the test helpers in this file still have PHPStan errors.
-        'excludePaths' => [
-            'analyse' => [
-                'tests/Pest.php',
-            ],
-        ],
         'reportMaybesInPropertyPhpDocTypes' => false,
         'reportUnmatchedIgnoredErrors' => false,
         'strictRules' => ['allRules' => false],
         'type_perfect' => [
-            'narrow_param' => false,
             'narrow_return' => false,
         ],
     ])
