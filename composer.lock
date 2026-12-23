@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2ea20a96771577815790b69f9787c26f",
+    "content-hash": "1cb2f0f07b65198466785d903ae53c1b",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -18490,16 +18490,16 @@
         },
         {
             "name": "sandermuller/phpstan-preset",
-            "version": "v2.4.6",
+            "version": "v2.4.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/SanderMuller/phpstan-preset.git",
-                "reference": "ef3212930b0d986035a225140651d0ccfb9bdcb8"
+                "reference": "00cae41225b8d2f362575990660a788eb7466e6e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/SanderMuller/phpstan-preset/zipball/ef3212930b0d986035a225140651d0ccfb9bdcb8",
-                "reference": "ef3212930b0d986035a225140651d0ccfb9bdcb8",
+                "url": "https://api.github.com/repos/SanderMuller/phpstan-preset/zipball/00cae41225b8d2f362575990660a788eb7466e6e",
+                "reference": "00cae41225b8d2f362575990660a788eb7466e6e",
                 "shasum": ""
             },
             "require": {
@@ -18577,10 +18577,10 @@
             ],
             "support": {
                 "issues": "https://github.com/SanderMuller/phpstan-preset/issues",
-                "source": "https://github.com/SanderMuller/phpstan-preset/tree/v2.4.6"
+                "source": "https://github.com/SanderMuller/phpstan-preset/tree/v2.4.7"
             },
-            "time": "2026-12-23T18:55:40+00:00",
-            "published-time": "2026-12-23T19:08:26+00:00"
+            "time": "2026-12-23T22:52:48+00:00",
+            "published-time": "2026-12-23T22:58:57+00:00"
         },
         {
             "name": "sandermuller/project-boost-laravel",
@@ -18674,16 +18674,16 @@
         },
         {
             "name": "sandermuller/rector-preset",
-            "version": "v2.9.2",
+            "version": "v2.9.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/SanderMuller/rector-preset.git",
-                "reference": "a153f8074426ff45477fb655bcefee36aac1fbbd"
+                "reference": "b2f521574a6d67e9b1f18accf4a25602376fc9e8"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/SanderMuller/rector-preset/zipball/a153f8074426ff45477fb655bcefee36aac1fbbd",
-                "reference": "a153f8074426ff45477fb655bcefee36aac1fbbd",
+                "url": "https://api.github.com/repos/SanderMuller/rector-preset/zipball/b2f521574a6d67e9b1f18accf4a25602376fc9e8",
+                "reference": "b2f521574a6d67e9b1f18accf4a25602376fc9e8",
                 "shasum": ""
             },
             "require": {
@@ -18698,29 +18698,23 @@
             "require-dev": {
                 "hihaho/rector-rules": "^1.7.2",
                 "laravel/pao": "^1.1",
-                "laravel/pint": "^1.32",
+                "laravel/pint": "^1.33",
                 "mrpunyapal/rector-pest": "^0.2.17",
                 "nunomaduro/collision": "^8.0",
-                "orchestra/testbench": "^11.3",
-                "pestphp/pest": "^5.3",
+                "orchestra/testbench": "^11.4",
+                "pestphp/pest": "^5.4",
                 "pestphp/pest-plugin-agent": "^5.0",
                 "pestphp/pest-plugin-arch": "^5.0",
-                "pestphp/pest-plugin-phpstan": "^5.3",
+                "pestphp/pest-plugin-phpstan": "^5.4",
                 "pestphp/pest-plugin-rector": "^5.1",
-                "phpstan/extension-installer": "^1.4",
-                "phpstan/phpstan": "^2.3",
-                "phpstan/phpstan-deprecation-rules": "^2.0",
                 "phpstan/phpstan-phpunit": "^2.1",
-                "phpstan/phpstan-strict-rules": "^2.1",
-                "sandermuller/boost-skills": "^2.69.3",
+                "sandermuller/boost-skills": "^2.71.1",
                 "sandermuller/laravel-fluent-validation-rector": "^1.18",
                 "sandermuller/package-boost-php": "^1.0",
-                "spaze/phpstan-disallowed-calls": "^4.15",
+                "sandermuller/phpstan-preset": "^2.4.4",
                 "stolt/php-lean": "^0.9.3",
                 "symfony/process": "^8.2",
-                "symplify/phpstan-rules": "^14.19",
-                "tomasvotruba/cognitive-complexity": "^1.3",
-                "tomasvotruba/type-coverage": "^2.5"
+                "symplify/phpstan-rules": "^14.21"
             },
             "suggest": {
                 "hihaho/rector-rules": "Enables HihahoSetList::ALL when installed",
@@ -18756,10 +18750,10 @@
             ],
             "support": {
                 "issues": "https://github.com/SanderMuller/rector-preset/issues",
-                "source": "https://github.com/SanderMuller/rector-preset/tree/v2.9.2"
+                "source": "https://github.com/SanderMuller/rector-preset/tree/v2.9.5"
             },
-            "time": "2026-12-16T22:56:18+00:00",
-            "published-time": "2026-12-16T23:02:10+00:00"
+            "time": "2026-12-23T22:52:58+00:00",
+            "published-time": "2026-12-23T23:00:06+00:00"
         },
         {
             "name": "sandermuller/richter",
