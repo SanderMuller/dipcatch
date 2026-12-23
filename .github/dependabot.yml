@@ -1,8 +1,20 @@
 version: 2
+
+# Dependabot blocks every host that is not declared here. Flux also needs a login,
+# from the Dependabot secrets of this repository (not the Actions secrets).
+registries:
+  flux-pro:
+    type: composer-repository
+    url: https://composer.fluxui.dev
+    username: ${{secrets.FLUX_USERNAME}}
+    password: ${{secrets.FLUX_LICENSE_KEY}}
+
 updates:
 
   - package-ecosystem: "composer"
     directory: "/"
+    registries:
+      - flux-pro
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
