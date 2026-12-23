@@ -16,7 +16,7 @@
     "@remotion/transitions": "4.0.550",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "remotion": "4.0.528"
+    "remotion": "4.0.550"
   },
   "devDependencies": {
     "@types/react": "19.2.2",
