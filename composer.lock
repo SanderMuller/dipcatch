@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6da622f9324734a20329f2bb49ac2328",
+    "content-hash": "4c9a5267837c002d5cfaba6cc71b0924",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -18416,16 +18416,16 @@
         },
         {
             "name": "sandermuller/phpstan-php-config",
-            "version": "v1.3.0",
+            "version": "v1.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/SanderMuller/phpstan-php-config.git",
-                "reference": "18818bb482a297cb8a94fba661a6335573ae6a21"
+                "reference": "b6d9f9560ed07457946a1db9e3f8a60cfbd7ff9c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/SanderMuller/phpstan-php-config/zipball/18818bb482a297cb8a94fba661a6335573ae6a21",
-                "reference": "18818bb482a297cb8a94fba661a6335573ae6a21",
+                "url": "https://api.github.com/repos/SanderMuller/phpstan-php-config/zipball/b6d9f9560ed07457946a1db9e3f8a60cfbd7ff9c",
+                "reference": "b6d9f9560ed07457946a1db9e3f8a60cfbd7ff9c",
                 "shasum": ""
             },
             "require": {
@@ -18483,23 +18483,23 @@
             ],
             "support": {
                 "issues": "https://github.com/SanderMuller/phpstan-php-config/issues",
-                "source": "https://github.com/SanderMuller/phpstan-php-config/tree/v1.3.0"
+                "source": "https://github.com/SanderMuller/phpstan-php-config/tree/v1.4.0"
             },
-            "time": "2026-12-22T14:12:58+00:00",
-            "published-time": "2026-12-22T14:13:45+00:00"
+            "time": "2026-12-23T17:35:58+00:00",
+            "published-time": "2026-12-23T17:41:48+00:00"
         },
         {
             "name": "sandermuller/phpstan-preset",
-            "version": "v2.4.4",
+            "version": "v2.4.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/SanderMuller/phpstan-preset.git",
-                "reference": "6ca4e98fc24e3931ed799ab67ec8bca72ef260df"
+                "reference": "d6fbe33de0a42c632df2eec057248b5568f0bd42"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/SanderMuller/phpstan-preset/zipball/6ca4e98fc24e3931ed799ab67ec8bca72ef260df",
-                "reference": "6ca4e98fc24e3931ed799ab67ec8bca72ef260df",
+                "url": "https://api.github.com/repos/SanderMuller/phpstan-preset/zipball/d6fbe33de0a42c632df2eec057248b5568f0bd42",
+                "reference": "d6fbe33de0a42c632df2eec057248b5568f0bd42",
                 "shasum": ""
             },
             "require": {
@@ -18511,7 +18511,7 @@
                 "phpstan/phpstan-mockery": "^2.0.1",
                 "phpstan/phpstan-phpunit": "^2.0.13",
                 "phpstan/phpstan-strict-rules": "^2.0",
-                "sandermuller/phpstan-php-config": "^1.3",
+                "sandermuller/phpstan-php-config": "^1.4",
                 "spaze/phpstan-disallowed-calls": "^4.9",
                 "tomasvotruba/cognitive-complexity": "^1.0",
                 "tomasvotruba/type-coverage": "^2.3.6"
@@ -18577,10 +18577,10 @@
             ],
             "support": {
                 "issues": "https://github.com/SanderMuller/phpstan-preset/issues",
-                "source": "https://github.com/SanderMuller/phpstan-preset/tree/v2.4.4"
+                "source": "https://github.com/SanderMuller/phpstan-preset/tree/v2.4.5"
             },
-            "time": "2026-12-22T19:45:39+00:00",
-            "published-time": "2026-12-22T19:46:35+00:00"
+            "time": "2026-12-23T17:47:26+00:00",
+            "published-time": "2026-12-23T17:52:19+00:00"
         },
         {
             "name": "sandermuller/project-boost-laravel",

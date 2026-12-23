@@ -3,25 +3,15 @@
 use SanderMuller\PhpstanPreset\Preset;
 
 return Preset::app()
-    ->withPaths([
-        '.config',
-        'app',
-        'bootstrap',
-        'config',
-        'database/factories',
-        'database/migrations',
-        'database/seeders',
-        'routes',
-        'tests/Feature',
-        'tests/Unit',
-    ])
-    ->withScanFiles([
-        'tests/Pest.php',
-    ])
     ->withParameters([
         'checkConfigTypes' => false,
         'cognitive_complexity' => ['class' => 40],
-        'noModelMake' => false,
+        // Scanned, not analysed: the test helpers in this file still have PHPStan errors.
+        'excludePaths' => [
+            'analyse' => [
+                'tests/Pest.php',
+            ],
+        ],
         'reportMaybesInPropertyPhpDocTypes' => false,
         'reportUnmatchedIgnoredErrors' => false,
         'strictRules' => ['allRules' => false],
@@ -57,9 +47,4 @@ return Preset::app()
     // a published migration would change which connection it targets.
     ->withIgnoredError(identifier: 'argument.type', paths: ['database/migrations/2026_04_26_171404_create_health_tables.php', 'database/migrations/2026_04_27_083838_create_push_subscriptions_table.php'])
     ->withIgnoredError(identifier: 'return.type', paths: ['database/migrations/2026_09_06_2229*_create_oauth_*_table.php'])
-    // BladeRenderer is marked @internal by sandermuller/project-boost-laravel,
-    // but registering it is the documented way to render the `.blade.php`
-    // vendor skills (laravel/mcp, passport, socialite). Without it they are
-    // skipped silently.
-    ->withIgnoredError(identifier: 'new.internalClass', paths: ['.config/boost.php'])
     ->build();
