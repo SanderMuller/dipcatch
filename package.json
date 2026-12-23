@@ -17,7 +17,7 @@
         "chart.js": "^4.5.1",
         "concurrently": "^10.0.7",
         "laravel-vite-plugin": "^3.0.0",
-        "tailwindcss": "^4.3.0",
+        "tailwindcss": "^4.3.5",
         "vite": "^8.2.6"
     },
     "optionalDependencies": {
