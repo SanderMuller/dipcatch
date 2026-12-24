@@ -54,6 +54,9 @@ function sized(string $text): PackSize
     return PackSize::parse($text) ?? throw new RuntimeException("Not a size: {$text}");
 }
 
+/**
+ * @param  list<array{float, 'g'|'kg'|'ml'|'l'|'st'}>|false|null  $netContent
+ */
 function fakeAh(?string $salesUnitSize, array|false|null $netContent): void
 {
     Http::fake(ahApiProductFakes(currentPrice: '4.99', isBonus: false, title: 'Iglo Vissticks', salesUnitSize: $salesUnitSize, netContent: $netContent));

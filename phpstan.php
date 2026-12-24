@@ -3,13 +3,6 @@
 use SanderMuller\PhpstanPreset\Preset;
 
 return Preset::app()
-    // The test helpers in this file still have PHPStan errors.
-    ->withExcludePaths(
-        [
-            'tests/Pest.php',
-        ],
-        keepScanning: true,
-    )
     ->withCognitiveComplexity(class: 40)
     ->withParameters([
         'checkConfigTypes' => false,

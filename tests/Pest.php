@@ -136,6 +136,7 @@ function hrefsWithin(string $html, string $selector): array
 function clearRedisRateLimiter(string $limiterName, string $key = '127.0.0.1'): void
 {
     Redis::connection()->del(
+        // @phpstan-ignore disallowed.function (ThrottleRequests builds its key with md5(), so this has to match it)
         md5($limiterName . $key),
         $limiterName . ':' . $key,
     );
@@ -242,6 +243,7 @@ function ahApiDownFakes(): array
  * The parameters keep the names of the old detail card: `$currentPrice` is
  * `priceV2.now` and `$priceBeforeBonus` is `priceV2.was`.
  *
+ * @param  list<array{float, 'g'|'kg'|'ml'|'l'|'st'}>|false|null  $netContent
  * @return array<string, PromiseInterface>
  */
 function ahApiProductFakes(string $currentPrice = '1.69', string $priceBeforeBonus = '2.19', bool $isBonus = true, string $title = "Lay's Naturel", ?string $salesUnitSize = '200 g', ?string $bonusStart = '2026-08-31', ?string $bonusEnd = '2026-09-06', ?string $bonusMechanism = 'VOOR 1.69', array|false|null $netContent = false): array
@@ -277,7 +279,7 @@ function ahApiProductFakes(string $currentPrice = '1.69', string $priceBeforeBon
         // it with no net content, as AH answers for eggs. Each entry is
         // `[value, unit code]`, e.g. `[560, 'g']`.
         'tradeItem' => $netContent === false ? null : ['contents' => ['netContents' => $netContent === null ? null : array_map(
-            fn (array $entry): string => number_format((float) $entry[0], 1, '.', '') . ' ' . $units[$entry[1]],
+            fn (array $entry): string => number_format($entry[0], 1, '.', '') . ' ' . $units[$entry[1]],
             $netContent,
         )]],
     ]);
@@ -471,8 +473,7 @@ function mountShopsRelationManager(Product $product): Testable
  * Chains as the dataset ships them, with the base URLs a product URL is
  * built from.
  *
- * @var array<string, array{0: string, 1: string}>
- * @return array<string, string[]>
+ * @return array<string, array{0: string, 1: string}>
  */
 function suggestionChains(): array
 {
@@ -504,13 +505,15 @@ function seedChains(?DateTimeInterface $refreshedAt = null): void
 
 function seedRow(string $chain, string $name, ?string $size, string $price = '1.00', ?DateTimeInterface $refreshedAt = null, ?string $link = null, ?string $ean = null): CheckjebonPrice
 {
+    $externalId = $link ?? ($chain . '-' . hash('xxh128', $name));
+
     return CheckjebonPrice::query()->create([
         'supermarket' => $chain,
-        'external_id' => $link ?? ($chain . '-' . md5($name)),
+        'external_id' => $externalId,
         'name' => $name,
         'size' => $size,
         'price' => $price,
-        'link' => $link ?? ($chain . '-' . md5($name)),
+        'link' => $externalId,
         'ean' => $ean,
         'refreshed_at' => $refreshedAt ?? now(),
     ]);
@@ -706,8 +709,8 @@ function dekaMarktPageWithWindow(string $start, string $end): string
     $page = dekaMarktPage();
 
     return str_replace(
-        [json_encode(now()->modify('-1 day')->toIso8601String()), json_encode(now()->modify('+6 days')->toIso8601String())],
-        [json_encode($start), json_encode($end)],
+        [json_encode(now()->modify('-1 day')->toIso8601String(), JSON_THROW_ON_ERROR), json_encode(now()->modify('+6 days')->toIso8601String(), JSON_THROW_ON_ERROR)],
+        [json_encode($start, JSON_THROW_ON_ERROR), json_encode($end, JSON_THROW_ON_ERROR)],
         $page,
     );
 }
@@ -889,7 +892,7 @@ function subscribeUser(
         $user->forceFill(['stripe_id' => 'cus_' . Str::random(14)])->save();
     }
 
-    return Subscription::factory()->create([
+    $subscription = Subscription::factory()->create([
         'user_id' => $user->id,
         'type' => Plan::SUBSCRIPTION_TYPE,
         'stripe_status' => $status,
@@ -898,6 +901,9 @@ function subscribeUser(
         'trial_ends_at' => $trialEndsAt,
         'ends_at' => $endsAt,
     ]);
+    Assert::assertInstanceOf(Subscription::class, $subscription);
+
+    return $subscription;
 }
 
 /**
