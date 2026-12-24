@@ -97,10 +97,10 @@
   resolved "https://registry.yarnpkg.com/@kurkle/color/-/color-0.6.6.tgz#34e3a0871371987dc00196e8fe883b0e37681faa"
   integrity sha512-Bd1NjGyoe27ExXRIBu13YymFP6k/wFxpUkX97Z3RlofLFV43nECB2G8vETZzcZzz2Ct2oRzwYElX65lxyi5UNg==
 
-"@laravel/passkeys@^0.2.0":
-  version "0.2.0"
-  resolved "https://registry.yarnpkg.com/@laravel/passkeys/-/passkeys-0.2.0.tgz#326b05e06403ea0e6efc6f5a79c21c8aafab090c"
-  integrity sha512-K+owv26weKrYaoTJutqU40UsJZpwYkqB9jdlz5Bv/C54nxj2+Py9jbVwxASWg21fLsPhn3ngPKZE5RnfakCQKg==
+"@laravel/passkeys@^0.4.1":
+  version "0.4.1"
+  resolved "https://registry.yarnpkg.com/@laravel/passkeys/-/passkeys-0.4.1.tgz#17cbf4fbeb1c35b611b3312fb80418311498aa21"
+  integrity sha512-og3qrXHy0Q8naRkSg2Yo8BMwvr5P7fEoxqYSN8NGZ0hg44vSGeY8hFUyjnQxZmZcJk2IMWmTFS+O5G3FnCLqlQ==
   dependencies:
     "@simplewebauthn/browser" "^13.0.0"
 

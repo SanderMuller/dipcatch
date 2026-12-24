@@ -12,7 +12,7 @@
         "qa": "yarn lint-all && yarn typecheck"
     },
     "dependencies": {
-        "@laravel/passkeys": "^0.2.0",
+        "@laravel/passkeys": "^0.4.1",
         "@tailwindcss/vite": "^4.3.5",
         "chart.js": "^4.6.3",
         "concurrently": "^10.1.0",
