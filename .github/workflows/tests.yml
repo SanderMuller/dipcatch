@@ -18,14 +18,44 @@ permissions:
   contents: read
 
 jobs:
+  # An action update changes only `uses:` lines, so it does not need every matrix job. Any
+  # other change, or a failed lookup, runs the full matrix.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+
+    steps:
+      - name: Check whether only action versions changed
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGES: ${{ github.event_name == 'pull_request' && format('pulls/{0}/files', github.event.number) || format('compare/{0}...{1}', github.event.before, github.sha) }}
+        run: |
+          full=true
+          if other=$(gh api --paginate "repos/$GITHUB_REPOSITORY/$CHANGES" --jq '
+            (if type == "array" then . else .files end)[]
+            | if (.filename | startswith(".github/")) and .patch then .patch else "+\(.filename)" end
+            | split("\n")[]
+            | select(test("^[+-]") and (test("^[+-] *(- )?uses: ") | not))
+          ') && [ -z "$other" ]; then
+            full=false
+          fi
+          echo "full=$full" | tee -a "$GITHUB_OUTPUT"
+
   ci:
+    needs: scope
     name: tests (pgsql, shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     environment: Testing
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.5', '8.6']
+        php-version: ${{ fromJSON(needs.scope.outputs.full == 'true' && '["8.5", "8.6"]' || '["8.5"]') }}
         # Pest splits the classes into four parts of about equal run time, from
         # the timings in tests/.pest/shards.json. Refresh that file with
         # `vendor/bin/pest --parallel --update-shards` when the suite changes a lot.
