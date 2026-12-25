@@ -47,7 +47,7 @@ You are **read-only**. Never modify files. Report findings and recommendations o
 ## Engineering-principles axis (anti-legacy)
 
 - **Band-aid over root cause** — a patch that works around a bug instead of fixing it; a per-shop special case bolted onto a generic adapter where the extraction rule itself is wrong. This is the highest-value finding.
-- **Reinventing native** — custom code where PHP 8.5 std-lib or Laravel already does the job (hand-rolled collection logic, manual eager-load limiting, bespoke validation instead of FluentRule, hand-parsed HTML where `symfony/dom-crawler` and the existing `JsonLdAdapter`/`MicrodataAdapter`/`OpenGraphAdapter` seams already extract it).
+- **Reinventing native** — custom code where PHP 8.6 std-lib or Laravel already does the job (hand-rolled collection logic, manual eager-load limiting, bespoke validation instead of FluentRule, hand-parsed HTML where `symfony/dom-crawler` and the existing `JsonLdAdapter`/`MicrodataAdapter`/`OpenGraphAdapter` seams already extract it).
 - **New dependency** — a package added for something the framework or std-lib already covers, or without justification.
 - **Needless complexity** — lines, layers, or config that don't earn their place. Could this be shorter or deleted entirely?
 

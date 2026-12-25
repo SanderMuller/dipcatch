@@ -21,7 +21,7 @@ it('refuses a new shop URL once the account has used its fetch budget, and fetch
     $shop = Shop::factory()->for($product)->create(['url' => 'https://shop.example.com/p/1', 'current_price' => '5.00']);
 
     for ($i = 1; $i <= ProbeBudget::PER_MINUTE; $i++) {
-        RateLimiter::hit('dipcatch:probe:user:' . $user->id);
+        RateLimiter::increment('dipcatch:probe:user:' . $user->id);
     }
 
     Http::fake();

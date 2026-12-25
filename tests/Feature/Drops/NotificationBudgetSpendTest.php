@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Asking the budget spends a slot — `NotificationBudget::allows()` calls
- * `RateLimiter::hit()`. So the question may only be asked once the send is
+ * `RateLimiter::increment()`. So the question may only be asked once the send is
  * certain. These tests pin that: a slot is spent when, and only when, the
  * user is actually notified.
  */
@@ -147,7 +147,7 @@ test('a denied unit-price budget keeps the claim and drops that alert', function
     $product = budgetUnitPriceProduct();
     $user = $product->user()->sole();
 
-    RateLimiter::hit(NotificationBudget::key($user), 3600);
+    RateLimiter::increment(NotificationBudget::key($user), 3600);
 
     app(DetectUnitPriceTarget::class)($product);
 
@@ -164,7 +164,7 @@ test('a suppressed unit-price alert says so in the log', function (): void {
     $product = budgetUnitPriceProduct();
     $user = $product->user()->sole();
 
-    RateLimiter::hit(NotificationBudget::key($user), 3600);
+    RateLimiter::increment(NotificationBudget::key($user), 3600);
 
     Log::spy();
 
@@ -225,7 +225,7 @@ test('a denied drop budget keeps the latch and drops that alert', function (): v
     $user = User::factory()->create(['notify_via_filament' => true]);
     [$product, $checkId] = budgetDroppingProduct($user);
 
-    RateLimiter::hit(NotificationBudget::key($user), 3600);
+    RateLimiter::increment(NotificationBudget::key($user), 3600);
 
     DB::transaction(function () use ($product, $checkId): void {
         app(DetectDrop::class)($product, $checkId);
@@ -255,7 +255,7 @@ test('a suppressed drop alert says so in the log', function (): void {
     $user = User::factory()->create(['notify_via_filament' => true]);
     [$product, $checkId] = budgetDroppingProduct($user);
 
-    RateLimiter::hit(NotificationBudget::key($user), 3600);
+    RateLimiter::increment(NotificationBudget::key($user), 3600);
 
     Log::spy();
 

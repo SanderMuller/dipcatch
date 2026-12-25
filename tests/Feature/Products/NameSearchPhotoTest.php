@@ -93,7 +93,7 @@ test('a host with less than half its fetches left this minute is not fetched for
     Http::fake(fakeJsonLdOffer(photoTestPage()));
 
     for ($i = 1; $i <= intdiv(Config::integer('dipcatch.fetcher.rate_limit_per_minute'), 2); $i++) {
-        RateLimiter::hit(ShopFetcher::throttleKey('spar.nl'));
+        RateLimiter::increment(ShopFetcher::throttleKey('spar.nl'));
     }
 
     $this->get(photoLink())->assertOk()->assertHeader('Content-Type', 'image/gif');

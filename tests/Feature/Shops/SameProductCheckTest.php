@@ -158,7 +158,7 @@ test('a spent daily budget sends nothing', function (): void {
     config()->set('dipcatch.shop_checks.daily_limit_per_user', 1);
     Http::fake(fakeJsonLdOffer() + [TypeSafeClient::ENDPOINT => Http::response(sameProductAnswer(0.1))]);
     $product = productWithShopChecks();
-    RateLimiter::hit('shop-check:add-shop:user:' . $product->user_id, 86400);
+    RateLimiter::increment('shop-check:add-shop:user:' . $product->user_id, 86400);
     $this->actingAs($product->user()->sole());
 
     Livewire::test(AddShop::class, ['product' => $product])

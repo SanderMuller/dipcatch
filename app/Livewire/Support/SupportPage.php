@@ -71,7 +71,7 @@ final class SupportPage extends Component
         $user = $this->user();
         $rateLimitKey = 'support-request:user:' . $user->id;
 
-        if (RateLimiter::hit($rateLimitKey, 3600) > 5) {
+        if (RateLimiter::increment($rateLimitKey, 3600) > 5) {
             $this->addError('form', __('You have sent several messages recently. Please wait before sending another.'));
 
             return;

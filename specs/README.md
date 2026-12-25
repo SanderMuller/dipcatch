@@ -60,7 +60,7 @@ Implementation-ready specs. Build order = file order below. Each spec ends with 
 
 ## Decisions (locked)
 
-- **Stack baseline:** PHP 8.5, Laravel 13, Filament v5.6+, Fortify v1, Livewire 4 + Flux 2, Pest 4, Larastan 3, Postgres, Laravel Cloud — all already installed; specs *configure* these, never reinstall.
+- **Stack baseline:** PHP 8.6, Laravel 13, Filament v5.6+, Fortify v1, Livewire 4 + Flux 2, Pest 4, Larastan 3, Postgres, Laravel Cloud — all already installed; specs *configure* these, never reinstall.
 - **DTOs:** all service contracts use `Spatie\LaravelData\Data` (already installed).
 - **Status enum:** single backed enum `App\Enums\ScrapeStatus` shared by `products.last_status`, `price_checks.status`, and DTOs.
 - **Schedule registration:** `bootstrap/app.php` `withSchedule(...)` (Laravel 13 — no `Kernel.php`).

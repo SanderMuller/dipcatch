@@ -72,7 +72,7 @@ final readonly class BolCatalogClient
     {
         $body = $this->get('/products/search', [
             'search-term' => $term,
-            'page-size' => max(1, min(50, $limit)),
+            'page-size' => clamp($limit, 1, 50),
             'include-offer' => 'true',
             'include-image' => 'true',
         ]);

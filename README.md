@@ -25,7 +25,7 @@ Try it at [dipcatch.eu](https://dipcatch.eu/).
 
 ## Stack
 
-- PHP 8.5 + Laravel 13
+- PHP 8.6 + Laravel 13
 - Filament v5 (admin panel + user-facing app panel) + Fortify auth (open registration, invitations optional)
 - Livewire 4 + Flux 2
 - Postgres on Laravel Cloud

@@ -328,7 +328,7 @@ test('over the app-wide bol.com limit the bol part is skipped as failed', functi
     fakeBolApi([BolCatalogClient::BASE_URL . '/products/search*' => Http::response(['results' => []])]);
 
     for ($i = 1; $i <= 5; $i++) {
-        RateLimiter::hit('name-search:bol', 1);
+        RateLimiter::increment('name-search:bol', 1);
     }
 
     expect(searchByName('pindakaas')->bolFailed)->toBeTrue()

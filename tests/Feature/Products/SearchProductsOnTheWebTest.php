@@ -128,7 +128,7 @@ test('a stored search shows at once, ungated and free, even at the cap', functio
     storeWebSearch('melk', [['title' => 'Melk', 'link' => 'https://www.shop.test/melk', 'snippet' => '', 'position' => 1]]);
 
     for ($i = 1; $i <= 3; $i++) {
-        RateLimiter::hit(webSearchKey($user), 86_400);
+        RateLimiter::increment(webSearchKey($user), 86_400);
     }
 
     $result = searchTheWeb($user, 'Melk');
@@ -183,8 +183,8 @@ test('the cap is counted per UTC day, so a timezone change gives no new searches
 test('a slot is reserved before the search, so a second text at once cannot take the last one', function (): void {
     $user = User::factory()->create();
     $key = webSearchKey($user);
-    RateLimiter::hit($key, 86_400);
-    RateLimiter::hit($key, 86_400);
+    RateLimiter::increment($key, 86_400);
+    RateLimiter::increment($key, 86_400);
     $during = null;
 
     Http::fake([SerperProvider::ENDPOINT => function () use ($user, &$during): mixed {
@@ -203,7 +203,7 @@ test('a text that passed the gate while another took the last slot is refunded a
     $user = nameSearchProUser();
 
     for ($i = 1; $i <= 9; $i++) {
-        RateLimiter::hit(webSearchKey($user), 86_400);
+        RateLimiter::increment(webSearchKey($user), 86_400);
     }
 
     $during = null;
@@ -394,7 +394,7 @@ test('the plain rule decides when Jev fails, answers without a verdict or has no
 
     if ($case === 'budget') {
         config()->set('dipcatch.shop_checks.daily_limit_per_user', 1);
-        RateLimiter::hit("shop-check:name-search:user:{$user->id}", 86_400);
+        RateLimiter::increment("shop-check:name-search:user:{$user->id}", 86_400);
     }
 
     expect(searchTheWeb($user, 'melk')->status)->toBe(WebNameSearchStatus::TooVague)
@@ -424,7 +424,7 @@ test('a spent cap does not ask Jev', function (): void {
     fakeNameSearchApis(jev: jevSays(0.1));
 
     for ($i = 1; $i <= 10; $i++) {
-        RateLimiter::hit(webSearchKey($user), 86_400);
+        RateLimiter::increment(webSearchKey($user), 86_400);
     }
 
     expect(searchTheWeb($user)->status)->toBe(WebNameSearchStatus::CapSpent);

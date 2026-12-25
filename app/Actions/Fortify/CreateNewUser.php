@@ -41,7 +41,7 @@ final class CreateNewUser implements CreatesNewUsers
             ]);
         }
 
-        RateLimiter::hit($limiterKey, 3600);
+        RateLimiter::increment($limiterKey, 3600);
 
         return User::create([
             'name' => $input['name'],

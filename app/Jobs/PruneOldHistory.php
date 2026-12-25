@@ -101,9 +101,11 @@ final class PruneOldHistory implements ShouldBeUniqueUntilProcessing, ShouldQueu
             ? Product::query()->select(['id', 'history_kept_from'])
             : Shop::query()->select('id');
 
-        return $query
-            ->when($this->afterId !== null, fn (EloquentQueryBuilder $query): EloquentQueryBuilder => $query->where('id', '>', $this->afterId))
-            ->lazyById(500);
+        if ($this->afterId !== null) {
+            $query->where('id', '>', $this->afterId);
+        }
+
+        return $query->lazyById(500);
     }
 
     /**

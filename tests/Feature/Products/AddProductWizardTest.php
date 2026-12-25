@@ -383,7 +383,7 @@ test('our own per-host throttle says so rather than blaming the shop', function 
     // Spend the host bucket, so the fetch never leaves the building.
     $limit = config()->integer('dipcatch.fetcher.rate_limit_per_minute');
     for ($i = 1; $i <= $limit; $i++) {
-        RateLimiter::hit(ShopFetcher::throttleKey('shop.example.com'));
+        RateLimiter::increment(ShopFetcher::throttleKey('shop.example.com'));
     }
 
     Http::fake();

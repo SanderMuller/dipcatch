@@ -117,7 +117,7 @@ final class AddProductWizard extends Component
         // From the product, so saving a product reopened later keeps what it
         // had rather than writing empty fields over it.
         $this->loadUnitPriceTarget($product);
-        $this->step = max(1, min(3, $this->step));
+        $this->step = clamp($this->step, 1, 3);
     }
 
     protected function probeSubject(): null

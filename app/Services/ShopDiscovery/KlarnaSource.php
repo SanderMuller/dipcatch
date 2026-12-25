@@ -81,7 +81,7 @@ final class KlarnaSource
             return false;
         }
 
-        RateLimiter::hit($key, decaySeconds: 86_400);
+        RateLimiter::increment($key, decaySeconds: 86_400);
 
         WebDiscovery::markQueued($product);
         dispatch(new ReadKlarnaLeads((string) $product->id, self::restart($product, $url)));

@@ -63,7 +63,7 @@ final class PromotionDepthQuestion
             $value = $probabilities[$band->value] ?? null;
 
             if (is_numeric($value)) {
-                $chances[$band->value] = max(0.0, min(1.0, (float) $value));
+                $chances[$band->value] = clamp((float) $value, 0.0, 1.0);
             }
         }
 

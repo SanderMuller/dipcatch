@@ -223,7 +223,7 @@ describe('a name', function (): void {
             ->call('lookUp');
 
         for ($i = 0; $i < 20; $i++) {
-            RateLimiter::hit("name-search:local:{$user->id}");
+            RateLimiter::increment("name-search:local:{$user->id}");
         }
 
         $wizard->set('query', 'demo hagelslag')
@@ -352,7 +352,7 @@ describe('the web search', function (): void {
         $this->actingAs($user);
 
         for ($i = 0; $i < Entitlements::for($user)->webSearchesPerDay(); $i++) {
-            RateLimiter::hit("name-search:web:{$user->id}:" . now('UTC')->toDateString(), 86_400);
+            RateLimiter::increment("name-search:web:{$user->id}:" . now('UTC')->toDateString(), 86_400);
         }
 
         Livewire::test(AddProductWizard::class)
@@ -370,7 +370,7 @@ describe('the web search', function (): void {
         storedNameSearch('demo pindakaas 650 g');
 
         for ($i = 0; $i < Entitlements::for($user)->webSearchesPerDay(); $i++) {
-            RateLimiter::hit("name-search:web:{$user->id}:" . now('UTC')->toDateString(), 86_400);
+            RateLimiter::increment("name-search:web:{$user->id}:" . now('UTC')->toDateString(), 86_400);
         }
 
         Livewire::test(AddProductWizard::class)

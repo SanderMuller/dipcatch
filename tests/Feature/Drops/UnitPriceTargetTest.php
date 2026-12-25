@@ -363,7 +363,7 @@ test('the unit-price alert obeys the same hourly ceiling as a drop alert', funct
     $user = $product->user()->sole();
 
     // Spend the single hourly allowance.
-    RateLimiter::hit(NotificationBudget::key($user), 3600);
+    RateLimiter::increment(NotificationBudget::key($user), 3600);
 
     app(DetectUnitPriceTarget::class)($product);
 

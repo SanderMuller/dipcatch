@@ -197,4 +197,4 @@ return Preset::app(typeDeclarationDocblocks: true)
     ])
     // The preset turns this set off on a Pest project. The tests still extend PHPUnit's TestCase.
     ->withComposerBased(phpunit: true)
-    ->withPhpSets(php85: true);
+    ->withPhpSets(php86: true);

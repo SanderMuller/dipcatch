@@ -114,7 +114,7 @@ final readonly class WebSearches
         }
 
         if ($accountKey !== null) {
-            RateLimiter::hit($accountKey, decaySeconds: 86_400);
+            RateLimiter::increment($accountKey, decaySeconds: 86_400);
         }
 
         try {

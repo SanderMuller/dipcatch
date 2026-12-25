@@ -37,7 +37,7 @@ final readonly class PasswordGuesses
     {
         $key = self::key($user);
 
-        if (RateLimiter::hit($key, self::DECAY_SECONDS) > self::WRONG_GUESSES
+        if (RateLimiter::increment($key, self::DECAY_SECONDS) > self::WRONG_GUESSES
             || $user->password === null
             || ! Hash::check($password, $user->password)) {
             return false;

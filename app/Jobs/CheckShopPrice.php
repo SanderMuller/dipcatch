@@ -160,7 +160,7 @@ final class CheckShopPrice implements ShouldBeUnique, ShouldQueue
             // it). Wait for the bucket to refill rather than charging the
             // offer for our own throttle. The jitter avoids a thundering herd
             // when many jobs for one drained host wake at the same instant.
-            $delay = min(max(1, $e->retryAfterSeconds), self::MAX_RELEASE_DELAY_SECONDS) + random_int(0, 5);
+            $delay = clamp($e->retryAfterSeconds, 1, self::MAX_RELEASE_DELAY_SECONDS) + random_int(0, 5);
 
             // attempts() counts this run, and is 0 outside a queue context —
             // where release() is a no-op and there is nothing to bound.

@@ -136,7 +136,7 @@ final readonly class SearchProductsOnTheWeb
 
         // Counted first and compared after, so two texts searched at once
         // cannot both take the last slot.
-        if (RateLimiter::hit($capKey, self::secondsLeftToday()) > $cap) {
+        if (RateLimiter::increment($capKey, self::secondsLeftToday()) > $cap) {
             self::refund($capKey);
 
             return new WebNameSearch(WebNameSearchStatus::CapSpent, verdict: $verdict);

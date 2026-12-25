@@ -26,6 +26,6 @@ final class RecheckJitter
     {
         $configured = Config::integer('dipcatch.recheck.jitter_minutes') * 60;
 
-        return max(0, min($configured, self::MAX_DELAY_SECONDS));
+        return clamp($configured, 0, self::MAX_DELAY_SECONDS);
     }
 }

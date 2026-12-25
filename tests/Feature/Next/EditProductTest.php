@@ -605,7 +605,7 @@ it('tells a Pro account when the daily suggestion budget is spent, and sends not
     Http::fake();
     $user = User::factory()->create();
     subscribeUser($user);
-    RateLimiter::hit(CategorisationBudget::userKey($user), 86400);
+    RateLimiter::increment(CategorisationBudget::userKey($user), 86400);
     $product = Product::factory()->create(['user_id' => $user->id]);
 
     $this->actingAs($user);

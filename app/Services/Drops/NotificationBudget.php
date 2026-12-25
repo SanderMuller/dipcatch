@@ -27,7 +27,7 @@ final class NotificationBudget
             return false;
         }
 
-        RateLimiter::hit($key, decaySeconds: 3600);
+        RateLimiter::increment($key, decaySeconds: 3600);
 
         return true;
     }

@@ -96,7 +96,7 @@ final class SearchProductsByName
             return NameSearchResults::throttled();
         }
 
-        RateLimiter::hit($limiterKey);
+        RateLimiter::increment($limiterKey);
 
         [$bolResults, $bolFailed] = $this->bolResults($text);
         [$catalogue, $fullMatch] = $this->catalogueResults($text);
@@ -388,7 +388,7 @@ final class SearchProductsByName
             return;
         }
 
-        RateLimiter::hit('name-search:bol', 1);
+        RateLimiter::increment('name-search:bol', 1);
 
         $results = array_map(
             static fn (BolProduct $product): array => self::bolResult($product)->toArray(),

@@ -214,7 +214,7 @@ test('a failed or spent check after the response stores nothing and breaks nothi
 
     if ($case === 'budget spent') {
         config()->set('dipcatch.shop_checks.daily_limit_per_user', 1);
-        RateLimiter::hit("shop-check:suggestions:user:{$product->user_id}", 86400);
+        RateLimiter::increment("shop-check:suggestions:user:{$product->user_id}", 86400);
     }
 
     Http::fake([TypeSafeClient::ENDPOINT => Http::response([], 500)]);

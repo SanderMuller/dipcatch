@@ -29,7 +29,7 @@ final class NameSearchQuestion
 
         foreach ([self::SPECIFIC_PRODUCT, self::TOO_VAGUE] as $choice) {
             if (is_numeric($probabilities[$choice] ?? null)) {
-                $chances[$choice] = max(0.0, min(1.0, (float) $probabilities[$choice]));
+                $chances[$choice] = clamp((float) $probabilities[$choice], 0.0, 1.0);
             }
         }
 

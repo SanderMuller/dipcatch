@@ -34,11 +34,11 @@ final class CategorisationBudget
         }
 
         if ($userLimit > 0) {
-            RateLimiter::hit(self::userKey($user), decaySeconds: self::DAY);
+            RateLimiter::increment(self::userKey($user), decaySeconds: self::DAY);
         }
 
         if ($appLimit > 0) {
-            RateLimiter::hit(self::appKey(), decaySeconds: self::DAY);
+            RateLimiter::increment(self::appKey(), decaySeconds: self::DAY);
         }
 
         return true;
@@ -66,7 +66,7 @@ final class CategorisationBudget
 
     private static function spend(string $key, int $limit): bool
     {
-        return $limit <= 0 || RateLimiter::hit($key, decaySeconds: self::DAY) <= $limit;
+        return $limit <= 0 || RateLimiter::increment($key, decaySeconds: self::DAY) <= $limit;
     }
 
     public static function userKey(User $user): string

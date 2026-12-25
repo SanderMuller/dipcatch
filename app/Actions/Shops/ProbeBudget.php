@@ -43,7 +43,7 @@ final readonly class ProbeBudget
             return max(1, RateLimiter::availableIn($key));
         }
 
-        RateLimiter::hit($key);
+        RateLimiter::increment($key);
 
         return null;
     }

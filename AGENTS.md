@@ -1,3 +1,18 @@
+## Project Conventions
+
+```yaml
+schema-version: 1
+github:
+  owner: SanderMuller
+  repo: dipcatch
+  default_base_branch: main
+testing:
+  backend_framework: pest
+quality:
+  rector: true
+  pipeline: closeout
+```
+
 ## Always Capture Command Output
 
 Append `|| true` to all verification commands (tests, linting, type checks) so the output is always captured, even on failure. Without it, a non-zero exit code can hide the output, forcing an expensive second run just to read the errors.
@@ -264,6 +279,24 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 - The application is served by Laravel Herd at `https?://[kebab-case-project-dir].test`. Use the `get-absolute-url` tool to generate valid URLs. Never run commands to serve the site. It is always available.
 - Use the `herd` CLI to manage services, PHP versions, and sites (e.g. `herd sites`, `herd services:start <service>`, `herd php:list`). Run `herd list` to discover all available commands.
+
+---
+
+# Laravel 13
+- Use `search-docs` for version-specific Laravel documentation and code examples before changes that depend on Laravel APIs or behavior.
+- This project uses the streamlined Laravel 11+ structure: register middleware, exceptions, and routing in `bootstrap/app.php` and service providers in `bootstrap/providers.php`. There is no `app/Http/Kernel.php` or `app/Console/Kernel.php`, and commands in `app/Console/Commands/` auto-register.
+
+
+## Database
+
+- When modifying a column, the migration must include all of the attributes that were previously defined on the column. Otherwise, they will be dropped and lost.
+
+
+
+- Laravel allows limiting eagerly loaded records natively, without external packages: `$query->latest()->limit(10);`.
+
+### Models
+- Casts can and likely should be set in a `casts()` method on a model rather than the `$casts` property. Follow existing conventions from other models.
 
 ---
 
@@ -767,46 +800,30 @@ This table decides which rule applies to a piece of text. Never apply both to th
 
 | Surface | Rule |
 |---|---|
-| Chat replies to the user | Simplified Technical English |
-| Messages between agents — a peer message, a subagent prompt, a subagent report, a handoff note | Simplified Technical English. Never run a `humanizer` pass: machine-to-machine text needs no human voice |
-| PR titles, descriptions, checklists | Simplified Technical English |
-| PR review comments and replies to reviewers | Simplified Technical English |
-| Issue and ticket descriptions, comments, QA testables | Simplified Technical English |
-| Spec files | Simplified Technical English |
-| `AskUserQuestion` questions, options, descriptions | Simplified Technical English — plus the pronoun rules in the `AskUserQuestion Phrasing` guideline, when the project has it |
-| Commit messages | Simplified Technical English — a prefix or token the project's commit format requires stays as it is: an issue key, or a `type(scope)!:` prefix |
+| Chat replies to the user | Plain English |
+| Messages between agents — a peer message, a subagent prompt, a subagent report, a handoff note | Plain English. Never run a `humanizer` pass: machine-to-machine text needs no human voice |
+| PR titles, descriptions, checklists | Plain English |
+| PR review comments and replies to reviewers | Plain English |
+| Issue and ticket descriptions, comments, QA testables | Plain English |
+| Spec files | Plain English |
+| `AskUserQuestion` questions, options, descriptions | Plain English — plus the pronoun rules in the `AskUserQuestion Phrasing` guideline, when the project has it |
+| Commit messages | Plain English — a prefix or token the project's commit format requires stays as it is: an issue key, or a `type(scope)!:` prefix |
 | Text an end user reads — in-app copy, translations, release notes, help text, seed content | The project's own tone-of-voice rules, not this guideline |
-| Suggested translation strings inside an issue or ticket | The project's own tone-of-voice rules — the prose around them stays Simplified Technical English |
+| Suggested translation strings inside an issue or ticket | The project's own tone-of-voice rules — the prose around them stays plain English |
 | Code and code comments | Neither — the language guidelines own those |
 | Prose the user asks for in a named style, or an artifact whose own skill defines its voice — `readme`, `release-notes`, or `humanizer` on an essay, post or opinion piece | That instruction or skill wins. This guideline does not override it. On the surfaces above, `humanizer` only removes AI tells and this guideline keeps the tone |
 
-A surface the table does not list gets Simplified Technical English, unless an end user reads it. Then it gets the project's tone-of-voice rules. A project without documented tone-of-voice rules gets Simplified Technical English everywhere.
+A surface the table does not list gets plain English, unless an end user reads it. Then it gets the project's tone-of-voice rules. A project without documented tone-of-voice rules gets plain English everywhere.
 
-This guideline governs **how a sentence is built**, and how much you write. It never overrides what a document is allowed to say: an issue-format doc still owns issue content, and a PR template still owns its sections.
+This guideline governs **how you write**, and how much. It never overrides what a document is allowed to say: an issue-format doc still owns issue content, and a PR template still owns its sections.
 
-### Simplified Technical English
+### Plain English
 
-**Write in ASD-STE100 Simplified Technical English.** Say the same thing in fewer, simpler words.
-
-- One idea per sentence. Keep procedural sentences to 20 words or less, descriptive sentences to 25 or less. These limits are a ceiling, not a target.
-- Vary sentence length. A run of short sentences of the same size reads as machine output, as a run of long ones does. Join two clauses that carry one idea with "because", "so", or "although" instead of splitting them into two short sentences.
-- Use the active voice. Name the actor. Use the passive only when the actor is unknown.
-- Use simple tenses only — simple present, simple past, simple future, infinitive, imperative. No complex constructions built from auxiliary verbs.
-- Use one word for one meaning. Use the same word for the same thing every time — do not vary it for style.
-- Keep articles (`the`, `a`, `an`) and other small words that make a sentence clear. Simplified is not clipped.
-- One topic per paragraph, six sentences at most. Use a list when there is more than one item.
-- Cut filler, hedging, and repetition. Do not restate the question or summarise what you are about to say.
-- Give the answer first. Add detail after it, and only if the reader needs it.
-- Use everyday words. Write "use", not "utilise"; "help", not "facilitate". Keep technical terms exact — a class name, a flag, or an error message is quoted as it is.
-- Write Latin abbreviations out: "for example", not "eg"; "that is", not "ie"; "and so on", not "etc".
-- Do not shout. No exclamation marks, no capitals for emphasis, and no bold used only to raise the volume. Structural bold that a template defines — `**Before:**`, `**Expected:**`, a table header, a labelled line — is not emphasis and stays.
-- No metaphors, no clichés, no jokes that carry meaning the plain sentence does not.
-
-The sentence limits, the tense list, the article rule, and the paragraph limit come from the ASD-STE100 writing rules. The everyday-words, Latin-abbreviation, no-shouting, and no-metaphor rules come from the GOV.UK content style guide.
+Write plain, natural English. Give the answer first, then the detail the reader needs. Quote class names, flags, and error messages exactly. Structural bold that a template defines (`**Before:**`, `**Expected:**`, a table header, a labelled line) stays.
 
 ### Register and Volume
 
-Simplified Technical English decides how a sentence is built. This section decides how much you write and how you format it. A reply can pass every rule above and still read as machine output, because it is ten times the size of the question and formatted as a report.
+The section above decides how the writing reads. This section decides how much you write and how you format it. A reply can be in plain English and still read as machine output, because it is ten times the size of the question and formatted as a report.
 
 **Answer at the size of the question.** A one-line question gets a one-line answer. A yes/no question gets "yes" or "no", and a reason only if the reader cannot act without it. Do not pad a short answer to look thorough. A longer answer does not show more care, and the reader has to find the answer inside it. A sentence that names what you did not verify is content, not padding, and stays.
 
@@ -829,5 +846,7 @@ Apply these rules most strictly outside your own repository. A maintainer who do
 - Convenience shortcuts: `FluentRule::url()`, `uuid()`, `ulid()`, `ip()` — shorthand for `FluentRule::string()->url()`, etc.
 - `email()` and `password()` use app defaults (`Email::default()`, `Password::default()`). Pass `defaults: false` to opt out.
 - `requiredIf`, `requiredUnless`, `excludeIf`, `excludeUnless`, `prohibitedIf` and `prohibitedUnless` accept both `(string $field, ...$values)` and `(Closure|bool)`, so pass the closure directly instead of wrapping it in `Rule::requiredIf()`. The other conditional modifiers have no closure or bool form.
+- For validated input from `safe()` on a form request that uses `HasFluentRules`, or on the result of `RuleSet::check()`, type-hint and construct `SanderMuller\FluentValidation\ValidatedInput`, not `Illuminate\Support\ValidatedInput`. `safe()` on a plain Laravel validator or form request still returns Laravel's class.
+- Read optional values with its `nullableString()`, `nullableInteger()` and `nullableBoolean()` instead of writing a private helper. Their default also replaces `null` and blank values, not only missing keys.
 - For converting validation rules, activate the `fluent-validation-optimize` skill which has a complete method reference.
 - For Livewire-specific guidance, activate the `fluent-validation-livewire` skill.

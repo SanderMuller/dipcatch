@@ -113,7 +113,7 @@ final readonly class TypeSafeClient
             $value = is_array($answer) ? ($answer['noul'] ?? null) : null;
 
             if (is_numeric($value)) {
-                $chances[$key] = max(0.0, min(1.0, (float) $value));
+                $chances[$key] = clamp((float) $value, 0.0, 1.0);
             }
         }
 
