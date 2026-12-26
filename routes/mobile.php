@@ -6,6 +6,7 @@ use App\Http\Controllers\Extension\ProductController as ExtensionProductControll
 use App\Http\Controllers\Extension\ShopController;
 use App\Http\Controllers\Mobile\AccountController;
 use App\Http\Controllers\Mobile\AlertController;
+use App\Http\Controllers\Mobile\DeviceController;
 use App\Http\Controllers\Mobile\NotificationController;
 use App\Http\Controllers\Mobile\ProductController;
 use App\Http\Controllers\Mobile\SearchController;
@@ -41,6 +42,9 @@ Route::prefix('api/mobile/v1')
 
         Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::post('notifications/read', [NotificationController::class, 'read'])->name('notifications.read');
+
+        Route::put('devices/{installation}', [DeviceController::class, 'update'])->whereUuid('installation')->name('devices.update');
+        Route::delete('devices/{installation}', [DeviceController::class, 'destroy'])->whereUuid('installation')->name('devices.destroy');
 
         Route::prefix('products/{product}')->whereUuid(['product', 'shop'])->group(function (): void {
             Route::get('/', [ProductController::class, 'show'])->name('products.show');

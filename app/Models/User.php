@@ -151,6 +151,16 @@ final class User extends Authenticatable implements FilamentUser, MustVerifyEmai
     }
 
     /**
+     * The phones that get push alerts through the DipCatch app.
+     *
+     * @return HasMany<MobileDevice, $this>
+     */
+    public function mobileDevices(): HasMany
+    {
+        return $this->hasMany(MobileDevice::class);
+    }
+
+    /**
      * Getting-started ideas this person ticked by hand.
      *
      * @return HasMany<TrackingIdeaMark, $this>

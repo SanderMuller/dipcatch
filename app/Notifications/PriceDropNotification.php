@@ -6,6 +6,7 @@ use App\Models\PriceCheck;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
+use App\Notifications\Channels\PushChannels;
 use App\PriceAdapters\BundleOffer;
 use App\PriceAdapters\PriceNormalizer;
 use App\Services\Drops\DropOutcome;
@@ -21,15 +22,14 @@ use App\Support\UnitWord;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\WebPush\WebPushChannel;
 use NotificationChannels\WebPush\WebPushMessage;
 
 /**
- * Real-time channels for a price drop: Filament in-app bell + web push.
+ * Real-time channels for a price drop: in-app bell and push.
  * Email is NOT a real-time channel anymore — it batches into the daily
  * digest dispatched by SendDailyDigest.
  */
-final class PriceDropNotification extends Notification implements ShouldQueue
+final class PriceDropNotification extends Notification implements PushesAlerts, ShouldQueue
 {
     use Queueable;
     use RestoresQueuedBundleSnapshot;
@@ -116,11 +116,8 @@ final class PriceDropNotification extends Notification implements ShouldQueue
         if ($notifiable->notify_via_filament) {
             $channels[] = 'database';
         }
-        if ($notifiable->notify_via_push && $notifiable->pushSubscriptions()->exists()) {
-            $channels[] = WebPushChannel::class;
-        }
 
-        return $channels;
+        return [...$channels, ...PushChannels::for($notifiable)];
     }
 
     public function toWebPush(User $notifiable): WebPushMessage

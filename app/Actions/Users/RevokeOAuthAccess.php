@@ -24,5 +24,8 @@ final readonly class RevokeOAuthAccess
         DB::table('oauth_access_tokens')->where('user_id', $user->getKey())->delete();
         DB::table('oauth_auth_codes')->where('user_id', $user->getKey())->delete();
         DB::table('oauth_device_codes')->where('user_id', $user->getKey())->delete();
+
+        // The app is signed out by this, so its phones get no more alerts.
+        $user->mobileDevices()->delete();
     }
 }

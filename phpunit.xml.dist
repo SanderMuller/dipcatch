@@ -62,6 +62,7 @@
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="DIPCATCH_FETCHER_ALLOW_UNRESOLVED" value="true"/>
         <env name="DIPCATCH_FETCHER_ALLOW_PRIVATE_IPS" value="true"/>
+        <env name="FIREBASE_SERVICE_ACCOUNT" value="" force="true"/>
         <!--
             Billing is shut for the suite regardless of the developer's .env.
             Configuring real Stripe test keys locally otherwise flips
