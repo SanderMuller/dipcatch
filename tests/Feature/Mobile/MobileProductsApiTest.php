@@ -430,13 +430,20 @@ test('a price per unit is stored in the unit the app showed', function (): void 
     expect($product->fresh())->unit_price_target->toBe('8.1234')->unit_price_target_unit->toBe('g')->unit_price_target_shop_id->toBeNull();
 });
 
-test('a price sent as an exponent is stored exactly', function (): void {
+test('a price is cut to four decimals and never rounded up, however it is written', function (string|float $value, string $stored): void {
     $product = mobileProduct(mobileUser());
 
-    $this->putJson("/api/mobile/v1/products/{$product->id}/alert", ['kind' => 'unit', 'value' => '3.45e-1', 'unit' => 'g'])
+    $this->putJson("/api/mobile/v1/products/{$product->id}/alert", ['kind' => 'unit', 'value' => $value, 'unit' => 'g'])
         ->assertOk()
-        ->assertJsonPath('product.alert.form.target', '0.3450');
-});
+        ->assertJsonPath('product.alert.form.target', $stored);
+})->with([
+    'an exponent' => ['3.45e-1', '0.3450'],
+    'a positive exponent' => ['1.23456E+2', '123.4560'],
+    'an exponent just under a step' => ['1.234499999999999e0', '1.2344'],
+    'a number just under a step' => [1.234499999999999, '1.2344'],
+    'more zeros than the exponent undoes at first sight' => ['1' . str_repeat('0', 60) . 'e-60', '1.0000'],
+    'a small number' => [0.0001, '0.0001'],
+]);
 
 test('a price for a pack without a size of its own is kept with its shop', function (): void {
     $product = Product::factory()->for(mobileUser())->create(['currency' => 'EUR']);

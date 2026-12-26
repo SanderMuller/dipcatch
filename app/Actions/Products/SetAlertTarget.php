@@ -149,17 +149,14 @@ final readonly class SetAlertTarget
      */
     private static function fourDecimalsDown(int|float|string $value): string
     {
-        $decimal = (string) $value;
+        // A cast to string would round a float to 14 digits.
+        $written = strtolower(trim(is_float($value) ? json_encode($value, JSON_THROW_ON_ERROR) : (string) $value));
+        [$digits, $exponent] = [...explode('e', $written, 2), '0'];
+        // Further than its own digits reach, the figure is no price any more.
+        $reach = strlen($digits) + 12;
+        $places = clamp((int) $exponent, -$reach, $reach);
+        $factor = bcpow('10', (string) abs($places));
 
-        if (stripos($decimal, 'e') !== false) {
-            $decimal = (string) (float) $value;
-        }
-
-        // Still an exponent: too small or too large for a plain decimal.
-        if (stripos($decimal, 'e') !== false) {
-            $decimal = sprintf('%.20F', (float) $value);
-        }
-
-        return bcadd(Numeric::str($decimal), '0', 4);
+        return $places < 0 ? bcdiv(Numeric::str($digits), $factor, 4) : bcmul(Numeric::str($digits), $factor, 4);
     }
 }

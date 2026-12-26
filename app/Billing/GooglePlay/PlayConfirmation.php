@@ -4,8 +4,8 @@ namespace App\Billing\GooglePlay;
 
 /**
  * What came of a purchase the app sent in. `isNews` is true when this call
- * turned Pro on or refused the purchase for good, which the person must hear
- * even when they did not just buy something.
+ * turned Pro on, or the app was not told of the refusal before. The person must
+ * hear that even when they did not just buy something.
  */
 final readonly class PlayConfirmation
 {

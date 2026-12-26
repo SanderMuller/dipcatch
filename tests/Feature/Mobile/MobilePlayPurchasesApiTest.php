@@ -4,6 +4,7 @@ use App\Billing\CheckoutSession;
 use App\Billing\CheckoutSessions;
 use App\Billing\GooglePlay\PlayBillingGate;
 use App\Billing\GooglePlay\PlayRefusal;
+use App\Jobs\HandlePlayPurchase;
 use App\Models\PlaySubscription;
 use App\Models\User;
 use App\Services\Google\GoogleAccessTokens;
@@ -166,6 +167,16 @@ test('the refund is announced when a payment goes through beside a Stripe subscr
     confirmPlay(recovery: true)->assertUnprocessable()->assertJsonPath('error.message', 'You already have Pro. Google Play refunds this purchase within 3 days.');
     confirmPlay(recovery: true)->assertUnprocessable()->assertJsonPath('error.message', '');
     assertNotAcknowledged();
+});
+
+test('a refund decided on a notification is announced once by the app', function (): void {
+    $me = mobileUser(User::factory()->create(['play_account_id' => 'b7f3c1de-0000-4000-8000-000000000001']));
+    subscribeUser($me);
+    fakePlay(['token-1' => playPurchase(purchase: ['externalAccountIdentifiers' => ['obfuscatedExternalAccountId' => 'b7f3c1de-0000-4000-8000-000000000001']])]);
+    dispatch_sync(new HandlePlayPurchase('token-1'));
+
+    confirmPlay(recovery: true)->assertUnprocessable()->assertJsonPath('error.message', 'You already have Pro. Google Play refunds this purchase within 3 days.');
+    confirmPlay(recovery: true)->assertUnprocessable()->assertJsonPath('error.message', '');
 });
 
 test('a token without a DipCatch purchase behind it is refused', function (Closure $fake): void {

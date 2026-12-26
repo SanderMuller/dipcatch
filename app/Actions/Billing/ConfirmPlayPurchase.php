@@ -3,6 +3,7 @@
 namespace App\Actions\Billing;
 
 use App\Billing\CheckoutSessions;
+use App\Billing\GooglePlay\PlayBillingLock;
 use App\Billing\GooglePlay\PlayConfirmation;
 use App\Billing\GooglePlay\PlayDeveloperApi;
 use App\Billing\GooglePlay\PlayPurchase;
@@ -12,9 +13,7 @@ use App\Enums\ExtensionErrorCode;
 use App\Models\PlaySubscription;
 use App\Models\User;
 use App\Services\Google\GoogleApiFailed;
-use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use SensitiveParameter;
 use Throwable;
@@ -26,12 +25,6 @@ use Throwable;
  */
 final readonly class ConfirmPlayPurchase
 {
-    /** Longer than its calls to Google and Stripe take together. */
-    private const int LOCK_SECONDS = 60;
-
-    /** The app and Google's own notification report one purchase at the same moment. */
-    private const int WAIT_SECONDS = 10;
-
     public function __construct(
         private PlayDeveloperApi $api,
         private SyncPlaySubscription $sync,
@@ -45,40 +38,42 @@ final readonly class ConfirmPlayPurchase
      */
     public function __invoke(User $user, #[SensitiveParameter] string $token, bool $recovery = false): PlayConfirmation
     {
-        $confirmation = self::oneAtATime($user->id, fn (): PlayConfirmation => $this->confirm($user, $token));
+        $confirmation = PlayBillingLock::hold($user->id, function () use ($user, $token): PlayConfirmation {
+            $confirmation = $this->confirm($user, $token);
+
+            if ($confirmation->isRefused()) {
+                PlaySubscription::query()
+                    ->whereBelongsTo($user)
+                    ->where('purchase_token', $token)
+                    ->whereNull('refusal_told_at')
+                    ->update(['refusal_told_at' => now()]);
+            }
+
+            return $confirmation;
+        });
 
         return $recovery ? $confirmation->withoutOldNews() : $confirmation;
     }
 
     /**
-     * Brings a stored purchase up to date.
+     * The same for a purchase only Google told us about. Nobody reads the
+     * outcome, so a refusal stays news for the app.
      *
-     * @throws GoogleApiFailed|LockTimeoutException
+     * @throws LockTimeoutException
      */
-    public function refresh(PlaySubscription $subscription): void
+    public function adopt(User $owner, #[SensitiveParameter] string $token): void
     {
-        self::oneAtATime($subscription->user_id, fn (): PlaySubscription => $this->synced($subscription->refresh()));
+        PlayBillingLock::hold($owner->id, fn (): PlayConfirmation => $this->confirm($owner, $token));
     }
 
     /**
-     * Two answers of Google about one purchase can be stored in the wrong
-     * order, and two purchases of one account must see each other.
+     * Brings a stored purchase up to date.
      *
-     * @template TResult
-     *
-     * @param  Closure(): TResult  $work
-     * @return TResult
+     * @throws LockTimeoutException
      */
-    private static function oneAtATime(int $userId, Closure $work): mixed
+    public function refresh(PlaySubscription $subscription): void
     {
-        $lock = Cache::lock("billing:play:{$userId}", self::LOCK_SECONDS);
-        $lock->block(self::WAIT_SECONDS);
-
-        try {
-            return $work();
-        } finally {
-            $lock->release();
-        }
+        PlayBillingLock::hold($subscription->user_id, fn (): PlaySubscription => $this->synced($subscription->refresh()));
     }
 
     private function confirm(User $user, #[SensitiveParameter] string $token): PlayConfirmation
@@ -118,7 +113,7 @@ final readonly class ConfirmPlayPurchase
 
         return $subscription->refused_reason === null
             ? self::outcome(($this->sync)($subscription, $purchase), wasPro: false)
-            : PlayConfirmation::refused($subscription->refused_reason->message(), isNews: true);
+            : self::refusedFor($subscription, $subscription->refused_reason);
     }
 
     private function confirmKnown(User $user, PlaySubscription $subscription): PlayConfirmation
@@ -128,7 +123,7 @@ final readonly class ConfirmPlayPurchase
         }
 
         if ($subscription->refused_reason !== null) {
-            return PlayConfirmation::refused($subscription->refused_reason->message());
+            return self::refusedFor($subscription, $subscription->refused_reason);
         }
 
         $wasPro = $subscription->isEntitled();
@@ -141,13 +136,10 @@ final readonly class ConfirmPlayPurchase
 
         return $subscription->refused_reason === null
             ? self::outcome($subscription, $wasPro)
-            : PlayConfirmation::refused($subscription->refused_reason->message(), isNews: true);
+            : self::refusedFor($subscription, $subscription->refused_reason);
     }
 
-    /**
-     * A payment can stay open for days, and the person can get Pro another way
-     * in the meantime. So the account is judged again when it goes through.
-     */
+    /** A purchase that was pending when it came in is judged here, once it is paid. */
     private function synced(PlaySubscription $subscription): PlaySubscription
     {
         $purchase = $subscription->state === PlaySubscription::STATE_PENDING ? $this->api->subscription($subscription->purchase_token) : null;
@@ -168,6 +160,11 @@ final readonly class ConfirmPlayPurchase
         };
     }
 
+    private static function refusedFor(PlaySubscription $subscription, PlayRefusal $reason): PlayConfirmation
+    {
+        return PlayConfirmation::refused($reason->message(), isNews: $subscription->refusal_told_at === null);
+    }
+
     private static function belongsToAnother(): PlayConfirmation
     {
         return PlayConfirmation::refused(__('This Google Play subscription belongs to another DipCatch account.'));
@@ -179,6 +176,8 @@ final readonly class ConfirmPlayPurchase
         return match (true) {
             // Nothing left to refuse, and no refund to announce.
             in_array($purchase->state, PlaySubscription::ENDED_STATES, strict: true) => null,
+            // Not paid yet. Decided when it is, on how the account stands then.
+            $purchase->state === PlaySubscription::STATE_PENDING => null,
             $user->billing_blocked_at !== null => PlayRefusal::Blocked,
             $user->isComped() => PlayRefusal::Comped,
             $user->payingSubscription()?->valid() === true, $this->paidAtStripe($user) => PlayRefusal::StripeActive,

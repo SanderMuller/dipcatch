@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Support\SentryPurchaseTokens;
+
 /**
  * Sentry Laravel SDK configuration file.
  *
@@ -59,6 +61,9 @@ return [
     // sends it whatever `send_default_pii` says.
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#max_request_body_size
     'max_request_body_size' => 'none',
+
+    'before_breadcrumb' => [SentryPurchaseTokens::class, 'fromBreadcrumb'],
+    'before_send_transaction' => [SentryPurchaseTokens::class, 'fromTransaction'],
 
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#ignore_exceptions
     // 'ignore_exceptions' => [],

@@ -24,6 +24,7 @@ use App\Http\Extension\ExtensionError;
 use App\Http\Middleware\MobileLocale;
 use App\Http\Middleware\RequireVerifiedEmailToAddCredentials;
 use App\Http\Middleware\SecurityHeaders;
+use App\Models\AppliedListChange;
 use App\Models\EmptySearch;
 use App\Models\FailedShopPage;
 use App\Services\BolApi\BolCatalogClient;
@@ -116,8 +117,9 @@ return Application::configure(basePath: dirname(__DIR__))
             ->onOneServer();
 
         // Searches without results and pages we could not read are kept six
-        // months after the last one. Page views: see `analytics.retention`.
-        $schedule->command(PruneCommand::class, ['--model' => [EmptySearch::class, FailedShopPage::class, PageView::class]])
+        // months after the last one, applied list changes six months. Page
+        // views: see `analytics.retention`.
+        $schedule->command(PruneCommand::class, ['--model' => [AppliedListChange::class, EmptySearch::class, FailedShopPage::class, PageView::class]])
             ->dailyAt('01:50')
             ->onOneServer();
 

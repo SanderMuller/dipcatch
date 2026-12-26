@@ -45,7 +45,7 @@ final class HandlePlayPurchase implements ShouldBeEncrypted, ShouldQueue
         $owner = $purchase instanceof PlayPurchase ? PlayPurchaseOwner::of($purchase) : null;
 
         if ($owner instanceof User) {
-            $confirm($owner, $this->purchaseToken, recovery: true);
+            $confirm->adopt($owner, $this->purchaseToken);
         }
     }
 }

@@ -317,6 +317,24 @@ test('a payment that goes through after the person subscribed at Stripe is refus
     assertNotAcknowledged();
 });
 
+test('a pending payment decides nothing yet, whatever the account has', function (): void {
+    $user = User::factory()->create(['play_account_id' => 'b7f3c1de-0000-4000-8000-000000000001']);
+    $stripe = subscribeUser($user);
+    $named = ['externalAccountIdentifiers' => ['obfuscatedExternalAccountId' => 'b7f3c1de-0000-4000-8000-000000000001']];
+    fakePlay(['token-1' => playPurchase('PENDING', purchase: $named)]);
+    runPlayJob('token-1');
+
+    $row = PlaySubscription::query()->sole();
+    expect($row->refused_reason)->toBeNull();
+    assertNotAcknowledged();
+
+    $stripe->forceFill(['stripe_status' => 'canceled', 'ends_at' => now()->subMinute()])->save();
+    fakePlay(['token-1' => playPurchase(purchase: $named)]);
+    runPlayJob('token-1');
+
+    expect($row->refresh()->isEntitled())->toBeTrue()->and($row->acknowledged_at)->not->toBeNull();
+});
+
 test('a payment that goes through is accepted when nothing else gives Pro', function (): void {
     $subscription = PlaySubscription::factory()->pending()->create(['purchase_token' => 'token-1']);
     fakePlay(['token-1' => playPurchase()]);

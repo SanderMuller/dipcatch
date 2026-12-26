@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $latest_order_id
  * @property CarbonImmutable|null $acknowledged_at
  * @property PlayRefusal|null $refused_reason Set once: Google refunds the purchase, because nobody acknowledges it.
+ * @property CarbonImmutable|null $refusal_told_at When the app was told about the refund.
  * @property CarbonImmutable $synced_at
  * @property-read User $user
  */
@@ -136,6 +137,7 @@ final class PlaySubscription extends Model
             'auto_renewing' => 'boolean',
             'acknowledged_at' => 'datetime',
             'refused_reason' => PlayRefusal::class,
+            'refusal_told_at' => 'datetime',
             'synced_at' => 'datetime',
         ];
     }

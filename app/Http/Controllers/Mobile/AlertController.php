@@ -23,11 +23,12 @@ final class AlertController extends Controller
     {
         $owned = $this->ownedProduct($request, $product);
         $input = $request->safe();
-        $value = $input->string('value')->toString();
+        // As it was sent: a number read as text is rounded to 14 digits.
+        $value = $request->validated('value');
 
         $result = $request->isPerUnit()
             ? $setTarget->perUnit($owned, is_numeric($value) ? $value : '0', $input->string('unit')->toString())
-            : $setTarget->packPrice($owned, $value, $input->string('shop_id')->toString());
+            : $setTarget->packPrice($owned, $input->string('value')->toString(), $input->string('shop_id')->toString());
 
         if ($result instanceof AlertTargetRefusal) {
             throw ExtensionError::of(ExtensionErrorCode::InvalidInput, self::reason($result));

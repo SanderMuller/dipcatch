@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Pro bought through Google Play, one row per purchase token. Every column but
- * `refused_reason` repeats what Google said at `synced_at`.
+ * the two about a refusal repeats what Google said at `synced_at`.
  */
 return new class extends Migration {
     public function up(): void
@@ -25,6 +25,7 @@ return new class extends Migration {
             $table->string('latest_order_id', 100)->nullable();
             $table->timestampTz('acknowledged_at')->nullable();
             $table->string('refused_reason', 32)->nullable();
+            $table->timestampTz('refusal_told_at')->nullable();
             $table->timestampTz('synced_at');
             $table->timestamps();
         });

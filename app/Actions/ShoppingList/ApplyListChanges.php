@@ -2,9 +2,9 @@
 
 namespace App\Actions\ShoppingList;
 
+use App\Models\AppliedListChange;
 use App\Models\Product;
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,16 +21,13 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class ApplyListChanges
 {
-    /** Longer than an app keeps asking: it sends its queue at every start. */
-    private const int DAYS_REMEMBERED = 7;
-
     /**
      * @param  list<ListChange>  $changes
      * @return list<string>  The ids of the changes that did not apply.
      */
     public function __invoke(User $user, array $changes): array
     {
-        [$applied, $skipped] = DB::transaction(function () use ($user, $changes): array {
+        return DB::transaction(function () use ($user, $changes): array {
             // Locked in one order, so two requests cannot wait on each other.
             $products = $user->products()
                 ->whereKey(array_values(array_unique(array_map(static fn (ListChange $change): string => $change->productId, $changes))))
@@ -40,41 +37,41 @@ final readonly class ApplyListChanges
                 ->keyBy(static fn (Product $product): string => (string) $product->id);
 
             // After the lock, so the same request in parallel has finished.
-            $known = array_filter(Cache::many(array_map(static fn (ListChange $change): string => self::key($user, $change), $changes)));
+            $known = AppliedListChange::query()
+                ->where('user_id', $user->id)
+                ->whereIn('change_hash', array_map(self::hash(...), $changes))
+                ->pluck('change_hash')
+                ->flip()
+                ->all();
             $applied = [];
             $skipped = [];
 
             foreach ($changes as $change) {
-                $key = self::key($user, $change);
+                $hash = self::hash($change);
 
-                if (isset($known[$key])) {
+                if (isset($known[$hash]) || isset($applied[$hash])) {
                     continue;
                 }
 
                 $product = $products->get($change->productId);
 
                 if ($product instanceof Product && $this->apply($product, $change)) {
-                    $applied[$key] = true;
+                    $applied[$hash] = ['user_id' => $user->id, 'change_hash' => $hash, 'applied_at' => now()];
                 } else {
                     $skipped[] = $change->id;
                 }
             }
 
-            return [$applied, $skipped];
+            AppliedListChange::query()->insert(array_values($applied));
+
+            return $skipped;
         });
-
-        // Not inside the transaction: a change that was rolled back is not applied.
-        if ($applied !== []) {
-            Cache::putMany($applied, now()->addDays(self::DAYS_REMEMBERED));
-        }
-
-        return $skipped;
     }
 
     /** The product is part of it, for an app that would use an id twice. */
-    private static function key(User $user, ListChange $change): string
+    private static function hash(ListChange $change): string
     {
-        return 'shopping-list-change:' . hash('sha256', "{$user->id}|{$change->id}|{$change->productId}|{$change->action->value}");
+        return hash('sha256', "{$change->id}|{$change->productId}|{$change->action->value}");
     }
 
     /** False when the entry the change was made on is gone. */

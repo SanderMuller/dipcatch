@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use App\Http\Requests\Mobile\ListChangesRequest;
+use App\Models\AppliedListChange;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -130,6 +131,25 @@ test('each action sets its state, once or twice, and leaves updated_at alone', f
     'remove' => ['remove', false, false, false],
     'add what is crossed off' => ['add', true, true, false],
 ]);
+
+test('a repeated change is known after a cache flush, and twice in one request', function (): void {
+    $product = mobileListProduct(mobileUser(), 'Coffee');
+    $product->removeFromShoppingList();
+    $add = mobileListChange($product, 'add', id: 'lost-answer');
+    $this->postJson('/api/mobile/v1/shopping-list/changes', ['changes' => [$add, $add]])->assertOk()->assertJsonPath('skipped', []);
+    $product->refresh()->removeFromShoppingList();
+    Cache::flush();
+    $this->travel(5)->months();
+
+    $this->postJson('/api/mobile/v1/shopping-list/changes', ['changes' => [$add]])->assertOk();
+
+    expect($product->refresh()->isOnShoppingList())->toBeFalse()
+        ->and(AppliedListChange::query()->count())->toBe(1);
+
+    $this->travel(2)->months();
+    $this->artisan('model:prune', ['--model' => [AppliedListChange::class]])->assertSuccessful();
+    expect(AppliedListChange::query()->count())->toBe(0);
+});
 
 test('a change the app sends again does not undo what happened on the website since', function (string $action, bool $crossedOffBefore, Closure $onWebsite, bool $listed, bool $crossedOff): void {
     $product = mobileListProduct(mobileUser(), 'Coffee');
