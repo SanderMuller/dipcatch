@@ -128,6 +128,10 @@ test('lang/nl.json carries no key the marketing views no longer use', function (
         app_path('Http/Controllers/Mobile/ProductController.php'),
         app_path('Http/Controllers/Mobile/AlertController.php'),
         app_path('Http/Controllers/Mobile/SearchController.php'),
+        app_path('Http/Controllers/Mobile/AccountController.php'),
+        // The alerts, as the app and the bell show them.
+        app_path('Support/NotificationPresenter.php'),
+        app_path('Support/AlsoWorthChecking.php'),
         // Prices, packs and alert rules, as the app shows them.
         app_path('Http/Mobile/MobilePresenter.php'),
         app_path('Support/AlertRules.php'),

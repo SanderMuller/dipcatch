@@ -660,5 +660,13 @@
     "Pro tracks up to :limit products. Remove one before you add another.": "Met Pro volg je maximaal :limit producten. Verwijder er een voordat je een nieuw product toevoegt.",
     "Your plan tracks one product. Upgrade to Pro to track up to :pro, or remove it first.|Your plan tracks up to :limit products. Upgrade to Pro to track up to :pro, or remove one first.": "Met je abonnement volg je één product. Stap over op Pro om er maximaal :pro te volgen, of verwijder het eerst.|Met je abonnement volg je maximaal :limit producten. Stap over op Pro om er maximaal :pro te volgen, of verwijder er eerst een.",
     "any number": "onbeperkt veel",
-    "Your plan compares one shop per product. Upgrade to Pro for unlimited shops, or remove it first.|Your plan compares up to :limit shops per product. Upgrade to Pro for unlimited shops, or remove one first.": "Met je abonnement vergelijk je één winkel per product. Stap over op Pro voor onbeperkt veel winkels, of verwijder deze eerst.|Met je abonnement vergelijk je maximaal :limit winkels per product. Stap over op Pro voor onbeperkt veel winkels, of verwijder er eerst een."
+    "Your plan compares one shop per product. Upgrade to Pro for unlimited shops, or remove it first.|Your plan compares up to :limit shops per product. Upgrade to Pro for unlimited shops, or remove one first.": "Met je abonnement vergelijk je één winkel per product. Stap over op Pro voor onbeperkt veel winkels, of verwijder deze eerst.|Met je abonnement vergelijk je maximaal :limit winkels per product. Stap over op Pro voor onbeperkt veel winkels, of verwijder er eerst een.",
+    "That is not the e-mail address of this account.": "Dat is niet het e-mailadres van dit account.",
+    "Your account could not be deleted right now. Please try again in a moment.": "Je account kan nu niet worden verwijderd. Probeer het zo nog eens.",
+    "That did not work right now. Try again in a moment.": "Dat lukt nu niet. Probeer het zo nog eens.",
+    "Notification": "Melding",
+    "was": "was",
+    "Better value: :price at :host": "Voordeliger: :price bij :host",
+    "Your target: :price": "Jouw richtprijs: :price",
+    "Also worth checking by hand: :shops": "Kijk zelf ook even bij: :shops"
 }

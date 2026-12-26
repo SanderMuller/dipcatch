@@ -60,7 +60,8 @@ final readonly class AlsoWorthChecking
             return null;
         }
 
-        return 'Also worth checking by hand: '
-            . implode(', ', array_map(static fn (array $shop): string => ShopNames::label($shop['host']), $shops));
+        return __('Also worth checking by hand: :shops', [
+            'shops' => implode(', ', array_map(static fn (array $shop): string => ShopNames::label($shop['host']), $shops)),
+        ]);
     }
 }

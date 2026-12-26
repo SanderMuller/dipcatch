@@ -32,10 +32,11 @@ enum ExtensionErrorCode: string
     case DraftExpired = 'draft_expired';
     case DraftSpent = 'draft_spent';
     case DraftInvalid = 'draft_invalid';
-    /** The three below are given to the app only. */
+    /** The four below are given to the app only. */
     case AppOutdated = 'app_outdated';
     case NotForSale = 'not_for_sale';
     case PurchaseRefused = 'purchase_refused';
+    case TryAgainLater = 'try_again_later';
 
     public const string ACTION_SIGN_IN = 'sign_in';
 
@@ -85,6 +86,7 @@ enum ExtensionErrorCode: string
             self::Duplicate => 409,
             self::AppOutdated => 426,
             self::RateLimited => 429,
+            self::TryAgainLater => 503,
             default => 422,
         };
     }
@@ -111,6 +113,7 @@ enum ExtensionErrorCode: string
             self::AppOutdated => __('Update the DipCatch app to continue.'),
             self::NotForSale => __('You cannot get Pro in the app right now.'),
             self::PurchaseRefused => __('This purchase cannot be used for this account.'),
+            self::TryAgainLater => __('That did not work right now. Try again in a moment.'),
             self::DraftExpired, self::DraftSpent, self::DraftInvalid => __('This preview is too old. DipCatch reads the page again.'),
         };
     }
@@ -127,7 +130,7 @@ enum ExtensionErrorCode: string
         return match ($this) {
             self::Unauthenticated, self::MissingScope => [self::ACTION_SIGN_IN],
             self::VerifyEmail => [self::ACTION_VERIFY_EMAIL],
-            self::RateLimited => [self::ACTION_TRY_AGAIN],
+            self::RateLimited, self::TryAgainLater => [self::ACTION_TRY_AGAIN],
             self::PageUnreadable, self::ShopRefusesReading, self::ShopNotServable => [...$keepAsLink, self::ACTION_TRY_AGAIN],
             self::ChooseVariant => [self::ACTION_CHOOSE_VARIANT],
             self::Duplicate => [self::ACTION_OPEN_IN_DIPCATCH],

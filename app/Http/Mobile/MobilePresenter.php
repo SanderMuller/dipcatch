@@ -155,8 +155,8 @@ final class MobilePresenter
             'image_url' => $product->safeImageUrl(),
             'currency' => $headline->currency(),
             'price_text' => $headline->text(),
-            'price_note' => $headline->isPerUnit() ? $headline->packLine()?->text() : $headline->unitLine(),
-            'best_shop' => $shop === null ? null : ['name' => $shop->displayName(), 'host' => $shop->host],
+            'price_note' => self::priceNote($headline),
+            'best_shop' => self::shopName($shop),
             'in_stock' => self::inStock($product, $shop),
             'drop_percent' => self::positive($product->activeDropPercent()),
             'below_regular_percent' => $headline->belowRegularPercent(),
@@ -166,6 +166,20 @@ final class MobilePresenter
             'has_target' => $product->unit_price_target !== null,
             'updated_at' => $product->updated_at?->toIso8601ZuluString(),
         ];
+    }
+
+    /** The pack under a price per unit, or the price per unit under a pack's. */
+    public static function priceNote(HeadlinePrice $headline): ?string
+    {
+        return $headline->isPerUnit() ? $headline->packLine()?->text() : $headline->unitLine();
+    }
+
+    /**
+     * @return array{name: string, host: string}|null
+     */
+    public static function shopName(?Shop $shop): ?array
+    {
+        return $shop instanceof Shop ? ['name' => $shop->displayName(), 'host' => $shop->host] : null;
     }
 
     /**

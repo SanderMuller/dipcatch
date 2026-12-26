@@ -6,8 +6,10 @@ use App\Http\Controllers\Extension\ProductController as ExtensionProductControll
 use App\Http\Controllers\Extension\ShopController;
 use App\Http\Controllers\Mobile\AccountController;
 use App\Http\Controllers\Mobile\AlertController;
+use App\Http\Controllers\Mobile\NotificationController;
 use App\Http\Controllers\Mobile\ProductController;
 use App\Http\Controllers\Mobile\SearchController;
+use App\Http\Controllers\Mobile\ShoppingListController;
 use App\Http\Middleware\RequireSupportedApp;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Support\Facades\Route;
@@ -27,11 +29,18 @@ Route::prefix('api/mobile/v1')
         Route::get('me', [AccountController::class, 'show'])->name('me');
         Route::patch('me', [AccountController::class, 'update'])->name('me.update');
         Route::delete('token', [ExtensionAccountController::class, 'destroyToken'])->name('token.destroy');
+        Route::delete('account', [AccountController::class, 'destroy'])->name('account.destroy');
 
         Route::get('products', [ProductController::class, 'index'])->name('products.index');
         Route::post('products', [ExtensionProductController::class, 'store'])->name('products.store');
         Route::post('pages/preview', [PageController::class, 'preview'])->name('pages.preview');
         Route::get('search', SearchController::class)->name('search');
+
+        Route::get('shopping-list', [ShoppingListController::class, 'show'])->name('shopping-list.show');
+        Route::post('shopping-list/changes', [ShoppingListController::class, 'change'])->name('shopping-list.change');
+
+        Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::post('notifications/read', [NotificationController::class, 'read'])->name('notifications.read');
 
         Route::prefix('products/{product}')->whereUuid(['product', 'shop'])->group(function (): void {
             Route::get('/', [ProductController::class, 'show'])->name('products.show');
