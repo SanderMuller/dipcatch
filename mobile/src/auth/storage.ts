@@ -42,3 +42,7 @@ function secureValue<T>(name: string) {
 
 export const storedTokens = secureValue<Tokens>('tokens');
 export const storedPendingSignIn = secureValue<PendingSignIn>('sign-in');
+/** What DipCatch knows this phone as, while it may send alerts to it. */
+export const storedInstallation = secureValue<string>('installation');
+/** The app asked for the notification permission. It does so by itself only once. */
+export const storedAskedForAlerts = secureValue<boolean>('asked-for-alerts');

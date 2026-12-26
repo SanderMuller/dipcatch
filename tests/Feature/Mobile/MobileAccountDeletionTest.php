@@ -4,6 +4,7 @@ use App\Billing\StripeCustomers;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 
 beforeEach(function (): void {
@@ -61,4 +62,15 @@ test('when Stripe cannot be reached the account stays, and the app may try again
 
     expect($me->fresh())->not->toBeNull();
     Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'Stripe is unreachable');
+});
+
+test('a failure after the account is gone does not say that it still exists', function (): void {
+    Exceptions::fake();
+    $me = mobileUser();
+    User::deleted(fn () => DB::afterCommit(fn (): never => throw new RuntimeException('The lock could not be released')));
+
+    $this->deleteJson('/api/mobile/v1/account', ['email' => $me->email])->assertNoContent();
+
+    expect(User::query()->whereKey($me->id)->exists())->toBeFalse();
+    Exceptions::assertReported(RuntimeException::class);
 });

@@ -35,7 +35,28 @@ export interface Account {
     store_alerts: boolean;
     limits: { products_used: number; products_max: number | null; shops_per_product: number | null };
     history_ranges: HistoryRange[];
+    support_email: string | null;
     billing: Billing;
+}
+
+export interface AlertMessage {
+    id: string;
+    title: string;
+    /** For a message that is not about a price. */
+    body: string | null;
+    price_text: string | null;
+    /** One fact on each line. */
+    detail_text: string | null;
+    /** Null when there is no product, or when it was deleted. */
+    product_id: string | null;
+    image_url: string | null;
+    unread: boolean;
+    at: string | null;
+}
+
+export interface Alerts {
+    unread_count: number;
+    notifications: AlertMessage[];
 }
 
 /** One row of the product list. */

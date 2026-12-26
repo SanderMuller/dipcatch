@@ -15,6 +15,7 @@ beforeEach(function (): void {
 });
 
 test('me gives the account, its limits and the history ranges', function (): void {
+    Config::set('site.contact_email', 'help@example.test');
     $me = mobileUser(User::factory()->create(['timezone' => 'Europe/Amsterdam', 'notify_via_filament' => true]));
     Product::factory()->for($me)->create();
     Product::factory()->create();
@@ -36,6 +37,7 @@ test('me gives the account, its limits and the history ranges', function (): voi
             ['key' => '365', 'label' => 'Last 365 days', 'available' => false],
             ['key' => 'all', 'label' => 'All time', 'available' => false],
         ],
+        'support_email' => 'help@example.test',
         'billing' => [
             'can_buy' => false,
             'product' => null,
@@ -46,6 +48,13 @@ test('me gives the account, its limits and the history ranges', function (): voi
             'status' => ['kind' => 'free', 'date' => null, 'renews' => false],
         ],
     ]);
+});
+
+test('me gives no address for help when none is set', function (): void {
+    Config::set('site.contact_email', '');
+    mobileUser();
+
+    $this->getJson('/api/mobile/v1/me')->assertOk()->assertJsonPath('support_email', null);
 });
 
 test('the list of alerts can be turned on and off', function (): void {

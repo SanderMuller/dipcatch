@@ -7,6 +7,7 @@ import { send, type Answer } from './http';
 import type {
     Account,
     AlertInput,
+    Alerts,
     FoundProduct,
     History,
     PagePreview,
@@ -108,7 +109,20 @@ async function added(path: string, body: unknown): Promise<FoundProduct> {
 
 export const api = {
     account: (signal?: AbortSignal): Promise<Account> => request('GET', 'me', { signal }),
+    updateAccount: (change: { store_alerts: boolean }): Promise<Account> => request('PATCH', 'me', { body: change }),
+    // DipCatch first ends the subscriptions at Stripe and Google Play.
+    deleteAccount: (email: string): Promise<void> => request('DELETE', 'account', { body: { email }, timeoutMs: PAGE_TIMEOUT_MS }),
     revokeToken: (): Promise<void> => request('DELETE', 'token', { timeoutMs: 5_000 }),
+
+    alerts: (signal?: AbortSignal): Promise<Alerts> => request('GET', 'notifications', { signal }),
+    /** All of them without `ids`. */
+    readAlerts: (ids?: string[]): Promise<{ unread_count: number }> => request('POST', 'notifications/read', { body: { ids } }),
+    registerPhone: (installation: string, pushToken: string): Promise<void> =>
+        request('PUT', `devices/${installation}`, {
+            body: { push_token: pushToken, platform: 'android', app_version: config.version },
+            timeoutMs: 10_000,
+        }),
+    removePhone: (installation: string): Promise<void> => request('DELETE', `devices/${installation}`, { timeoutMs: 5_000 }),
 
     products: async (signal?: AbortSignal): Promise<ProductSummary[]> =>
         (await request<{ products: ProductSummary[] }>('GET', 'products', { signal })).products,

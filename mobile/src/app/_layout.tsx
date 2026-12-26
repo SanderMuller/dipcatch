@@ -7,6 +7,7 @@ import { followAppState, queryClient } from '../api/queryClient';
 import { updateRequired } from '../api/update';
 import { useSession } from '../auth/session';
 import { reportCrash, startCrashReports } from '../crash';
+import { forgetPhone } from '../features/push/phoneAlerts';
 import { UpdateScreen } from '../features/update/UpdateScreen';
 import { language, phoneLanguage, t } from '../i18n';
 import { Screen } from '../ui/Screen';
@@ -23,6 +24,12 @@ export default function RootLayout() {
     const locales = useLocales();
 
     useEffect(followAppState, []);
+
+    useEffect(() => {
+        if (!signedIn) {
+            void forgetPhone();
+        }
+    }, [signedIn]);
 
     useEffect(() => {
         if (language.get() !== phoneLanguage()) {

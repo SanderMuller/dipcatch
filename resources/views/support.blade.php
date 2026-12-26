@@ -68,6 +68,7 @@
                         <ul class="mt-2">
                             <li>{{ __('Free needs no card, and there is no trial that runs out.') }}</li>
                             <li>{{ __('Pro is billed through Stripe per month, or per year if you chose that, VAT included, and can be cancelled at any time from Plan & billing inside the app.') }}</li>
+                            <li>{{ __('If you subscribed in the Android app, Google Play bills you. To cancel, open Google Play, tap your picture and go to Payments & subscriptions → Subscriptions → DipCatch. Removing the app from your phone does not cancel it.') }}</li>
                             <li>{{ __('Cancelling stops the next payment. Pro keeps working until the end of the period already paid for.') }}</li>
                             @if ($trialDays > 0)
                                 <li>{{ __('The :days-day trial runs once per account. An account that has subscribed before goes straight to a paid subscription.', ['days' => $trialDays]) }}</li>
@@ -77,9 +78,17 @@
                         <p class="mt-2">{{ __('If a payment went wrong, email us with the date and the amount and we will sort it out.') }}</p>
                     </section>
 
-                    <section>
+                    {{-- The listing in Google Play links to this id. --}}
+                    <section id="delete-account" class="scroll-mt-24">
                         <h2>{{ __('Your account and your data') }}</h2>
-                        <p class="mt-2">{{ __('You can change your notification settings, your timezone and your password in the app, and delete the account there as well. Deleting it removes the products, the price history and the alerts with it.') }}</p>
+                        <p class="mt-2">{{ __('You can change your notification settings, your timezone and your password in the app.') }}</p>
+                        <p class="mt-2">{{ __('You can delete your DipCatch account yourself:') }}</p>
+                        <ul class="mt-2">
+                            <li>{{ __('On the website: go to Settings → Profile, choose “Delete account” and enter your password. If you sign in with Google or Apple and have no password, first set one with “Forgot your password?” on the login page.') }}</li>
+                            <li>{{ __('In the Android app: go to Account, choose “Delete account” and type the email address of your account.') }}</li>
+                        </ul>
+                        <p class="mt-2">{{ __('This deletes your account, your products with their price history, your shopping list and your alerts. You cannot undo it. A subscription on the website ends right away, and one from Google Play no longer renews. You get no money back for the time that is left.') }}</p>
+                        <p class="mt-2">{{ __('Records of payments on the website stay for seven years, without your name, because Dutch tax law requires it.') }}</p>
                         <p class="mt-2">
                             {{ __('What we store and why is set out on the privacy page.') }}
                             <a href="{{ route('privacy', $langQuery) }}" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Privacy') }}</a>

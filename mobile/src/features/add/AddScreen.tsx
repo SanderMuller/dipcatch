@@ -12,6 +12,7 @@ import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { TextField } from '../../ui/TextField';
 import { space } from '../../ui/theme';
+import { askOnceForAlerts } from '../push/phoneAlerts';
 import { AddFlow } from './addFlow';
 import { Step } from './Step';
 
@@ -60,6 +61,7 @@ export function AddScreen({ productId, share }: Props) {
 
         if (productId === null) {
             router.replace(`/product/${state.productId}`);
+            void askOnceForAlerts();
         } else {
             router.back();
         }

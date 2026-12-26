@@ -6,6 +6,10 @@
     $requestedLang = \App\Http\Middleware\MarketingLocale::requested(request());
     $langQuery = $requestedLang === null ? [] : ['lang' => $requestedLang];
     $canonical = $locale === 'nl' ? route('privacy', ['lang' => 'nl']) : route('privacy');
+    // The Android app shows this page without the menu and the footer: Google
+    // Play does not allow a link from the app to our own prices.
+    $inApp = request()->query('view') === 'app';
+    $pageQuery = $inApp ? [...$langQuery, 'view' => 'app'] : $langQuery;
     $contactEmail = config('site.contact_email');
     $operator = config('site.operator');
     $updated = config('site.privacy_updated_at');
@@ -30,7 +34,9 @@
     </head>
     <body class="min-h-dvh bg-linear-to-br from-canvas via-canvas to-soft-blush bg-fixed text-ink antialiased">
         <div class="flex min-h-dvh flex-col">
-            <x-marketing-header />
+            @unless ($inApp)
+                <x-marketing-header />
+            @endunless
 
 
             <main class="mx-auto w-full max-w-app flex-1 px-6 pt-8 pb-20 lg:px-8">
@@ -49,7 +55,7 @@
                         <h2>{{ __('What we store') }}</h2>
                         <ul class="mt-2">
                             <li><strong>{{ __('Account') }}:</strong> {{ __('your name, email address, a hashed password, your timezone and default currency, and your notification preferences. Optional: two-factor secrets, passkeys, browser-push subscriptions, and a link to your Google or Apple account — all of which you turn on yourself.') }}</li>
-                            <li><strong>{{ __('Pro') }}:</strong> {{ __('your plan, the state of your subscription, Stripe’s reference for you, and a record of each payment: the amount and the date. Your card details go to Stripe, never to us.') }}</li>
+                            <li><strong>{{ __('Pro') }}:</strong> {{ __('your plan, the state of your subscription, Stripe’s reference for you, and a record of each payment: the amount and the date. Your card details go to Stripe, never to us.') }} {{ __('If you subscribe in the Android app, Google Play handles the payment, and we store the purchase token, your plan, the state of the subscription and the date it renews or ends.') }}</li>
                             <li><strong>{{ __('Tracked products') }}:</strong> {{ __('the product links you paste, the titles, images and prices we read from those pages, the price history, and any private notes you add.') }}</li>
                             <li><strong>{{ __('Alerts') }}:</strong> {{ __('which price drops we told you about, and when.') }}</li>
                             <li><strong>{{ __('Hidden shops') }}:</strong> {{ __('the shops you chose not to have suggested.') }}</li>
@@ -79,7 +85,7 @@
                         <h2>{{ __('Why we may use it') }}</h2>
                         <ul class="mt-2">
                             <li>{{ __('To give you the service you signed up for: your account, the products you track, your alerts and your payments.') }}</li>
-                            <li>{{ __('Because you switched it on: browser push, an AI feature, or a connected assistant. Switch it off and that use stops.') }}</li>
+                            <li>{{ __('Because you switched it on: browser push, alerts on your phone, an AI feature, or a connected assistant. Switch it off and that use stops.') }}</li>
                             <li>{{ __('Because we need a working and safe service: rate limits, error reports, and the lists of pages we could not read and of searches without results.') }}</li>
                             <li>{{ __('Because we have a legitimate interest in improving DipCatch: counting visits, and the app usage linked to your account. You can object to the linked usage at any time by switching it off in Settings → Profile.') }} <a href="#count-visits" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('You can also ask us not to count your visits at all.') }}</a></li>
                             <li>{{ __('Because the law requires it: payment records for the tax authorities.') }}</li>
@@ -98,13 +104,13 @@
                             <p class="mt-2">{{ __('Your browser sends this signal, so your visits are not counted.') }}</p>
                         @endif
                         @if ($hasObjectionCookie)
-                            <form method="POST" action="{{ route('analytics.objection.destroy', $langQuery) }}" class="mt-2">
+                            <form method="POST" action="{{ route('analytics.objection.destroy', $pageQuery) }}" class="mt-2">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Count my visits again') }}</button>
                             </form>
                         @else
-                            <form method="POST" action="{{ route('analytics.objection.store', $langQuery) }}" class="mt-2">
+                            <form method="POST" action="{{ route('analytics.objection.store', $pageQuery) }}" class="mt-2">
                                 @csrf
                                 <button type="submit" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Don’t count my visits') }}</button>
                             </form>
@@ -118,14 +124,22 @@
                         <p class="mt-2">{{ __('The extension keeps your sign-in and its settings in your browser. To stop it, sign out in the extension, disconnect it on Connections, or remove it from your browser.') }}</p>
                     </section>
 
+                    <section id="android-app" class="scroll-mt-24">
+                        <h2>{{ __('The Android app') }}</h2>
+                        <p class="mt-2">{{ __('The DipCatch app for Android shows the same account as the website. It keeps a copy of your products, your shopping list and your alerts on your phone, so you can see them without a connection. Signing out removes that copy.') }}</p>
+                        <p class="mt-2">{{ __('If you turn on alerts on your phone, we store a push token: an address Google made for the app on your phone. With it we store the version of the app and when the app last sent the token. We use it only to send you alerts. We delete it as soon as the app or Google tells us that you turned the alerts off or signed out, and when you delete your account.') }}</p>
+                    </section>
+
                     <section>
                         <h2>{{ __('Who else sees it') }}</h2>
                         <ul class="mt-2">
                             <li><strong>Laravel Cloud:</strong> {{ __('hosts the application and database.') }}</li>
                             <li><strong>Stripe:</strong> {{ __('takes Pro payments and makes the invoices. It receives your name, email address and payment details.') }}</li>
-                            <li><strong>Sentry:</strong> {{ __('stores error reports so we can fix bugs. A report shows what the app was doing when it failed, and can contain a product link or your email address.') }}</li>
+                            <li><strong>Sentry:</strong> {{ __('stores error reports so we can fix bugs. A report shows what the app was doing when it failed, and can contain a product link or your email address.') }} {{ __('Crash reports from the Android app go there too.') }}</li>
                             <li><strong>Resend:</strong> {{ __('delivers our email (verification, password reset, the daily digest).') }}</li>
                             <li><strong>{{ __('Your browser’s push service') }}:</strong> {{ __('only if you turn on browser push; it receives the alert payloads.') }}</li>
+                            <li><strong>Firebase Cloud Messaging (Google):</strong> {{ __('only if you turn on alerts in the Android app; Google receives the alert and the push token of your phone, and delivers it.') }}</li>
+                            <li><strong>Google Play:</strong> {{ __('only if you subscribe in the Android app; Google takes the payment, under its own privacy statement. We give Google a random code that stands for your account, so we know whose subscription it is.') }}</li>
                             <li><strong>Google:</strong> {{ __('shop logos on this site are loaded from Google’s favicon service by your browser, which sees the shop domain and your IP address. That request carries no account data. Separately, if you sign in with Google, Google sees that you signed in to DipCatch and sends us your Google profile. We keep your name, email address and Google account id from it.') }}</li>
                             <li><strong>Apple:</strong> {{ __('if you sign in with Apple, Apple sees that you signed in to DipCatch and sends us your Apple account id and an email address — your own, or a relay address Apple forwards from if you asked Apple to hide yours. It sends your name the first time you sign in, and never again.') }}</li>
                             <li><strong>TypeSafe:</strong> {{ __('our AI provider, only if you switch on an AI feature in your settings (automatic categories, or the check on a new shop, which also suggests an alert for a new product). It receives the product name, its shops and their web addresses, the pack size, barcode and price, any offer a shop shows, and the category of the product. With the check on a new shop on, it also receives a product name you type, and the names of the products found for it, before a web search for it. No account details.') }}</li>
@@ -142,7 +156,7 @@
 
                     <section>
                         <h2>{{ __('How long') }}</h2>
-                        <p class="mt-2">{{ __('As long as you have an account. Price-check history older than a year is pruned, keeping the most recent points so your charts keep working. Delete a product and its history goes with it. Delete your account (Settings → Profile) and everything goes.') }}</p>
+                        <p class="mt-2">{{ __('As long as you have an account. Price-check history older than a year is pruned, keeping the most recent points so your charts keep working. Delete a product and its history goes with it. Delete your account (Settings → Profile, or Account in the Android app) and everything goes.') }}</p>
                         <p class="mt-2">{{ __('Page visits are kept for 32 days, and app usage linked to your account for 90 days. After that only daily, weekly and monthly totals remain, which say nothing about you.') }}</p>
                         <p class="mt-2">{{ __('A web search is stored as its search text, without your account id, so the next search for the same text needs no new one. A search text nothing else uses is deleted after 90 days. One that found shops for a product stays with that product.') }}</p>
                         <p class="mt-2">{{ __('Payment records are the exception. They stay after you delete your account, without your name, because Dutch tax law requires us to keep them for seven years. Stripe keeps its own records under the same kind of rules.') }}</p>
@@ -173,9 +187,11 @@
                 </div>
             </main>
 
-            <footer class="mx-auto w-full max-w-app px-6 pb-10 lg:px-8">
-                <x-marketing-footer-links :lang-query="$langQuery" :contact-email="$contactEmail" :home="true" />
-            </footer>
+            @unless ($inApp)
+                <footer class="mx-auto w-full max-w-app px-6 pb-10 lg:px-8">
+                    <x-marketing-footer-links :lang-query="$langQuery" :contact-email="$contactEmail" :home="true" />
+                </footer>
+            @endunless
         </div>
 
         @fluxScripts

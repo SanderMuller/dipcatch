@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { useAccount } from '../../features/account/useAccount';
+import { usePush } from '../../features/push/usePush';
 import { useListSync } from '../../features/shoppingList/sync';
 import { t } from '../../i18n';
 import { useColors } from '../../ui/theme';
@@ -13,6 +14,7 @@ export default function AppLayout() {
     // On every screen, at the start and when the app comes to the front: this is how a session that the server ended is noticed.
     useAccount();
     useListSync();
+    usePush();
 
     return (
         <Stack
@@ -27,6 +29,7 @@ export default function AppLayout() {
             <Stack.Screen name="product/[id]/index" options={{ title: t('product.title') }} />
             <Stack.Screen name="product/[id]/alert" options={{ title: t('alert.title') }} />
             <Stack.Screen name="add" options={{ title: t('add.title') }} />
+            <Stack.Screen name="delete-account" options={{ title: t('delete.title') }} />
         </Stack>
     );
 }

@@ -21,6 +21,7 @@ use App\Support\PackLine;
 use App\Support\ShopNames;
 use App\Support\UnitTargetConversion;
 use App\Support\UnitWord;
+use Illuminate\Support\Facades\Config;
 
 /**
  * The shapes the DipCatch app reads. Installed versions keep reading them, so
@@ -47,8 +48,17 @@ final class MobilePresenter
                 'shops_per_product' => $entitlements->maxShopsPerProduct(),
             ],
             'history_ranges' => self::historyRanges($entitlements->historyDays()),
+            'support_email' => self::supportEmail(),
             'billing' => MobileBilling::of($user),
         ];
+    }
+
+    /** Where the app sends a question. Null hides its "Help" button. */
+    private static function supportEmail(): ?string
+    {
+        $address = Config::get('site.contact_email');
+
+        return is_string($address) && $address !== '' ? $address : null;
     }
 
     /**

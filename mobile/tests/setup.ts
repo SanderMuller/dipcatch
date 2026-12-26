@@ -51,7 +51,81 @@ jest.mock('expo-crypto', () => {
     };
 });
 
-jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn(async () => ({ type: 'dismiss' })) }));
+jest.mock('expo-web-browser', () => ({
+    openAuthSessionAsync: jest.fn(async () => ({ type: 'dismiss' })),
+    openBrowserAsync: jest.fn(async () => ({ type: 'opened' })),
+}));
+
+/** Android's notifications, in memory. `android` in `tests/phone.ts` holds the state. */
+jest.mock('expo-notifications', () => {
+    const { useSyncExternalStore } = jest.requireActual<typeof import('react')>('react');
+    const state = {
+        granted: false,
+        canAskAgain: true,
+        /** What somebody answers to Android's question. */
+        willAllow: true,
+        token: 'push-1',
+        channel: null as null | { id: string; name: string; importance: number },
+        tapped: null as unknown,
+        tokenChanged: new Set<Parameters<typeof import('expo-notifications').addPushTokenListener>[0]>(),
+        received: new Set<() => void>(),
+        taps: new Set<() => void>(),
+    };
+    const permission = () => ({ granted: state.granted, canAskAgain: state.canAskAgain });
+    const listen = <T>(listeners: Set<T>) => (listener: T) => {
+        listeners.add(listener);
+
+        return { remove: () => listeners.delete(listener) };
+    };
+    const tellToken = () => state.tokenChanged.forEach((listener) => listener({ type: 'android', data: state.token }));
+    const tell = (listeners: Set<() => void>) => listeners.forEach((listener) => listener());
+
+    return {
+        state,
+        tell,
+        tellToken,
+        AndroidImportance: { NONE: 2, DEFAULT: 5 },
+        setNotificationChannelAsync: jest.fn(async (id: string, channel: { name: string; importance: number }) => {
+            state.channel = { id, name: channel.name, importance: state.channel?.importance ?? channel.importance };
+
+            return state.channel;
+        }),
+        getPermissionsAsync: jest.fn(async () => permission()),
+        requestPermissionsAsync: jest.fn(async () => {
+            // Android shows no question to an app without a channel.
+            if (state.channel !== null && state.canAskAgain) {
+                state.granted = state.willAllow;
+            }
+
+            return permission();
+        }),
+        getDevicePushTokenAsync: jest.fn(async () => {
+            // Android also tells the listeners, each time.
+            setTimeout(() => tellToken(), 0);
+
+            return { type: 'android', data: state.token };
+        }),
+        unregisterForNotificationsAsync: jest.fn(async () => undefined),
+        dismissAllNotificationsAsync: jest.fn(async () => undefined),
+        addPushTokenListener: listen(state.tokenChanged),
+        addNotificationReceivedListener: listen(state.received),
+        useLastNotificationResponse: () =>
+            useSyncExternalStore(
+                (listener) => listen(state.taps)(listener).remove,
+                () => state.tapped,
+            ),
+        clearLastNotificationResponse: () => {
+            state.tapped = null;
+            tell(state.taps);
+        },
+    };
+});
+
+jest.mock('expo-local-authentication', () => ({
+    SecurityLevel: { NONE: 0, SECRET: 1 },
+    getEnrolledLevelAsync: jest.fn(async () => 1),
+    authenticateAsync: jest.fn(async () => ({ success: true })),
+}));
 
 jest.mock('expo-localization', () => {
     const locales = [{ languageCode: 'en', languageTag: 'en-GB' }];

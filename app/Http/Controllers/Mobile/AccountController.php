@@ -50,6 +50,11 @@ final class AccountController extends Controller
         } catch (Throwable $exception) {
             report($exception);
 
+            // It can also fail after the account is gone, when the billing lock is released.
+            if (User::query()->whereKey($user->id)->doesntExist()) {
+                return response()->noContent();
+            }
+
             throw ExtensionError::of(ExtensionErrorCode::TryAgainLater, __('Your account could not be deleted right now. Please try again in a moment.'));
         }
 

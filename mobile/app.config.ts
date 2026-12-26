@@ -75,6 +75,8 @@ const config: ExpoConfig = {
         'expo-web-browser',
         ['expo-sharing', { android: { enabled: true, singleShareMimeTypes: ['text/plain'] } }],
         ['expo-localization', { supportedLocales: ['en', 'nl'] }],
+        // The channel is made in `src/features/push/phoneAlerts.ts`.
+        ['expo-notifications', { icon: './assets/images/notification.png', color: '#3554ff', defaultChannel: 'price-alerts' }],
         [
             'expo-font',
             {

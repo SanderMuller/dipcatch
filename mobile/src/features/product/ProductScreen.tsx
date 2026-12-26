@@ -6,6 +6,7 @@ import { api } from '../../api/client';
 import { queryClient } from '../../api/queryClient';
 import type { ProductDetail } from '../../api/types';
 import { t } from '../../i18n';
+import { openLink } from '../../links/openLink';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Notice } from '../../ui/Notice';
@@ -20,7 +21,7 @@ import { forgetProduct } from '../products/useProducts';
 import { ListButton } from '../shoppingList/ListButton';
 import { AlertCard } from './AlertCard';
 import { HistoryCard } from './HistoryCard';
-import { openShop, ShopList } from './ShopList';
+import { ShopList } from './ShopList';
 import { failed, useProduct, useProductChange } from './useProduct';
 
 export function ProductScreen({ id }: { id: string }) {
@@ -58,7 +59,7 @@ function Details({ product }: { product: ProductDetail }) {
             <PriceTag product={product} large />
             {product.paused && <Notice text={t('product.pausedText')} />}
             {best !== undefined && (
-                <Button label={t('shops.openAt', { shop: best.name })} onPress={() => void openShop(best.open_url)} />
+                <Button label={t('shops.openAt', { shop: best.name })} onPress={() => void openLink(best.open_url)} />
             )}
             <ListButton product={product} />
             <HistoryCard id={product.id} />

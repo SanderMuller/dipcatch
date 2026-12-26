@@ -1,5 +1,5 @@
 import { queryClient } from '../src/api/queryClient';
-import type { History, HistoryRow, ListItem, ProductDetail, ProductShop, ProductSummary } from '../src/api/types';
+import type { AlertMessage, History, HistoryRow, ListItem, ProductDetail, ProductShop, ProductSummary } from '../src/api/types';
 import { updateRequired } from '../src/api/update';
 import { endSession, startSession } from '../src/auth/session';
 import type { Tokens } from '../src/auth/storage';
@@ -7,6 +7,29 @@ import { language } from '../src/i18n';
 import { takeWaitingScreen } from '../src/links/waitingScreen';
 
 export const fetcher = jest.fn<Promise<Response>, [string, RequestInit]>();
+
+/** The phone's notification settings, and what Android tells the app. */
+export const android = jest.requireMock<{
+    state: {
+        granted: boolean;
+        canAskAgain: boolean;
+        willAllow: boolean;
+        token: string;
+        channel: { id: string; name: string; importance: number } | null;
+        tapped: unknown;
+        received: Set<() => void>;
+        taps: Set<() => void>;
+    };
+    tell: (listeners: Set<() => void>) => void;
+    tellToken: () => void;
+}>('expo-notifications');
+
+/** Somebody taps an alert. `path` is the page of the website it is about. */
+export function tapAlert(path?: string): void {
+    const data = path === undefined ? {} : { path };
+    android.state.tapped = { notification: { request: { identifier: 'alert-1', content: { data } } } };
+    android.tell(android.state.taps);
+}
 
 /** A phone with the app just installed, and a server that answers what a test tells it to. */
 export function emptyPhone(): void {
@@ -16,6 +39,7 @@ export function emptyPhone(): void {
     takeWaitingScreen();
     language.set('en');
     updateRequired.set(false);
+    Object.assign(android.state, { granted: false, canAskAgain: true, willAllow: true, token: 'push-1', channel: null, tapped: null });
     fetcher.mockReset();
     globalThis.fetch = fetcher as unknown as typeof fetch;
 }
@@ -44,6 +68,7 @@ export const account = {
     store_alerts: true,
     limits: { products_used: 3, products_max: 10, shops_per_product: 5 },
     history_ranges: [],
+    support_email: 'help@example.test',
     billing: {
         can_buy: false,
         product: null,
@@ -70,6 +95,7 @@ export function serve(replies: Record<string, Reply>): void {
     const all: Record<string, Reply> = {
         'GET me': account,
         'GET products': { products: [] },
+        'GET notifications': { unread_count: 0, notifications: [] },
         'GET shopping-list': { open_count: 0, crossed_off_count: 0, groups: [] },
         ...replies,
     };
@@ -185,6 +211,21 @@ export function listItem(changes: Partial<ListItem> = {}): ListItem {
         price_note: '1 kg',
         crossed_off: false,
         listed_at: '2026-12-20T10:00:00Z',
+        ...changes,
+    };
+}
+
+export function alertMessage(changes: Partial<AlertMessage> = {}): AlertMessage {
+    return {
+        id: 'alert-1',
+        title: 'Price drop: Example coffee beans',
+        body: null,
+        price_text: '€9.99 /kg',
+        detail_text: 'Shop One · €9.99 / 1 kg\n↓ 23%',
+        product_id: productId,
+        image_url: null,
+        unread: true,
+        at: '2026-12-20T10:00:00Z',
         ...changes,
     };
 }

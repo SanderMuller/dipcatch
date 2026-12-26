@@ -1,23 +1,15 @@
 import { router } from 'expo-router';
-import { Alert, Linking, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { api } from '../../api/client';
 import type { ProductDetail, ProductShop } from '../../api/types';
 import { t } from '../../i18n';
+import { openLink } from '../../links/openLink';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Text } from '../../ui/Text';
 import { space, useColors } from '../../ui/theme';
 import type { useProductChange } from './useProduct';
-
-/** Outside the app, so the shop's own app can take the link. */
-export async function openShop(url: string): Promise<void> {
-    try {
-        await Linking.openURL(url);
-    } catch {
-        Alert.alert(t('state.failed'), t('shops.openFailed'));
-    }
-}
 
 interface Props {
     product: ProductDetail;
@@ -50,7 +42,7 @@ export function ShopList({ product, change }: Props) {
                             kind="secondary"
                             label={t('shops.open')}
                             spokenLabel={t('shops.openAt', { shop: shop.name })}
-                            onPress={() => void openShop(shop.open_url)}
+                            onPress={() => void openLink(shop.open_url)}
                         />
                         <Button
                             kind="secondary"
