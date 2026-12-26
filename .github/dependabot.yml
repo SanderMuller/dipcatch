@@ -45,6 +45,24 @@ updates:
     cooldown:
       default-days: 7
 
+  # Expo picks the version of React Native and of every `expo-` package that
+  # belongs to an SDK: `npx expo install --fix` raises those together.
+  - package-ecosystem: "npm"
+    directory: "/mobile"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "expo*"
+      - dependency-name: "react"
+      - dependency-name: "react-native*"
+      - dependency-name: "@react-native/*"
+      - dependency-name: "@types/react"
+      - dependency-name: "jest-expo"
+      - dependency-name: "@sentry/react-native"
+
   - package-ecosystem: "npm"
     directory: "/tools/video"
     schedule:

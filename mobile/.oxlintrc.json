@@ -1,0 +1,17 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": ["typescript", "react"],
+    "categories": {
+        "correctness": "error"
+    },
+    "ignorePatterns": ["android", "ios", "dist", ".expo"],
+    "rules": {
+        "curly": ["error", "all"],
+        "eqeqeq": "error",
+        "no-else-return": "warn",
+        "no-nested-ternary": "error",
+        "no-unused-vars": "error",
+        "react/rules-of-hooks": "error",
+        "typescript/no-explicit-any": "error"
+    }
+}
