@@ -3,7 +3,24 @@
 namespace App\Http\Mobile;
 
 use App\Billing\HistoryWindow;
+use App\Enums\PackExclusion;
+use App\Enums\ShopHealth;
+use App\Http\Requests\Mobile\SetAlertRequest;
+use App\Models\Product;
+use App\Models\Shop;
 use App\Models\User;
+use App\Services\ProductSearch\NameSearchResult;
+use App\Support\AffiliateLink;
+use App\Support\AlertRules;
+use App\Support\ComparablePacks;
+use App\Support\HeadlinePrice;
+use App\Support\ImageUrl;
+use App\Support\ItemPricing;
+use App\Support\MoneyFormatter;
+use App\Support\PackLine;
+use App\Support\ShopNames;
+use App\Support\UnitTargetConversion;
+use App\Support\UnitWord;
 
 /**
  * The shapes the DipCatch app reads. Installed versions keep reading them, so
@@ -30,6 +47,251 @@ final class MobilePresenter
                 'shops_per_product' => $entitlements->maxShopsPerProduct(),
             ],
             'history_ranges' => self::historyRanges($entitlements->historyDays()),
+        ];
+    }
+
+    /**
+     * One row of the product list. Needs `shops`, `cheapestShop` and
+     * `latestPriceDropEvent` loaded, or a list queries once per product.
+     *
+     * @return array<string, mixed>
+     */
+    public static function product(Product $product): array
+    {
+        return self::summary($product, HeadlinePrice::of($product));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function productDetail(Product $product): array
+    {
+        $headline = HeadlinePrice::of($product);
+
+        return [
+            ...self::summary($product, $headline),
+            'shops' => self::shops($product, $headline),
+            'alert' => [
+                'rules' => array_map(static fn (array $rule): array => [
+                    'text' => $rule['value'],
+                    'is_target' => $rule['below'],
+                    'note' => $rule['pack'] ?? null,
+                ], AlertRules::of($product)),
+                'form' => self::alertForm($product, $headline->packs),
+            ],
+        ];
+    }
+
+    /**
+     * @param  array{rows: list<array<string, mixed>>, currency: string, unit: ?string, ...}  $chart
+     * @return array<string, mixed>
+     */
+    public static function history(array $chart, string $range): array
+    {
+        $currency = $chart['currency'];
+        $unit = $chart['unit'];
+        $perItem = $unit === ItemPricing::UNIT;
+        $unitLabel = $perItem ? UnitWord::forCode($unit) : UnitWord::labelFor($unit);
+        $text = static fn (mixed $value): ?string => is_scalar($value) ? (string) $value : null;
+
+        return [
+            'range' => $range,
+            'currency' => $currency,
+            'unit' => $unit,
+            'unit_label' => $unit === null ? null : $unitLabel,
+            'rows' => array_map(static function (array $row) use ($currency, $perItem, $unitLabel, $text): array {
+                $price = $text($row['price'] ?? null);
+                $unitPrice = $text($row['unit'] ?? null);
+                $shop = $text($row['shop'] ?? null);
+
+                return [
+                    'at' => $row['date'] ?? null,
+                    'price' => $row['price'] ?? null,
+                    'price_text' => $price === null ? null : MoneyFormatter::format($price, $currency),
+                    'unit_price' => $row['unit'] ?? null,
+                    'unit_price_text' => match (true) {
+                        $unitPrice === null => null,
+                        $perItem => MoneyFormatter::each($unitPrice, $currency),
+                        default => MoneyFormatter::unitPrice($unitPrice, $currency) . ' ' . $unitLabel,
+                    },
+                    'shop' => $shop === null ? null : ShopNames::label($shop),
+                    'bundle_text' => $row['bundle'] ?? null,
+                    'alerted' => isset($row['notified']),
+                ];
+            }, $chart['rows']),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function searchResult(NameSearchResult $result): array
+    {
+        $photo = ImageUrl::safe($result->photoUrl);
+
+        return [
+            'source' => $result->source->value,
+            'title' => $result->title,
+            'shop' => $result->shopLabel,
+            'host' => $result->host,
+            'url' => $result->url,
+            // Every source of a name search is Dutch, so euros.
+            'price_text' => $result->price === null ? null : MoneyFormatter::format($result->price, 'EUR'),
+            'pack_text' => $result->packSize === '' ? null : $result->packSize,
+            'image_url' => $photo === null ? null : ImageUrl::thumbnail($photo),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function summary(Product $product, HeadlinePrice $headline): array
+    {
+        $shop = $headline->buyableShop();
+
+        return [
+            'id' => $product->id,
+            'title' => $product->title,
+            'image_url' => $product->safeImageUrl(),
+            'currency' => $headline->currency(),
+            'price_text' => $headline->text(),
+            'price_note' => $headline->isPerUnit() ? $headline->packLine()?->text() : $headline->unitLine(),
+            'best_shop' => $shop === null ? null : ['name' => $shop->displayName(), 'host' => $shop->host],
+            'in_stock' => self::inStock($product, $shop),
+            'drop_percent' => self::positive($product->activeDropPercent()),
+            'below_regular_percent' => $headline->belowRegularPercent(),
+            'shop_count' => $product->shops->count(),
+            'paused' => ! $product->active,
+            'on_shopping_list' => $product->isOnShoppingList(),
+            'has_target' => $product->unit_price_target !== null,
+            'updated_at' => $product->updated_at?->toIso8601ZuluString(),
+        ];
+    }
+
+    /**
+     * True while the product can be bought, also where a shop states no stock:
+     * its price is real. False only when every shop that is still read says it
+     * is sold out; null when nobody can say.
+     */
+    private static function inStock(Product $product, ?Shop $buyable): ?bool
+    {
+        if ($buyable instanceof Shop) {
+            return true;
+        }
+
+        $read = $product->shops->filter(static fn (Shop $shop): bool => $shop->active && $shop->health !== ShopHealth::Dead && ! $shop->isReference());
+
+        return $read->isNotEmpty() && $read->every(static fn (Shop $shop): bool => $shop->current_in_stock === false) ? false : null;
+    }
+
+    private static function positive(?int $percent): ?int
+    {
+        return $percent !== null && $percent > 0 ? $percent : null;
+    }
+
+    /**
+     * In the order of the website's comparison table.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function shops(Product $product, HeadlinePrice $headline): array
+    {
+        $packs = $headline->packs;
+        $lowestId = $product->lowestOutlayShop()?->id;
+        $ordered = $packs->tableOrder(
+            $product->shops->sortBy(static fn (Shop $shop): float => $shop->current_price === null ? INF : (float) $shop->current_price)->values(),
+            $product->eligibleShops(),
+        );
+        $rows = [];
+
+        foreach ($ordered as $shop) {
+            $line = PackLine::of($shop, $packs);
+
+            $rows[] = [
+                'id' => $shop->id,
+                'name' => $shop->displayName(),
+                'host' => $shop->host,
+                'price_text' => $shop->current_price === null || $shop->isReference() ? null : MoneyFormatter::format((string) $shop->current_price, $shop->currency),
+                'unit_price_text' => self::unitPriceText($shop, $packs),
+                'pack_text' => $line->sizeText,
+                'size_estimated' => $line->estimated,
+                'bundle_text' => $line->bundle,
+                'stock' => match ($shop->current_in_stock) {
+                    true => 'in_stock',
+                    false => 'out_of_stock',
+                    null => 'unknown',
+                },
+                'is_best_value' => $headline->bestValue?->id === $shop->id,
+                'is_lowest' => $lowestId === $shop->id,
+                'kind' => $shop->kind->value,
+                'note' => self::shopNote($shop, $packs),
+                'open_url' => AffiliateLink::for($shop->url, $product->user),
+                'last_checked_at' => $shop->last_checked_at?->toIso8601ZuluString(),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** As the website's table: per item where that leads, else per kilo, litre or piece. */
+    private static function unitPriceText(Shop $shop, ComparablePacks $packs): ?string
+    {
+        if ($shop->isReference() || $shop->notAConsumerPriceReason() !== null || ! $packs->hasComparisonUnit()) {
+            return null;
+        }
+
+        $itemPrice = $packs->leadingItems()?->priceFor($shop);
+
+        if ($itemPrice !== null) {
+            return MoneyFormatter::each($itemPrice, $shop->currency);
+        }
+
+        $unitPrice = $packs->unitPriceOf($shop);
+
+        return $unitPrice === null ? null : MoneyFormatter::unitPrice($unitPrice, $shop->currency) . ' ' . UnitWord::labelFor($packs->unit());
+    }
+
+    /** The one thing to know about a shop that has no price, or is outside the comparison. */
+    private static function shopNote(Shop $shop, ComparablePacks $packs): ?string
+    {
+        $pack = $packs->hasComparisonUnit() ? $packs->for($shop) : null;
+
+        if (! $shop->isReference() && $shop->notAConsumerPriceReason() === null && $pack?->exclusion === PackExclusion::DifferentCurrency) {
+            return __('Priced in :currency', ['currency' => $shop->currency]);
+        }
+
+        $note = $shop->linkNote() ?? $shop->notAConsumerPriceReason() ?? $pack?->reason();
+
+        return $note === null ? null : (string) __($note);
+    }
+
+    /**
+     * What the app needs to offer a target: the unit to type a price in, the
+     * target that is set, and the shops a pack price can be set for.
+     *
+     * @return array<string, mixed>
+     */
+    private static function alertForm(Product $product, ComparablePacks $packs): array
+    {
+        $target = $product->effectiveUnitPriceTarget();
+        $unit = $packs->unit();
+        $isPack = $product->unit_price_target_unit === UnitTargetConversion::PACK;
+
+        return [
+            'kind' => match (true) {
+                $target === null => null,
+                $isPack => SetAlertRequest::KIND_PACK,
+                default => SetAlertRequest::KIND_UNIT,
+            },
+            'target' => $target,
+            'target_shop_id' => $target !== null && $isPack ? $product->unit_price_target_shop_id : null,
+            'unit' => $unit,
+            'unit_label' => $unit === null ? null : UnitWord::labelFor($unit),
+            'pack_shops' => $product->eligibleShops()->sortBy(static fn (Shop $shop): float => (float) $shop->current_price)->map(static fn (Shop $shop): array => [
+                'id' => $shop->id,
+                'name' => $shop->displayName(),
+                'price_text' => MoneyFormatter::format((string) $shop->current_price, $shop->currency),
+            ])->values()->all(),
         ];
     }
 

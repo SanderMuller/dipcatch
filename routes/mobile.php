@@ -1,7 +1,13 @@
 <?php declare(strict_types=1);
 
 use App\Http\Controllers\Extension\AccountController as ExtensionAccountController;
+use App\Http\Controllers\Extension\PageController;
+use App\Http\Controllers\Extension\ProductController as ExtensionProductController;
+use App\Http\Controllers\Extension\ShopController;
 use App\Http\Controllers\Mobile\AccountController;
+use App\Http\Controllers\Mobile\AlertController;
+use App\Http\Controllers\Mobile\ProductController;
+use App\Http\Controllers\Mobile\SearchController;
 use App\Http\Middleware\RequireSupportedApp;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Support\Facades\Route;
@@ -21,4 +27,23 @@ Route::prefix('api/mobile/v1')
         Route::get('me', [AccountController::class, 'show'])->name('me');
         Route::patch('me', [AccountController::class, 'update'])->name('me.update');
         Route::delete('token', [ExtensionAccountController::class, 'destroyToken'])->name('token.destroy');
+
+        Route::get('products', [ProductController::class, 'index'])->name('products.index');
+        Route::post('products', [ExtensionProductController::class, 'store'])->name('products.store');
+        Route::post('pages/preview', [PageController::class, 'preview'])->name('pages.preview');
+        Route::get('search', SearchController::class)->name('search');
+
+        Route::prefix('products/{product}')->whereUuid(['product', 'shop'])->group(function (): void {
+            Route::get('/', [ProductController::class, 'show'])->name('products.show');
+            Route::patch('/', [ProductController::class, 'update'])->name('products.update');
+            Route::delete('/', [ProductController::class, 'destroy'])->name('products.destroy');
+            Route::get('history', [ProductController::class, 'history'])->name('products.history');
+
+            Route::put('alert', [AlertController::class, 'update'])->name('products.alert.update');
+            Route::delete('alert', [AlertController::class, 'destroy'])->name('products.alert.destroy');
+
+            Route::post('shops/preview', [ShopController::class, 'preview'])->name('products.shops.preview');
+            Route::post('shops', [ShopController::class, 'store'])->name('products.shops.store');
+            Route::delete('shops/{shop}', [ProductController::class, 'destroyShop'])->name('products.shops.destroy');
+        });
     });

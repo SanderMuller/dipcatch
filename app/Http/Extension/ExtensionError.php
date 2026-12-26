@@ -7,6 +7,7 @@ use App\Enums\ExtensionErrorCode;
 use App\Enums\ProbeFailure;
 use App\PriceAdapters\VariantCandidate;
 use App\Support\Drafts\DraftFailure;
+use App\Support\MoneyFormatter;
 use Illuminate\Contracts\Debug\ShouldntReport;
 use Illuminate\Contracts\Support\Responsable;
 use Illuminate\Http\JsonResponse;
@@ -60,6 +61,7 @@ final class ExtensionError extends RuntimeException implements Responsable, Shou
                     'key' => $variant->key,
                     'title' => $variant->title,
                     'price' => $variant->price,
+                    'price_text' => MoneyFormatter::format($variant->price, $variant->currency),
                 ], array_values($outcome->variants))],
             );
         }

@@ -3,7 +3,6 @@
 use App\Enums\ExtensionErrorCode;
 use App\Http\Extension\ExtensionScope;
 use App\Http\Middleware\RequireSupportedApp;
-use App\Http\Mobile\MobileScope;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Support\Facades\App;
@@ -14,14 +13,6 @@ use Laravel\Passport\Passport;
 beforeEach(function (): void {
     Cache::flush();
 });
-
-function mobileUser(?User $user = null): User
-{
-    $user ??= User::factory()->create();
-    Passport::actingAs($user, [MobileScope::NAME]);
-
-    return $user;
-}
 
 test('me gives the account, its limits and the history ranges', function (): void {
     $me = mobileUser(User::factory()->create(['timezone' => 'Europe/Amsterdam', 'notify_via_filament' => true]));

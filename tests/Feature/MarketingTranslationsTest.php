@@ -1,6 +1,11 @@
 <?php declare(strict_types=1);
 
 use App\Billing\HistoryWindow;
+use App\Enums\ConsumerPriceIssue;
+use App\Enums\PackExclusion;
+use App\Enums\ProbeFailure;
+use App\Enums\ShopKind;
+use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Lang;
@@ -119,9 +124,20 @@ test('lang/nl.json carries no key the marketing views no longer use', function (
         app_path('Support/UnitWord.php'),
         // The refusals the DipCatch app shows, in the phone's language.
         app_path('Enums/ExtensionErrorCode.php'),
+        app_path('Billing/PlanLimitReached.php'),
+        app_path('Http/Controllers/Mobile/ProductController.php'),
+        app_path('Http/Controllers/Mobile/AlertController.php'),
+        app_path('Http/Controllers/Mobile/SearchController.php'),
+        // Prices, packs and alert rules, as the app shows them.
+        app_path('Http/Mobile/MobilePresenter.php'),
+        app_path('Support/AlertRules.php'),
+        app_path('Support/HeadlinePrice.php'),
+        app_path('Support/MoneyFormatter.php'),
+        app_path('Support/PackLine.php'),
     ];
 
-    $sources = array_map(static fn (string $file): string => (string) file_get_contents($file), $files);
+    // A plural goes through `trans_choice()`, often with its key on the next line.
+    $sources = array_map(static fn (string $file): string => (string) preg_replace('/\btrans_choice\(\s*/', '__(', (string) file_get_contents($file)), $files);
 
     $translations = json_decode((string) file_get_contents(lang_path('nl.json')), true, 512, JSON_THROW_ON_ERROR);
 
@@ -130,11 +146,18 @@ test('lang/nl.json carries no key the marketing views no longer use', function (
 
     $orphans = [];
 
-    // The app shows these too; they sit in a constant, so without `__()`.
-    $rangeLabels = HistoryWindow::filters(maxDays: null);
+    // The app shows these too; they sit in a constant or an enum, so without
+    // `__()` at the place they are written.
+    $unwrapped = [
+        ...array_values(HistoryWindow::filters(maxDays: null)),
+        ...array_map(static fn (PackExclusion $exclusion): string => $exclusion->label(), PackExclusion::cases()),
+        ...array_map(static fn (ConsumerPriceIssue $issue): string => $issue->label(), ConsumerPriceIssue::cases()),
+        ShopKind::Reference->note(),
+        new Shop()->forceFill(['kind' => ShopKind::Reference, 'unreadable_reason' => ProbeFailure::NotAShop->value])->linkNote(),
+    ];
 
     foreach (array_keys($translations) as $key) {
-        if (in_array($key, $rangeLabels, strict: true)) {
+        if (in_array($key, $unwrapped, strict: true)) {
             continue;
         }
 

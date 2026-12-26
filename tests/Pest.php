@@ -3,6 +3,7 @@
 use App\Billing\Plan;
 use App\Enums\ProductDepartment;
 use App\Enums\ScrapeStatus;
+use App\Http\Mobile\MobileScope;
 use App\Livewire\Products\ProductShow;
 use App\Models\CheckjebonChain;
 use App\Models\CheckjebonPrice;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Illuminate\Translation\PotentiallyTranslatedString;
 use Laravel\Cashier\Subscription;
+use Laravel\Passport\Passport;
 use Livewire\Features\SupportTesting\Testable;
 use Pest\Expectation;
 use PHPUnit\Framework\Assert;
@@ -1001,4 +1003,13 @@ function priceHistory(Shop $shop, string $usualPrice, int $days = 40): void
     $rows[] = ['price' => $shop->current_price, 'checked_at' => now()->subHour()] + $size;
 
     insertPriceChecks($shop, $rows);
+}
+
+/** Signs in as the DipCatch app does, on a new account unless one is given. */
+function mobileUser(?User $user = null): User
+{
+    $user ??= User::factory()->create();
+    Passport::actingAs($user, [MobileScope::NAME]);
+
+    return $user;
 }
