@@ -45,6 +45,7 @@ use NotificationChannels\WebPush\PushSubscription;
  * @property string|null $comped_reason
  * @property CarbonImmutable|null $trial_ends_at
  * @property string|null $stripe_checkout_session_id
+ * @property string|null $play_account_id What Google Play knows this account as. Random, no personal data.
  * @property string $default_currency
  * @property bool $notify_via_email
  * @property bool $notify_via_filament

@@ -668,5 +668,10 @@
     "was": "was",
     "Better value: :price at :host": "Voordeliger: :price bij :host",
     "Your target: :price": "Jouw richtprijs: :price",
-    "Also worth checking by hand: :shops": "Kijk zelf ook even bij: :shops"
+    "Also worth checking by hand: :shops": "Kijk zelf ook even bij: :shops",
+    "Pro is on.": "Pro staat aan.",
+    "Google Play is still processing the payment. Pro starts when it completes.": "Google Play verwerkt de betaling nog. Pro start zodra die rond is.",
+    "This account cannot buy Pro. Google Play refunds this purchase within 3 days.": "Dit account kan Pro niet kopen. Google Play betaalt deze aankoop binnen 3 dagen terug.",
+    "You already have Pro. Google Play refunds this purchase within 3 days.": "Je hebt Pro al. Google Play betaalt deze aankoop binnen 3 dagen terug.",
+    "This Google Play subscription belongs to another DipCatch account.": "Dit Google Play-abonnement hoort bij een ander DipCatch-account."
 }

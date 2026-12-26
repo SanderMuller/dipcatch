@@ -3,6 +3,7 @@
 use App\Analytics\Console\RollupCommand;
 use App\Analytics\Http\RecordPageView;
 use App\Analytics\Models\PageView;
+use App\Billing\GooglePlay\PlayBillingGate;
 use App\Console\Commands\CategoriseProductsCommand;
 use App\Console\Commands\CheckCatalogueLinksCommand;
 use App\Console\Commands\DiscoverWebShopsCommand;
@@ -17,6 +18,7 @@ use App\Console\Commands\RefreshBolOffersCommand;
 use App\Console\Commands\RefreshCheckjebonDatasetCommand;
 use App\Console\Commands\RetryReferenceShopsCommand;
 use App\Console\Commands\RunAdapterCanaryCommand;
+use App\Console\Commands\SyncPlaySubscriptionsCommand;
 use App\Enums\ExtensionErrorCode;
 use App\Http\Extension\ExtensionError;
 use App\Http\Middleware\MobileLocale;
@@ -177,6 +179,18 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command(DispatchDailyDigestsCommand::class)
             ->hourly()
             ->withoutOverlapping(15)
+            ->onOneServer();
+
+        $schedule->command(SyncPlaySubscriptionsCommand::class)
+            ->hourly()
+            ->when(PlayBillingGate::isConfigured(...))
+            ->withoutOverlapping(15)
+            ->onOneServer();
+
+        $schedule->command(SyncPlaySubscriptionsCommand::class, ['--all'])
+            ->dailyAt('03:00')
+            ->when(PlayBillingGate::isConfigured(...))
+            ->withoutOverlapping(60)
             ->onOneServer();
     })
     ->withMiddleware(function (Middleware $middleware): void {

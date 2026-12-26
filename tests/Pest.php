@@ -11,10 +11,13 @@ use App\Models\PriceCheck;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
+use App\Services\Google\GoogleAccessTokens;
 use Carbon\CarbonImmutable;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
@@ -1012,4 +1015,105 @@ function mobileUser(?User $user = null): User
     Passport::actingAs($user, [MobileScope::NAME]);
 
     return $user;
+}
+
+/**
+ * An RSA key made for this test run only.
+ *
+ * @return array{private: string, public: string}
+ */
+function googleKeyPair(): array
+{
+    static $pair = null;
+
+    if ($pair === null) {
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        assert($key instanceof OpenSSLAsymmetricKey);
+        openssl_pkey_export($key, $private);
+        $details = openssl_pkey_get_details($key);
+        assert(is_string($private) && is_array($details) && is_string($details['key']));
+        $pair = ['private' => $private, 'public' => $details['key']];
+    }
+
+    return $pair;
+}
+
+/** A Google service account key as the environment holds one, signed with the run's own key. */
+function googleServiceAccountKey(string $name, string $keyId = 'key-1'): string
+{
+    return base64_encode(json_encode([
+        'project_id' => 'dipcatch-test',
+        'client_email' => "{$name}@dipcatch-test.iam.gserviceaccount.com",
+        'private_key' => googleKeyPair()['private'],
+        'private_key_id' => $keyId,
+    ], JSON_THROW_ON_ERROR));
+}
+
+/** Google Play billing wired up, and the sale open. */
+function configurePlayBilling(): void
+{
+    configureStripe();
+    config()->set('android.package_name', 'eu.dipcatch.app');
+    config()->set('android.play_billing.service_account', googleServiceAccountKey('play'));
+    config()->set('android.play_billing.enabled', true);
+}
+
+function playPurchasesUrl(string $path): string
+{
+    return "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/eu.dipcatch.app/purchases/{$path}";
+}
+
+/**
+ * A purchase as Google describes it: active, paid for a month and not yet
+ * acknowledged, unless told otherwise.
+ *
+ * @param  array<string, mixed>  $lineItem
+ * @param  array<string, mixed>  $purchase
+ * @return array<string, mixed>
+ */
+function playPurchase(string $state = 'ACTIVE', array $lineItem = [], array $purchase = []): array
+{
+    return [
+        'kind' => 'androidpublisher#subscriptionPurchaseV2',
+        'subscriptionState' => "SUBSCRIPTION_STATE_{$state}",
+        'acknowledgementState' => 'ACKNOWLEDGEMENT_STATE_PENDING',
+        'lineItems' => [[
+            'productId' => 'pro',
+            'expiryTime' => now()->addMonth()->toIso8601ZuluString('millisecond'),
+            'latestSuccessfulOrderId' => 'GPA.1111-2222-3333-44444',
+            'autoRenewingPlan' => ['autoRenewEnabled' => true],
+            'offerDetails' => ['basePlanId' => 'monthly'],
+            ...$lineItem,
+        ]],
+        ...$purchase,
+    ];
+}
+
+/**
+ * Google Play, holding the given purchases by token.
+ *
+ * @param  array<string, array<string, mixed>>  $purchases
+ */
+function fakePlay(array $purchases, int $unknownStatus = 404, int $acknowledgeStatus = 200): void
+{
+    Http::swap(new HttpFactory());
+    Http::preventStrayRequests();
+    Http::fake(static function (HttpRequest $request) use ($purchases, $unknownStatus, $acknowledgeStatus): PromiseInterface {
+        if ($request->url() === GoogleAccessTokens::TOKEN_URL) {
+            return Http::response(['access_token' => 'google-token', 'expires_in' => 3600]);
+        }
+
+        if ($request->method() === 'POST') {
+            return Http::response(status: str_ends_with($request->url(), ':acknowledge') ? $acknowledgeStatus : 200);
+        }
+
+        $purchase = $purchases[rawurldecode(basename($request->url()))] ?? null;
+
+        return $purchase === null ? Http::response(['error' => ['code' => $unknownStatus]], $unknownStatus) : Http::response($purchase);
+    });
+}
+
+function assertNotAcknowledged(): void
+{
+    Http::assertNotSent(static fn (HttpRequest $request): bool => str_ends_with($request->url(), ':acknowledge'));
 }

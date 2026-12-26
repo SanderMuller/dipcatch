@@ -21,4 +21,25 @@ return [
         'service_account' => env('FIREBASE_SERVICE_ACCOUNT', ''),
     ],
 
+    // Pro through Google Play. `enabled` opens the sale in the app to everyone;
+    // purchases that exist are confirmed and synced without it.
+    'play_billing' => [
+        'enabled' => filter_var(env('PLAY_BILLING_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+
+        // Base64 of a service account JSON key. Secret, as above.
+        'service_account' => env('GOOGLE_PLAY_SERVICE_ACCOUNT', ''),
+
+        // User ids that may buy while the sale is closed, comma separated.
+        'tester_ids' => array_values(array_filter(array_map(trim(...), explode(',', (string) env('PLAY_BILLING_TESTER_IDS', ''))))),
+
+        // The subscription in Play Console and its two base plans.
+        'product' => env('PLAY_PRODUCT_PRO', 'pro'),
+        'base_plans' => ['monthly' => 'monthly', 'yearly' => 'yearly'],
+
+        // Google's notifications arrive with a token for this audience, on
+        // behalf of this service account. Empty refuses every notification.
+        'rtdn_audience' => env('PLAY_RTDN_AUDIENCE', ''),
+        'rtdn_service_account' => env('PLAY_RTDN_SERVICE_ACCOUNT', ''),
+    ],
+
 ];

@@ -8,6 +8,7 @@ use App\Http\Controllers\Mobile\AccountController;
 use App\Http\Controllers\Mobile\AlertController;
 use App\Http\Controllers\Mobile\DeviceController;
 use App\Http\Controllers\Mobile\NotificationController;
+use App\Http\Controllers\Mobile\PlayPurchaseController;
 use App\Http\Controllers\Mobile\ProductController;
 use App\Http\Controllers\Mobile\SearchController;
 use App\Http\Controllers\Mobile\ShoppingListController;
@@ -43,6 +44,8 @@ Route::prefix('api/mobile/v1')
 
         Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::post('notifications/read', [NotificationController::class, 'read'])->name('notifications.read');
+
+        Route::post('billing/play/purchases', PlayPurchaseController::class)->name('billing.play.purchases');
 
         Route::put('devices/{installation}', [DeviceController::class, 'update'])->whereUuid('installation')->name('devices.update');
         Route::delete('devices/{installation}', [DeviceController::class, 'destroy'])->whereUuid('installation')->name('devices.destroy');

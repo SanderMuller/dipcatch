@@ -41,35 +41,9 @@ function fcmUrl(): string
     return 'https://fcm.googleapis.com/v1/projects/dipcatch-test/messages:send';
 }
 
-/**
- * A key made for this test run only.
- *
- * @return array{private: string, public: string}
- */
-function fcmKeyPair(): array
-{
-    static $pair = null;
-
-    if ($pair === null) {
-        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
-        assert($key instanceof OpenSSLAsymmetricKey);
-        openssl_pkey_export($key, $private);
-        $details = openssl_pkey_get_details($key);
-        assert(is_string($private) && is_array($details) && is_string($details['key']));
-        $pair = ['private' => $private, 'public' => $details['key']];
-    }
-
-    return $pair;
-}
-
 function configureFcm(string $keyId = 'key-1'): void
 {
-    Config::set('android.fcm.service_account', base64_encode(json_encode([
-        'project_id' => 'dipcatch-test',
-        'client_email' => 'push@dipcatch-test.iam.gserviceaccount.com',
-        'private_key' => fcmKeyPair()['private'],
-        'private_key_id' => $keyId,
-    ], JSON_THROW_ON_ERROR)));
+    Config::set('android.fcm.service_account', googleServiceAccountKey('push', $keyId));
 }
 
 /**
@@ -247,7 +221,7 @@ test('the Google token is signed with the key, and asked for once', function ():
 
         $assertion = $request->data()['assertion'];
         assert(is_string($assertion));
-        $claims = (array) JWT::decode($assertion, new Key(fcmKeyPair()['public'], 'RS256'));
+        $claims = (array) JWT::decode($assertion, new Key(googleKeyPair()['public'], 'RS256'));
         $issuedAt = $claims['iat'] ?? null;
         assert(is_int($issuedAt));
 

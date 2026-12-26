@@ -129,6 +129,10 @@ test('lang/nl.json carries no key the marketing views no longer use', function (
         app_path('Http/Controllers/Mobile/AlertController.php'),
         app_path('Http/Controllers/Mobile/SearchController.php'),
         app_path('Http/Controllers/Mobile/AccountController.php'),
+        // What came of a purchase in Google Play.
+        app_path('Actions/Billing/ConfirmPlayPurchase.php'),
+        app_path('Billing/GooglePlay/PlayConfirmation.php'),
+        app_path('Billing/GooglePlay/PlayRefusal.php'),
         // The alerts, as the app and the bell show them.
         app_path('Support/NotificationPresenter.php'),
         app_path('Support/AlsoWorthChecking.php'),
