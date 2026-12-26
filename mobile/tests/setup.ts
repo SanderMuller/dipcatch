@@ -21,17 +21,31 @@ jest.mock('expo-sqlite', () => {
                 execSync: (sql: string) => database.exec(sql),
                 runSync: (sql: string, ...values: unknown[]) => database.prepare(sql).run(...values),
                 getFirstSync: (sql: string, ...values: unknown[]) => database.prepare(sql).get(...values) ?? null,
+                getAllSync: (sql: string, ...values: unknown[]) => database.prepare(sql).all(...values),
+                withTransactionSync: (task: () => void) => {
+                    database.exec('BEGIN');
+
+                    try {
+                        task();
+                        database.exec('COMMIT');
+                    } catch (error) {
+                        database.exec('ROLLBACK');
+
+                        throw error;
+                    }
+                },
             };
         },
     };
 });
 
 jest.mock('expo-crypto', () => {
-    const { createHash, randomFillSync } = jest.requireActual('node:crypto');
+    const { createHash, randomFillSync, randomUUID } = jest.requireActual('node:crypto');
 
     return {
         CryptoDigestAlgorithm: { SHA256: 'sha256' },
         CryptoEncoding: { BASE64: 'base64' },
+        randomUUID: () => randomUUID(),
         getRandomValues: (bytes: Uint8Array) => randomFillSync(bytes),
         digestStringAsync: async (algorithm: string, text: string) => createHash(algorithm).update(text).digest('base64'),
     };

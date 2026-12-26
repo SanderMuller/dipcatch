@@ -13,8 +13,8 @@ export function keptQuery<T>(key: string, load: (signal: AbortSignal) => Promise
             const session = sessionNumber();
             const answer = await load(signal);
 
-            // An answer for an account that signed out on the way must not stay on the phone.
-            if (session === sessionNumber()) {
+            // Not an answer for an account that signed out on the way, nor one that a newer answer cancelled.
+            if (session === sessionNumber() && !signal.aborted) {
                 writeCache(key, answer);
             }
 

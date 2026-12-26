@@ -1,35 +1,6 @@
-import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
+import { open } from './database';
 
-/**
- * The last answers of the server, so the app opens with data and works
- * offline. Raise this number when the app needs a field that an older answer
- * on the phone may not have.
- */
-const VERSION = 1;
-
-let database: SQLiteDatabase | null = null;
-
-function open(): SQLiteDatabase {
-    if (database !== null) {
-        return database;
-    }
-
-    const opened = openDatabaseSync('dipcatch.db');
-    const version = opened.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version;
-
-    if (version !== VERSION) {
-        opened.execSync(`
-            DROP TABLE IF EXISTS cache;
-            CREATE TABLE cache (key TEXT PRIMARY KEY NOT NULL, json TEXT NOT NULL, saved_at INTEGER NOT NULL);
-            PRAGMA user_version = ${VERSION};
-        `);
-    }
-
-    database = opened;
-
-    return opened;
-}
-
+/** The last answers of the server, so the app opens with data and works offline. */
 export function readCache<T>(key: string): { data: T; savedAt: number } | undefined {
     const row = open().getFirstSync<{ json: string; saved_at: number }>('SELECT json, saved_at FROM cache WHERE key = ?', key);
 

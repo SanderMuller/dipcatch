@@ -1,6 +1,7 @@
 import { queryClient } from '../api/queryClient';
 import { config } from '../config';
 import { wipeCache } from '../db/cache';
+import { wipeOutbox } from '../db/outbox';
 import { createStore } from '../store';
 import { storedTokens, type Tokens } from './storage';
 import { requestTokens, SignInRefused } from './tokenEndpoint';
@@ -50,6 +51,7 @@ export function endSession({ byServer, session: ending = number }: { byServer: b
 function wipe(): void {
     queryClient.clear();
     wipeCache();
+    wipeOutbox();
 }
 
 /**

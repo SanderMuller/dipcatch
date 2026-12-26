@@ -117,6 +117,29 @@ export interface History {
     rows: HistoryRow[];
 }
 
+export interface ListItem {
+    product_id: string;
+    title: string;
+    image_url: string | null;
+    price_text: string | null;
+    price_note: string | null;
+    crossed_off: boolean;
+    /** Names this entry: a product that was removed and added again has another moment. */
+    listed_at: string;
+}
+
+export interface ListGroup {
+    /** Null for the products that no shop sells now. */
+    shop: { name: string; host: string } | null;
+    items: ListItem[];
+}
+
+export interface ShoppingList {
+    open_count: number;
+    crossed_off_count: number;
+    groups: ListGroup[];
+}
+
 export interface SearchResult {
     source: string;
     title: string;

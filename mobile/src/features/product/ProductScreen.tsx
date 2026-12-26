@@ -17,6 +17,7 @@ import { TextField } from '../../ui/TextField';
 import { space } from '../../ui/theme';
 import { PriceTag } from '../products/PriceTag';
 import { forgetProduct } from '../products/useProducts';
+import { ListButton } from '../shoppingList/ListButton';
 import { AlertCard } from './AlertCard';
 import { HistoryCard } from './HistoryCard';
 import { openShop, ShopList } from './ShopList';
@@ -59,6 +60,7 @@ function Details({ product }: { product: ProductDetail }) {
             {best !== undefined && (
                 <Button label={t('shops.openAt', { shop: best.name })} onPress={() => void openShop(best.open_url)} />
             )}
+            <ListButton product={product} />
             <HistoryCard id={product.id} />
             <ShopList product={product} change={change} />
             <AlertCard product={product} />

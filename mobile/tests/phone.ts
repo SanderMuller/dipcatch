@@ -1,5 +1,5 @@
 import { queryClient } from '../src/api/queryClient';
-import type { History, HistoryRow, ProductDetail, ProductShop, ProductSummary } from '../src/api/types';
+import type { History, HistoryRow, ListItem, ProductDetail, ProductShop, ProductSummary } from '../src/api/types';
 import { updateRequired } from '../src/api/update';
 import { endSession, startSession } from '../src/auth/session';
 import type { Tokens } from '../src/auth/storage';
@@ -59,7 +59,7 @@ export function requestsTo(path: string): RequestInit[] {
     return fetcher.mock.calls.filter(([url]) => new URL(url).pathname === path).map(([, init]) => init);
 }
 
-type Reply = unknown | ((init: RequestInit, url: URL) => Response);
+type Reply = unknown | ((init: RequestInit, url: URL) => Response | Promise<Response>);
 
 /**
  * Answers by method and path below `/api/mobile/v1/`, such as `GET me`. A
@@ -67,7 +67,12 @@ type Reply = unknown | ((init: RequestInit, url: URL) => Response);
  * like a missing connection, so a test sees what it forgot.
  */
 export function serve(replies: Record<string, Reply>): void {
-    const all: Record<string, Reply> = { 'GET me': account, 'GET products': { products: [] }, ...replies };
+    const all: Record<string, Reply> = {
+        'GET me': account,
+        'GET products': { products: [] },
+        'GET shopping-list': { open_count: 0, crossed_off_count: 0, groups: [] },
+        ...replies,
+    };
 
     fetcher.mockImplementation(async (address, init) => {
         const url = new URL(address);
@@ -78,7 +83,7 @@ export function serve(replies: Record<string, Reply>): void {
             throw new TypeError(`No reply for ${init.method} ${path}`);
         }
 
-        return typeof reply === 'function' ? (reply as (init: RequestInit, url: URL) => Response)(init, url) : answer(200, reply);
+        return typeof reply === 'function' ? (reply as (init: RequestInit, url: URL) => Response | Promise<Response>)(init, url) : answer(200, reply);
     });
 }
 
@@ -169,4 +174,17 @@ export function historyRow(at: string, price: number | null, changes: Partial<Hi
 
 export function history(rows: HistoryRow[], changes: Partial<History> = {}): History {
     return { range: '90', currency: 'EUR', unit: null, unit_label: null, rows, ...changes };
+}
+
+export function listItem(changes: Partial<ListItem> = {}): ListItem {
+    return {
+        product_id: productId,
+        title: 'Example coffee beans',
+        image_url: null,
+        price_text: '€12.99',
+        price_note: '1 kg',
+        crossed_off: false,
+        listed_at: '2026-12-20T10:00:00Z',
+        ...changes,
+    };
 }

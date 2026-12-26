@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import type { Account } from '../../api/types';
+import { sessionNumber } from '../../auth/session';
 import { signOut } from '../../auth/signOut';
 import { config } from '../../config';
+import { waitingChanges } from '../../db/outbox';
 import { t } from '../../i18n';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -10,6 +12,7 @@ import { Screen } from '../../ui/Screen';
 import { Answer } from '../../ui/states';
 import { Text } from '../../ui/Text';
 import { space } from '../../ui/theme';
+import { sendWaitingChanges } from '../shoppingList/sync';
 import { useAccount } from './useAccount';
 
 export function AccountScreen() {
@@ -23,10 +26,33 @@ export function AccountScreen() {
                 text: t('account.signOut'),
                 onPress: () => {
                     setSigningOut(true);
-                    void signOut();
+                    const session = sessionNumber();
+                    void sendWaitingChanges().finally(() => session === sessionNumber() && signOutOrAsk());
                 },
             },
         ]);
+    }
+
+    function signOutOrAsk(): void {
+        const count = new Set(waitingChanges().map((change) => change.product_id)).size;
+
+        if (count === 0) {
+            void signOut();
+
+            return;
+        }
+
+        const question = count === 1 ? t('account.signOutWaitingOne') : t('account.signOutWaiting', { count });
+
+        Alert.alert(
+            t('account.signOut'),
+            question,
+            [
+                { text: t('action.cancel'), style: 'cancel', onPress: () => setSigningOut(false) },
+                { text: t('account.signOut'), style: 'destructive', onPress: () => void signOut() },
+            ],
+            { onDismiss: () => setSigningOut(false) },
+        );
     }
 
     return (

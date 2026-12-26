@@ -1,5 +1,6 @@
 import { accessToken, endSession, sessionNumber } from '../auth/session';
 import { config } from '../config';
+import type { ListChange } from '../db/outbox';
 import { language } from '../i18n';
 import { ApiError } from './errors';
 import { send, type Answer } from './http';
@@ -12,6 +13,7 @@ import type {
     ProductDetail,
     ProductSummary,
     SearchAnswer,
+    ShoppingList,
     ShopPreview,
 } from './types';
 import { updateRequired } from './update';
@@ -25,6 +27,17 @@ interface Options {
     body?: unknown;
     signal?: AbortSignal;
     timeoutMs?: number;
+}
+
+let onAnswer = (): void => {};
+
+/** Runs after every request that went well: there is a connection. Returns how to stop it. */
+export function whenServerAnswers(run: () => void): () => void {
+    onAnswer = run;
+
+    return () => {
+        onAnswer = () => {};
+    };
 }
 
 /** Every call to `/api/mobile/v1` goes through here. */
@@ -55,14 +68,12 @@ async function request<T>(method: string, path: string, options: Options = {}): 
         throw error;
     }
 
-    if (answer.status === 204) {
-        return undefined as T;
-    }
-
-    if (answer.body === undefined) {
+    if (answer.status !== 204 && answer.body === undefined) {
         // Not DipCatch's answer, but for example the sign-in page of a public network.
         throw ApiError.offline();
     }
+
+    onAnswer();
 
     return answer.body as T;
 }
@@ -110,6 +121,16 @@ export const api = {
     removeShop: (id: string, shopId: string): Promise<ProductDetail> => product('DELETE', `${id}/shops/${shopId}`),
     setAlert: (id: string, alert: AlertInput): Promise<ProductDetail> => product('PUT', `${id}/alert`, alert),
     removeAlert: (id: string): Promise<ProductDetail> => product('DELETE', `${id}/alert`),
+
+    shoppingList: (signal?: AbortSignal): Promise<ShoppingList> => request('GET', 'shopping-list', { signal }),
+    changeShoppingList: async (waiting: ListChange[]): Promise<ShoppingList> => {
+        const changes = waiting.map(({ id, product_id, listed_at, action }) => ({ id, product_id, listed_at, action }));
+        const { skipped: _skipped, ...list } = await request<ShoppingList & { skipped: string[] }>('POST', 'shopping-list/changes', {
+            body: { changes },
+        });
+
+        return list;
+    },
 
     search: (text: string, signal?: AbortSignal): Promise<SearchAnswer> =>
         request('GET', `search?q=${encodeURIComponent(text)}`, { signal, timeoutMs: PAGE_TIMEOUT_MS }),

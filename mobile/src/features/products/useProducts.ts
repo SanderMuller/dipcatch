@@ -12,9 +12,10 @@ export function useProducts() {
     return useQuery(productsQuery);
 }
 
-/** After anything that changes which products there are, or what the list says about them. */
+/** After anything that changes which products there are, or what the lists say about them. */
 export function refreshProducts(): void {
     void queryClient.invalidateQueries({ queryKey: ['products'] });
+    void queryClient.invalidateQueries({ queryKey: ['shopping-list'] });
     void queryClient.invalidateQueries({ queryKey: ['me'] });
 }
 

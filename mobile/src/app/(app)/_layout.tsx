@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { useAccount } from '../../features/account/useAccount';
+import { useListSync } from '../../features/shoppingList/sync';
 import { t } from '../../i18n';
 import { useColors } from '../../ui/theme';
 
@@ -11,6 +12,7 @@ export default function AppLayout() {
 
     // On every screen, at the start and when the app comes to the front: this is how a session that the server ended is noticed.
     useAccount();
+    useListSync();
 
     return (
         <Stack
