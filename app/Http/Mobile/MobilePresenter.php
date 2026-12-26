@@ -47,6 +47,7 @@ final class MobilePresenter
                 'shops_per_product' => $entitlements->maxShopsPerProduct(),
             ],
             'history_ranges' => self::historyRanges($entitlements->historyDays()),
+            'billing' => MobileBilling::of($user),
         ];
     }
 

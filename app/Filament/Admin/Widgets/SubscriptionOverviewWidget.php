@@ -71,9 +71,10 @@ final class SubscriptionOverviewWidget extends BaseWidget
     {
         $accounts = [];
 
-        foreach (User::query()->with('subscriptions')->lazyById(500) as $user) {
+        foreach (User::query()->with(['subscriptions', 'playSubscriptions'])->lazyById(500) as $user) {
             $group = match ($user->planSource()) {
                 PlanSource::Subscription => $user->payingSubscription()?->onTrial() === true ? 'trial' : 'paying',
+                PlanSource::PlaySubscription => 'paying',
                 PlanSource::AccountTrial => 'trial',
                 PlanSource::Comp => 'comped',
                 PlanSource::Blocked => 'blocked',

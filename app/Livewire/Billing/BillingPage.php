@@ -7,11 +7,15 @@ use App\Billing\BillingInterval;
 use App\Billing\Entitlements;
 use App\Billing\Plan;
 use App\Billing\PlanLimits;
+use App\Billing\PlanSource;
 use App\Billing\ProPrice;
+use App\Models\PlaySubscription;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\TypeSafe\TypeSafeClient;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Config;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -70,6 +74,8 @@ final class BillingPage extends Component
             'canManageBilling' => $this->canManageBilling(),
             'isPastDue' => $this->user()->isPastDue(),
             'isPro' => $this->user()->isPro(),
+            'playManageUrl' => $this->user()->hasLivePlaySubscription() ? self::playManageUrl() : null,
+            'playState' => $this->user()->currentPlaySubscription()?->state,
             'autoCategoriesOn' => $this->user()->auto_categories,
             'shopChecksOn' => $this->user()->shop_checks,
             'aiAvailable' => TypeSafeClient::configured(),
@@ -83,14 +89,45 @@ final class BillingPage extends Component
     {
         $free = Entitlements::of(Plan::Free);
 
+        return match ($this->user()->planSource()) {
+            PlanSource::Comp => __('Pro is on us, so there is nothing to pay'),
+            PlanSource::Subscription => $this->stripeStatus(),
+            PlanSource::PlaySubscription => $this->playStatus(),
+            PlanSource::AccountTrial => __('Trial ends :date', ['date' => $this->date($this->user()->trial_ends_at)]),
+            PlanSource::Blocked, PlanSource::None => __('Free for :count products at up to :shops shops each', ['count' => $free->maxProducts(), 'shops' => $free->maxShopsPerProduct()]),
+        };
+    }
+
+    private function stripeStatus(): string
+    {
         return match (true) {
-            $this->user()->isComped() => __('Pro is on us, so there is nothing to pay'),
             $this->isOnTrial() => __('Trial ends :date', ['date' => $this->periodEndsAt()]),
             $this->isCancelling() => __('Cancelled. Pro runs until :date', ['date' => $this->periodEndsAt()]),
-            $this->user()->isPro() && ProPrice::intervalOf($this->user()->payingSubscription()?->stripe_price) === BillingInterval::Yearly => __(':price per year', ['price' => ProPrice::yearlyLabel()]),
-            $this->user()->isPro() => __(':price per month', ['price' => ProPrice::label()]),
-            default => __('Free for :count products at up to :shops shops each', ['count' => $free->maxProducts(), 'shops' => $free->maxShopsPerProduct()]),
+            ProPrice::intervalOf($this->user()->payingSubscription()?->stripe_price) === BillingInterval::Yearly => __(':price per year', ['price' => ProPrice::yearlyLabel()]),
+            default => __(':price per month', ['price' => ProPrice::label()]),
         };
+    }
+
+    /** No price: Google sets what this customer pays. */
+    private function playStatus(): string
+    {
+        $subscription = $this->user()->currentPlaySubscription();
+        $date = ['date' => $this->date($subscription?->expires_at)];
+
+        return match (true) {
+            $subscription?->state === PlaySubscription::STATE_IN_GRACE_PERIOD => __('Google Play could not take the payment'),
+            $subscription?->auto_renewing === true => __('Pro through Google Play, renews on :date', $date),
+            default => __('Pro through Google Play, ends on :date', $date),
+        };
+    }
+
+    /** The subscription's own page in Google Play, on a phone or on the web. */
+    private static function playManageUrl(): string
+    {
+        return 'https://play.google.com/store/account/subscriptions?' . http_build_query([
+            'sku' => Config::string('android.play_billing.product'),
+            'package' => Config::string('android.package_name'),
+        ]);
     }
 
     private function user(): User
@@ -123,8 +160,11 @@ final class BillingPage extends Component
             return null;
         }
 
-        $date = $subscription->ends_at ?? $subscription->trial_ends_at;
+        return $this->date($subscription->ends_at ?? $subscription->trial_ends_at);
+    }
 
+    private function date(?CarbonInterface $date): ?string
+    {
         return $date?->timezone($this->user()->timezone ?: 'Europe/Amsterdam')->isoFormat('D MMMM YYYY');
     }
 
@@ -163,7 +203,7 @@ final class BillingPage extends Component
 
     private function canUpgrade(): bool
     {
-        return BillingGate::isOpen() && ! $this->isBlocked();
+        return BillingGate::isOpen() && ! $this->isBlocked() && ! $this->user()->hasLivePlaySubscription();
     }
 
     /**

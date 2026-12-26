@@ -36,6 +36,15 @@ test('me gives the account, its limits and the history ranges', function (): voi
             ['key' => '365', 'label' => 'Last 365 days', 'available' => false],
             ['key' => 'all', 'label' => 'All time', 'available' => false],
         ],
+        'billing' => [
+            'can_buy' => false,
+            'product' => null,
+            'base_plans' => null,
+            'play_account_id' => null,
+            'trial_days' => null,
+            'manage_in_play' => false,
+            'status' => ['kind' => 'free', 'date' => null, 'renews' => false],
+        ],
     ]);
 });
 

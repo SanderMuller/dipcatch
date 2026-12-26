@@ -35,7 +35,7 @@ final class UsersTable
             // relation. Without the eager load that is a query per row, and
             // this table lists every account rather than only subscribers.
             ->modifyQueryUsing(fn (EloquentQueryBuilder $query): EloquentQueryBuilder => $query
-                ->with('subscriptions')
+                ->with(['subscriptions', 'playSubscriptions'])
                 ->withCount(['products', 'shops']))
             ->columns([
                 TextColumn::make('email')
@@ -266,6 +266,7 @@ final class UsersTable
             PlanSource::Blocked => 'Blocked',
             PlanSource::Comp => 'Comp',
             PlanSource::Subscription => 'Subscription',
+            PlanSource::PlaySubscription => 'Google Play',
             PlanSource::AccountTrial => 'Trial',
             PlanSource::None => '—',
         };

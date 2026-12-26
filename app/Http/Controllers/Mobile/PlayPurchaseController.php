@@ -7,6 +7,7 @@ use App\Billing\GooglePlay\PlayBillingGate;
 use App\Enums\ExtensionErrorCode;
 use App\Http\Controllers\Controller;
 use App\Http\Extension\ExtensionError;
+use App\Http\Mobile\MobileBilling;
 use App\Http\Requests\Mobile\ConfirmPlayPurchaseRequest;
 use App\Models\User;
 use App\Services\Google\GoogleApiFailed;
@@ -40,6 +41,11 @@ final class PlayPurchaseController extends Controller
             throw ExtensionError::of(ExtensionErrorCode::PurchaseRefused, $confirmation->message ?? '');
         }
 
-        return response()->json(['result' => $confirmation->result, 'message' => $confirmation->message]);
+        return response()->json([
+            'result' => $confirmation->result,
+            'message' => $confirmation->message,
+            // Read again: the purchase may have just turned Pro on.
+            'billing' => MobileBilling::of($user->refresh()),
+        ]);
     }
 }

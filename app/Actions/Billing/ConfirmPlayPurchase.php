@@ -2,7 +2,6 @@
 
 namespace App\Actions\Billing;
 
-use App\Billing\CheckoutSessions;
 use App\Billing\GooglePlay\PlayBillingLock;
 use App\Billing\GooglePlay\PlayConfirmation;
 use App\Billing\GooglePlay\PlayDeveloperApi;
@@ -16,7 +15,6 @@ use App\Services\Google\GoogleApiFailed;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Config;
 use SensitiveParameter;
-use Throwable;
 
 /**
  * Ties a Google Play purchase to an account and turns Pro on, or decides that
@@ -28,7 +26,7 @@ final readonly class ConfirmPlayPurchase
     public function __construct(
         private PlayDeveloperApi $api,
         private SyncPlaySubscription $sync,
-        private CheckoutSessions $checkoutSessions,
+        private EndStripeCheckout $endStripeCheckout,
     ) {}
 
     /**
@@ -180,34 +178,10 @@ final readonly class ConfirmPlayPurchase
             $purchase->state === PlaySubscription::STATE_PENDING => null,
             $user->billing_blocked_at !== null => PlayRefusal::Blocked,
             $user->isComped() => PlayRefusal::Comped,
-            $user->payingSubscription()?->valid() === true, $this->paidAtStripe($user) => PlayRefusal::StripeActive,
+            $user->payingSubscription()?->valid() === true, ($this->endStripeCheckout)($user) => PlayRefusal::StripeActive,
             $this->hasAnotherLiveOne($user, $purchase) => PlayRefusal::PlayActive,
             default => null,
         };
-    }
-
-    /**
-     * A Checkout session the person left open could still be paid, and then
-     * they would pay twice. Stripe writes no subscription here until its
-     * webhook lands, so a paid session counts as one.
-     */
-    private function paidAtStripe(User $user): bool
-    {
-        $sessionId = $user->stripe_checkout_session_id;
-        $session = $sessionId === null ? null : $this->checkoutSessions->find($sessionId);
-
-        if ($sessionId !== null && $session?->isOpen() === true) {
-            try {
-                $this->checkoutSessions->expire($sessionId);
-            } catch (Throwable $exception) {
-                report($exception);
-
-                // Stripe also refuses this when the person has just paid.
-                $session = $this->checkoutSessions->find($sessionId);
-            }
-        }
-
-        return $session?->isPaid() === true;
     }
 
     /** Possible with two Google accounts on one phone. */

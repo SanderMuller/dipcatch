@@ -570,6 +570,7 @@ final class ProductList extends Component
             && BillingGate::isOpen()
             && $user instanceof User
             && $user->billing_blocked_at === null
+            && ! $user->hasLivePlaySubscription()
             && ! $user->entitlements()->allowsAutoCategories();
     }
 

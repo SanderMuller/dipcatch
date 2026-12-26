@@ -65,7 +65,7 @@ final class AppCommandPalette extends Component
 
         return view('livewire.app-command-palette', [
             // Only for someone who can buy it now.
-            'showUpgrade' => $user instanceof User && ! $user->isPro() && BillingGate::isOpen(),
+            'showUpgrade' => $user instanceof User && ! $user->isPro() && ! $user->hasLivePlaySubscription() && BillingGate::isOpen(),
         ]);
     }
 

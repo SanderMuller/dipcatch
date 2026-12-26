@@ -6,6 +6,7 @@ use App\Billing\Plan;
 use App\Billing\PlanSource;
 use App\Billing\ProPrice;
 use App\Billing\ProUsers;
+use App\Models\PlaySubscription;
 use App\Models\User;
 use App\Support\MoneyFormatter;
 use App\Support\StripeDashboard;
@@ -27,7 +28,7 @@ final class SubscribersTable
             // sum come along, so no column reaches back to the database or
             // to Stripe while rendering.
             ->modifyQueryUsing(fn (EloquentQueryBuilder $query): EloquentQueryBuilder => $query
-                ->with('subscriptions')
+                ->with(['subscriptions', 'playSubscriptions'])
                 ->withSum([
                     // One currency only, matching the widget: cents of two
                     // currencies do not add up to a number that means anything.
@@ -131,6 +132,7 @@ final class SubscribersTable
             PlanSource::AccountTrial => 'Trial',
             PlanSource::None => 'Free',
             PlanSource::Subscription => self::subscriptionStatus($record),
+            PlanSource::PlaySubscription => self::playStatus($record->currentPlaySubscription()),
         };
     }
 
@@ -150,8 +152,18 @@ final class SubscribersTable
         };
     }
 
+    /** The words of a Stripe row, so the badge colours and the filters hold. */
+    private static function playStatus(?PlaySubscription $subscription): string
+    {
+        return match (true) {
+            $subscription?->state === PlaySubscription::STATE_IN_GRACE_PERIOD => 'Past due',
+            $subscription?->auto_renewing === false => 'Cancelling',
+            default => 'Pro',
+        };
+    }
+
     /**
-     * The end date of the account trial or comp that grants Pro; otherwise
+     * The end date of the account trial, comp or Google Play purchase that grants Pro; otherwise
      * the paying row's end or trial date, if it has one. Public for the same
      * reason as `status()`.
      */
@@ -159,6 +171,7 @@ final class SubscribersTable
     {
         $date = match ($record->planSource()) {
             PlanSource::AccountTrial => $record->trial_ends_at,
+            PlanSource::PlaySubscription => $record->currentPlaySubscription()?->expires_at,
             // A comp with no end date has none to show.
             PlanSource::Comp => $record->comped_until?->lessThan(Plan::COMPED_FOREVER) === true ? $record->comped_until : null,
             default => self::rowEnd($record),

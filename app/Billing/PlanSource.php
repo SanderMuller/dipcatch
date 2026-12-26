@@ -17,6 +17,8 @@ enum PlanSource
     case Comp;
     /** A subscription row that grants Pro. */
     case Subscription;
+    /** A Google Play purchase that grants Pro. */
+    case PlaySubscription;
     /** A trial granted on the account itself, with no live subscription. */
     case AccountTrial;
     /** Nothing grants Pro. */
@@ -25,7 +27,7 @@ enum PlanSource
     public function plan(): Plan
     {
         return match ($this) {
-            self::Comp, self::Subscription, self::AccountTrial => Plan::Pro,
+            self::Comp, self::Subscription, self::PlaySubscription, self::AccountTrial => Plan::Pro,
             self::Blocked, self::None => Plan::Free,
         };
     }

@@ -13,14 +13,16 @@
     // A stranger goes through `upgrade` to registration. An account starts
     // checkout from here with a form post.
     $isPro = $authed && auth()->user()?->isPro() === true;
-    $startsCheckout = $authed && ! $isPro;
+    // Google may charge again for a payment on hold, so nothing is sold beside it.
+    $billedInPlay = $authed && auth()->user()?->hasLivePlaySubscription() === true;
+    $startsCheckout = $authed && ! $isPro && ! $billedInPlay;
     $proCtaHref = match (true) {
-        $isPro => url('/app/billing'),
+        $isPro, $billedInPlay => url('/app/billing'),
         $startsCheckout => route('billing.checkout'),
         default => route('upgrade'),
     };
     $proCtaLabel = match (true) {
-        $isPro => __('Your plan'),
+        $isPro, $billedInPlay => __('Your plan'),
         $authed => __('Upgrade to Pro'),
         default => __('Start with Pro'),
     };
@@ -64,8 +66,8 @@
                 <x-plans.comparison
                     class="mt-12"
                     :free-cta="$isPro ? null : ['href' => $ctaHref, 'label' => $authed ? __('Your plan') : __('Start free')]"
-                    :pro-cta="['href' => $proCtaHref, 'post' => $startsCheckout, 'label' => $proCta, 'short' => $trialDays > 0 ? __('Try free') : __('Get Pro')]"
-                    :yearly-cta="! $isPro && \App\Billing\ProPrice::hasYearly() ? ['href' => $startsCheckout ? route('billing.checkout', ['interval' => 'yearly']) : route('upgrade'), 'post' => $startsCheckout, 'label' => __('Pay yearly instead: :price', ['price' => \App\Billing\ProPrice::yearlyLabel()])] : null"
+                    :pro-cta="['href' => $proCtaHref, 'post' => $startsCheckout, 'label' => $proCta, 'short' => $billedInPlay ? $proCtaLabel : ($trialDays > 0 ? __('Try free') : __('Get Pro'))]"
+                    :yearly-cta="! $isPro && ! $billedInPlay && \App\Billing\ProPrice::hasYearly() ? ['href' => $startsCheckout ? route('billing.checkout', ['interval' => 'yearly']) : route('upgrade'), 'post' => $startsCheckout, 'label' => __('Pay yearly instead: :price', ['price' => \App\Billing\ProPrice::yearlyLabel()])] : null"
                     :note="$isPro ? null : $trialNote"
                     :is-pro="$isPro"
                     :offers-trial="$trialDays > 0"

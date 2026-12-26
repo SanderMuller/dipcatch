@@ -1,7 +1,5 @@
 <?php declare(strict_types=1);
 
-use App\Billing\CheckoutSession;
-use App\Billing\CheckoutSessions;
 use App\Billing\GooglePlay\PlayBillingGate;
 use App\Billing\GooglePlay\PlayRefusal;
 use App\Jobs\HandlePlayPurchase;
@@ -34,41 +32,18 @@ function confirmPlay(string $token = 'token-1', ?bool $recovery = null): TestRes
     return test()->postJson('/api/mobile/v1/billing/play/purchases', ['purchase_token' => $token, ...($recovery === null ? [] : ['recovery' => $recovery])]);
 }
 
-/** Stripe's answer about the Checkout session the account left. */
-function fakeCheckoutSession(?string $status, bool $expireFails = false, ?string $statusAfterFailure = null): CheckoutSessions
-{
-    $sessions = new class ($status, $expireFails, $statusAfterFailure ?? $status) extends CheckoutSessions {
-        /** @var list<string> */
-        public array $expired = [];
-
-        public function __construct(private ?string $status, private readonly bool $expireFails, private readonly ?string $statusAfterFailure) {}
-
-        public function find(string $sessionId): ?CheckoutSession
-        {
-            return $this->status === null ? null : new CheckoutSession($this->status, url: null);
-        }
-
-        public function expire(string $sessionId): void
-        {
-            if ($this->expireFails) {
-                $this->status = $this->statusAfterFailure;
-
-                throw new RuntimeException('Stripe is down.');
-            }
-
-            $this->expired[] = $sessionId;
-        }
-    };
-    app()->instance(CheckoutSessions::class, $sessions);
-
-    return $sessions;
-}
-
 test('a purchase turns Pro on and is acknowledged', function (): void {
     $me = mobileUser(User::factory()->create(['play_account_id' => 'b7f3c1de-0000-4000-8000-000000000001']));
     fakePlay(['token-1' => playPurchase(purchase: ['externalAccountIdentifiers' => ['obfuscatedExternalAccountId' => 'b7f3c1de-0000-4000-8000-000000000001']])]);
 
-    confirmPlay()->assertOk()->assertExactJson(['result' => 'pro', 'message' => 'Pro is on.']);
+    confirmPlay()->assertOk()
+        ->assertJsonPath('result', 'pro')
+        ->assertJsonPath('message', 'Pro is on.')
+        ->assertJsonPath('billing.status.kind', 'play')
+        ->assertJsonPath('billing.can_buy', false);
+    $this->getJson('/api/mobile/v1/me')->assertOk()
+        ->assertJsonPath('plan', 'pro')
+        ->assertJsonPath('limits.products_max', Config::integer('plans.pro.max_products'));
 
     $row = PlaySubscription::query()->sole();
     expect($row->user_id)->toBe($me->id)
@@ -114,7 +89,7 @@ test('a purchase nobody confirmed before is told, also when the app finds it at 
     mobileUser();
     fakePlay(['token-1' => playPurchase()]);
 
-    confirmPlay(recovery: true)->assertOk()->assertExactJson(['result' => 'pro', 'message' => 'Pro is on.']);
+    confirmPlay(recovery: true)->assertOk()->assertJsonPath('result', 'pro')->assertJsonPath('message', 'Pro is on.');
 });
 
 test('a purchase of another account stays there', function (?bool $recovery, string $message): void {
@@ -309,7 +284,7 @@ test('a payment that is still open gives nothing yet, and is asked for again eac
     mobileUser();
     fakePlay(['token-1' => playPurchase('PENDING', ['expiryTime' => null])]);
 
-    confirmPlay()->assertOk()->assertExactJson(['result' => 'pending', 'message' => 'Google Play is still processing the payment. Pro starts when it completes.']);
+    confirmPlay()->assertOk()->assertJsonPath('result', 'pending')->assertJsonPath('message', 'Google Play is still processing the payment. Pro starts when it completes.');
     assertNotAcknowledged();
 
     fakePlay(['token-1' => playPurchase()]);
@@ -322,7 +297,7 @@ test('a purchase that gives nothing now says so', function (string $state): void
     mobileUser();
     fakePlay(['token-1' => playPurchase($state, ['expiryTime' => now()->subDay()->toIso8601ZuluString()])]);
 
-    confirmPlay()->assertOk()->assertExactJson(['result' => 'none', 'message' => null]);
+    confirmPlay()->assertOk()->assertJsonPath('result', 'none')->assertJsonPath('message', null);
     assertNotAcknowledged();
 })->with(['EXPIRED', 'ON_HOLD', 'PAUSED', 'PENDING_PURCHASE_CANCELED', 'A_STATE_FROM_LATER']);
 

@@ -116,7 +116,7 @@ final class PlanLimits
 
         if ($locked !== null) {
             $user->setRawAttributes($locked->getAttributes(), true);
-            $user->unsetRelation('subscriptions');
+            $user->unsetRelation('subscriptions')->unsetRelation('playSubscriptions');
         }
     }
 

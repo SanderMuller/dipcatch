@@ -1,5 +1,7 @@
 <?php declare(strict_types=1);
 
+use App\Billing\CheckoutSession;
+use App\Billing\CheckoutSessions;
 use App\Billing\Plan;
 use App\Enums\ProductDepartment;
 use App\Enums\ScrapeStatus;
@@ -1094,17 +1096,17 @@ function playPurchase(string $state = 'ACTIVE', array $lineItem = [], array $pur
  *
  * @param  array<string, array<string, mixed>>  $purchases
  */
-function fakePlay(array $purchases, int $unknownStatus = 404, int $acknowledgeStatus = 200): void
+function fakePlay(array $purchases, int $unknownStatus = 404, int $acknowledgeStatus = 200, int $cancelStatus = 200): void
 {
     Http::swap(new HttpFactory());
     Http::preventStrayRequests();
-    Http::fake(static function (HttpRequest $request) use ($purchases, $unknownStatus, $acknowledgeStatus): PromiseInterface {
+    Http::fake(static function (HttpRequest $request) use ($purchases, $unknownStatus, $acknowledgeStatus, $cancelStatus): PromiseInterface {
         if ($request->url() === GoogleAccessTokens::TOKEN_URL) {
             return Http::response(['access_token' => 'google-token', 'expires_in' => 3600]);
         }
 
         if ($request->method() === 'POST') {
-            return Http::response(status: str_ends_with($request->url(), ':acknowledge') ? $acknowledgeStatus : 200);
+            return Http::response(status: str_ends_with($request->url(), ':acknowledge') ? $acknowledgeStatus : $cancelStatus);
         }
 
         $purchase = $purchases[rawurldecode(basename($request->url()))] ?? null;
@@ -1116,4 +1118,34 @@ function fakePlay(array $purchases, int $unknownStatus = 404, int $acknowledgeSt
 function assertNotAcknowledged(): void
 {
     Http::assertNotSent(static fn (HttpRequest $request): bool => str_ends_with($request->url(), ':acknowledge'));
+}
+
+/** Stripe's answer about the Checkout session the account left. */
+function fakeCheckoutSession(?string $status, bool $expireFails = false, ?string $statusAfterFailure = null): CheckoutSessions
+{
+    $sessions = new class ($status, $expireFails, $statusAfterFailure ?? $status) extends CheckoutSessions {
+        /** @var list<string> */
+        public array $expired = [];
+
+        public function __construct(private ?string $status, private readonly bool $expireFails, private readonly ?string $statusAfterFailure) {}
+
+        public function find(string $sessionId): ?CheckoutSession
+        {
+            return $this->status === null ? null : new CheckoutSession($this->status, url: null);
+        }
+
+        public function expire(string $sessionId): void
+        {
+            if ($this->expireFails) {
+                $this->status = $this->statusAfterFailure;
+
+                throw new RuntimeException('Stripe is down.');
+            }
+
+            $this->expired[] = $sessionId;
+        }
+    };
+    app()->instance(CheckoutSessions::class, $sessions);
+
+    return $sessions;
 }

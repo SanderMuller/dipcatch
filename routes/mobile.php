@@ -5,6 +5,7 @@ use App\Http\Controllers\Extension\PageController;
 use App\Http\Controllers\Extension\ProductController as ExtensionProductController;
 use App\Http\Controllers\Extension\ShopController;
 use App\Http\Controllers\Mobile\AccountController;
+use App\Http\Controllers\Mobile\AccountTrialController;
 use App\Http\Controllers\Mobile\AlertController;
 use App\Http\Controllers\Mobile\DeviceController;
 use App\Http\Controllers\Mobile\NotificationController;
@@ -45,6 +46,7 @@ Route::prefix('api/mobile/v1')
         Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::post('notifications/read', [NotificationController::class, 'read'])->name('notifications.read');
 
+        Route::post('billing/trial', AccountTrialController::class)->name('billing.trial');
         Route::post('billing/play/purchases', PlayPurchaseController::class)->name('billing.play.purchases');
 
         Route::put('devices/{installation}', [DeviceController::class, 'update'])->whereUuid('installation')->name('devices.update');
