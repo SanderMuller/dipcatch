@@ -2,6 +2,7 @@
 
 use App\Analytics\Http\ObjectionController;
 use App\Enums\SocialProvider;
+use App\Http\Controllers\AssetLinksController;
 use App\Http\Controllers\AutoDetectTimezoneController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\GooglePlayNotificationController;
@@ -160,6 +161,15 @@ Route::get('.well-known/openai-apps-challenge', OpenaiAppsChallengeController::c
         PreventRequestForgery::class,
     ])
     ->name('openai-apps-challenge');
+
+Route::get('.well-known/assetlinks.json', AssetLinksController::class)
+    ->withoutMiddleware([
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+    ])
+    ->name('asset-links');
 
 // Advertised in the scraper's own user agent, so shop operators who look it
 // up land on a page that explains the crawler. English only, no locale

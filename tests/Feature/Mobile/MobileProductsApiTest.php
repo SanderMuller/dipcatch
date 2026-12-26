@@ -74,7 +74,7 @@ test('the list gives every own product by title, in the shape installed apps rea
             'currency' => 'EUR',
             'price_text' => '€3.99',
             'price_note' => '400 g · €9.98 /kg',
-            'best_shop' => ['name' => 'Albert Heijn', 'host' => 'ah.nl'],
+            'best_shop' => ['id' => $pizza->shops->firstWhere('host', 'ah.nl')?->id, 'name' => 'Albert Heijn', 'host' => 'ah.nl'],
             'in_stock' => true,
             'drop_percent' => null,
             'below_regular_percent' => null,

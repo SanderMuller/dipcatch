@@ -87,7 +87,7 @@ describe('API client', () => {
             (_url, init) => new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(new Error('Aborted')))),
         );
 
-        const request = expect(api.account()).rejects.toMatchObject({ code: 'offline' });
+        const request = expect(api.account()).rejects.toMatchObject({ code: 'timeout' });
         await jest.advanceTimersByTimeAsync(20_000);
         await request;
         jest.useRealTimers();

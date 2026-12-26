@@ -3,10 +3,23 @@ import { config } from '../config';
 import { language } from '../i18n';
 import { ApiError } from './errors';
 import { send, type Answer } from './http';
-import type { Account } from './types';
+import type {
+    Account,
+    AlertInput,
+    FoundProduct,
+    History,
+    PagePreview,
+    ProductDetail,
+    ProductSummary,
+    SearchAnswer,
+    ShopPreview,
+} from './types';
 import { updateRequired } from './update';
 
 const TIMEOUT_MS = 20_000;
+
+/** DipCatch reads the shop's page while the app waits. */
+const PAGE_TIMEOUT_MS = 60_000;
 
 interface Options {
     body?: unknown;
@@ -74,7 +87,41 @@ function sendAs(token: string, method: string, path: string, options: Options): 
     );
 }
 
+async function product(method: string, path: string, body?: unknown): Promise<ProductDetail> {
+    return (await request<{ product: ProductDetail }>(method, `products/${path}`, { body })).product;
+}
+
+async function added(path: string, body: unknown): Promise<FoundProduct> {
+    return (await request<{ product: FoundProduct }>('POST', path, { body, timeoutMs: PAGE_TIMEOUT_MS })).product;
+}
+
 export const api = {
     account: (signal?: AbortSignal): Promise<Account> => request('GET', 'me', { signal }),
     revokeToken: (): Promise<void> => request('DELETE', 'token', { timeoutMs: 5_000 }),
+
+    products: async (signal?: AbortSignal): Promise<ProductSummary[]> =>
+        (await request<{ products: ProductSummary[] }>('GET', 'products', { signal })).products,
+    product: async (id: string, signal?: AbortSignal): Promise<ProductDetail> =>
+        (await request<{ product: ProductDetail }>('GET', `products/${id}`, { signal })).product,
+    history: async (id: string, range: string, signal?: AbortSignal): Promise<History> =>
+        (await request<{ history: History }>('GET', `products/${id}/history?range=${encodeURIComponent(range)}`, { signal })).history,
+    updateProduct: (id: string, change: { title?: string; paused?: boolean }): Promise<ProductDetail> => product('PATCH', id, change),
+    deleteProduct: (id: string): Promise<void> => request('DELETE', `products/${id}`),
+    removeShop: (id: string, shopId: string): Promise<ProductDetail> => product('DELETE', `${id}/shops/${shopId}`),
+    setAlert: (id: string, alert: AlertInput): Promise<ProductDetail> => product('PUT', `${id}/alert`, alert),
+    removeAlert: (id: string): Promise<ProductDetail> => product('DELETE', `${id}/alert`),
+
+    search: (text: string, signal?: AbortSignal): Promise<SearchAnswer> =>
+        request('GET', `search?q=${encodeURIComponent(text)}`, { signal, timeoutMs: PAGE_TIMEOUT_MS }),
+    previewPage: (url: string, variantKey: string | null, signal?: AbortSignal): Promise<PagePreview> =>
+        request('POST', 'pages/preview', { body: { url, variant_key: variantKey }, signal, timeoutMs: PAGE_TIMEOUT_MS }),
+    storeProduct: (draft: string, title: string | null): Promise<FoundProduct> => added('products', { draft, title }),
+    previewShop: (id: string, url: string, variantKey: string | null, signal?: AbortSignal): Promise<ShopPreview> =>
+        request('POST', `products/${id}/shops/preview`, {
+            body: { url, variant_key: variantKey },
+            signal,
+            timeoutMs: PAGE_TIMEOUT_MS,
+        }),
+    storeShop: (id: string, draft: string): Promise<FoundProduct> => added(`products/${id}/shops`, { draft }),
+    keepAsLink: (id: string, url: string): Promise<FoundProduct> => added(`products/${id}/shops`, { keep_as_link: true, url }),
 };

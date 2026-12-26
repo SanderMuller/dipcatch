@@ -6,7 +6,7 @@ import { openSignIn } from '../src/auth/signIn';
 import { storedPendingSignIn } from '../src/auth/storage';
 import { writeCache } from '../src/db/cache';
 import { formatMoment } from '../src/i18n';
-import { account, answer, emptyPhone, fetcher, refusal, signedIn, tokenAnswer } from './phone';
+import { account, answer, emptyPhone, fetcher, refusal, serve, signedIn, tokenAnswer } from './phone';
 
 async function openApp(initialUrl = '/'): Promise<void> {
     await renderRouter('./src/app', { initialUrl });
@@ -25,12 +25,12 @@ describe('app', () => {
 
     it('finishes a sign-in when the redirect opens a closed app', async () => {
         await openSignIn();
-        fetcher.mockImplementation(async (url) => (url.endsWith('/oauth/token') ? tokenAnswer('1') : answer(200, account)));
+        serve({ 'POST /oauth/token': () => tokenAnswer('1') });
 
         await openApp(`/oauth?code=code-1&state=${storedPendingSignIn.read()!.state}`);
 
         await waitFor(() => expect(screen).toHavePathname('/'));
-        expect(screen).toHaveSegments(['(tabs)']);
+        expect(screen).toHaveSegments(['(app)', '(tabs)']);
     });
 
     it('shows the sign-in screen for a redirect that this app did not ask for', async () => {
@@ -52,10 +52,10 @@ describe('app', () => {
         await openApp(`/oauth?code=code-1&state=${storedPendingSignIn.read()!.state}`);
 
         const again = await screen.findByRole('button', { name: 'Try again' });
-        fetcher.mockImplementation(async (url) => (url.endsWith('/oauth/token') ? tokenAnswer('1') : answer(200, account)));
+        serve({ 'POST /oauth/token': () => tokenAnswer('1') });
         await userEvent.press(again);
 
-        await waitFor(() => expect(screen).toHaveSegments(['(tabs)']));
+        await waitFor(() => expect(screen).toHaveSegments(['(app)', '(tabs)']));
     });
 
     it('shows the kept answer with its time when there is no connection', async () => {
@@ -75,7 +75,7 @@ describe('app', () => {
 
     it('signs out after the question', async () => {
         signedIn();
-        fetcher.mockImplementation(async (_url, init) => (init.method === 'DELETE' ? answer(204) : answer(200, account)));
+        serve({ 'DELETE token': () => answer(204) });
         const ask = jest.spyOn(Alert, 'alert').mockImplementation((_title, _text, buttons) => buttons?.[1]?.onPress?.());
         await openApp('/account');
 
@@ -88,7 +88,7 @@ describe('app', () => {
 
     it('says so when the server ended the session', async () => {
         signedIn();
-        fetcher.mockResolvedValue(answer(200, account));
+        serve({});
         await openApp('/account');
         await screen.findByText('robin@example.com');
 
@@ -108,7 +108,7 @@ describe('app', () => {
 
     it('shows only the update screen when the server refuses this version', async () => {
         signedIn();
-        fetcher.mockResolvedValue(refusal(426, 'app_outdated'));
+        serve({ 'GET me': () => refusal(426, 'app_outdated') });
 
         await openApp('/account');
 

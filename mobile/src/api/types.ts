@@ -37,3 +37,148 @@ export interface Account {
     history_ranges: HistoryRange[];
     billing: Billing;
 }
+
+/** One row of the product list. */
+export interface ProductSummary {
+    id: string;
+    title: string;
+    image_url: string | null;
+    currency: string;
+    price_text: string | null;
+    price_note: string | null;
+    best_shop: { id: string; name: string; host: string } | null;
+    in_stock: boolean | null;
+    drop_percent: number | null;
+    below_regular_percent: number | null;
+    shop_count: number;
+    paused: boolean;
+    on_shopping_list: boolean;
+    has_target: boolean;
+    updated_at: string | null;
+}
+
+export interface ProductShop {
+    id: string;
+    name: string;
+    host: string;
+    price_text: string | null;
+    unit_price_text: string | null;
+    pack_text: string | null;
+    size_estimated: boolean;
+    bundle_text: string | null;
+    stock: 'in_stock' | 'out_of_stock' | 'unknown';
+    is_best_value: boolean;
+    is_lowest: boolean;
+    kind: 'tracked' | 'reference';
+    note: string | null;
+    open_url: string;
+    last_checked_at: string | null;
+}
+
+export interface AlertRule {
+    text: string;
+    is_target: boolean;
+    note: string | null;
+}
+
+export interface AlertForm {
+    kind: 'unit' | 'pack' | null;
+    target: string | null;
+    target_shop_id: string | null;
+    unit: string | null;
+    unit_label: string | null;
+    pack_shops: { id: string; name: string; price_text: string }[];
+}
+
+export interface ProductDetail extends ProductSummary {
+    shops: ProductShop[];
+    alert: { rules: AlertRule[]; form: AlertForm };
+}
+
+export type AlertInput = { kind: 'unit'; value: string; unit: string } | { kind: 'pack'; value: string; shop_id: string };
+
+export interface HistoryRow {
+    at: string | null;
+    price: number | null;
+    price_text: string | null;
+    unit_price: number | null;
+    unit_price_text: string | null;
+    shop: string | null;
+    unit_shop: string | null;
+    bundle_text: string | null;
+    alerted: boolean;
+}
+
+export interface History {
+    range: string;
+    currency: string;
+    unit: string | null;
+    unit_label: string | null;
+    rows: HistoryRow[];
+}
+
+export interface SearchResult {
+    source: string;
+    title: string;
+    shop: string;
+    host: string;
+    url: string;
+    price_text: string | null;
+    pack_text: string | null;
+    image_url: string | null;
+}
+
+export interface SearchAnswer {
+    results: SearchResult[];
+    /** A shop did not answer, so a product missing here may still exist there. */
+    incomplete: boolean;
+}
+
+/** The answers below have the shapes of the browser extension's API: `App\Http\Extension\ExtensionPresenter`. */
+export interface FoundProduct {
+    id: string;
+    title: string;
+    image_url: string | null;
+    price_text: string | null;
+    shop_count: number;
+}
+
+export interface Page {
+    shop: string | null;
+    title: string | null;
+    image_url: string | null;
+    price: string | null;
+    price_text: string | null;
+    variant_key: string | null;
+}
+
+export interface PagePreview {
+    page: Page | null;
+    match: { kind: 'tracked' | 'strong' | 'choose' | 'none'; products: FoundProduct[] };
+    draft: string | null;
+}
+
+export interface Variant {
+    key: string;
+    title: string | null;
+    price_text: string | null;
+}
+
+export interface PackAmount {
+    quantity: number;
+    unit: string;
+}
+
+export interface ShopNotes {
+    variant_picked: boolean;
+    pack_size: { page: PackAmount | null; product: PackAmount | null } | null;
+    doubts_same_product: boolean;
+    tracked_elsewhere: string[];
+}
+
+export interface ShopPreview {
+    page: Page;
+    product: FoundProduct;
+    notes: ShopNotes;
+    draft: string;
+}

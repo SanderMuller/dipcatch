@@ -4,19 +4,22 @@ import { radius, space, TOUCH, useColors } from './theme';
 
 interface Props {
     label: string;
+    /** What a screen reader says, when the label needs its surroundings. */
+    spokenLabel?: string;
     onPress: () => void;
     kind?: 'primary' | 'secondary';
     busy?: boolean;
     disabled?: boolean;
 }
 
-export function Button({ label, onPress, kind = 'primary', busy = false, disabled = false }: Props) {
+export function Button({ label, spokenLabel, onPress, kind = 'primary', busy = false, disabled = false }: Props) {
     const colors = useColors();
     const isPrimary = kind === 'primary';
 
     return (
         <Pressable
             accessibilityRole="button"
+            accessibilityLabel={spokenLabel}
             accessibilityState={{ busy, disabled: busy || disabled }}
             disabled={busy || disabled}
             onPress={onPress}

@@ -1,8 +1,10 @@
 import { queryClient } from '../src/api/queryClient';
+import type { History, HistoryRow, ProductDetail, ProductShop, ProductSummary } from '../src/api/types';
 import { updateRequired } from '../src/api/update';
 import { endSession, startSession } from '../src/auth/session';
 import type { Tokens } from '../src/auth/storage';
 import { language } from '../src/i18n';
+import { takeWaitingScreen } from '../src/links/waitingScreen';
 
 export const fetcher = jest.fn<Promise<Response>, [string, RequestInit]>();
 
@@ -11,6 +13,7 @@ export function emptyPhone(): void {
     endSession({ byServer: false });
     jest.requireMock<{ values: Map<string, string> }>('expo-secure-store').values.clear();
     queryClient.clear();
+    takeWaitingScreen();
     language.set('en');
     updateRequired.set(false);
     fetcher.mockReset();
@@ -54,4 +57,116 @@ export const account = {
 
 export function requestsTo(path: string): RequestInit[] {
     return fetcher.mock.calls.filter(([url]) => new URL(url).pathname === path).map(([, init]) => init);
+}
+
+type Reply = unknown | ((init: RequestInit, url: URL) => Response);
+
+/**
+ * Answers by method and path below `/api/mobile/v1/`, such as `GET me`. A
+ * plain value is the body of a 200. Anything else that the app asks fails
+ * like a missing connection, so a test sees what it forgot.
+ */
+export function serve(replies: Record<string, Reply>): void {
+    const all: Record<string, Reply> = { 'GET me': account, 'GET products': { products: [] }, ...replies };
+
+    fetcher.mockImplementation(async (address, init) => {
+        const url = new URL(address);
+        const path = url.pathname.replace('/api/mobile/v1/', '');
+        const reply = all[`${init.method} ${path}`];
+
+        if (reply === undefined) {
+            throw new TypeError(`No reply for ${init.method} ${path}`);
+        }
+
+        return typeof reply === 'function' ? (reply as (init: RequestInit, url: URL) => Response)(init, url) : answer(200, reply);
+    });
+}
+
+/** What the app sent to a path, newest last. */
+export function sentTo(method: string, path: string): unknown[] {
+    return requestsTo(`/api/mobile/v1/${path}`)
+        .filter((init) => init.method === method)
+        .map((init) => (typeof init.body === 'string' ? JSON.parse(init.body) : undefined));
+}
+
+export const productId = '0197f1a2-0000-7000-8000-000000000001';
+
+export function summary(changes: Partial<ProductSummary> = {}): ProductSummary {
+    return {
+        id: productId,
+        title: 'Example coffee beans',
+        image_url: null,
+        currency: 'EUR',
+        price_text: '€12.99',
+        price_note: '€12.99 /kg',
+        best_shop: { id: 'shop-1', name: 'Shop One', host: 'one.example' },
+        in_stock: true,
+        drop_percent: null,
+        below_regular_percent: null,
+        shop_count: 1,
+        paused: false,
+        on_shopping_list: false,
+        has_target: false,
+        updated_at: null,
+        ...changes,
+    };
+}
+
+export function shop(changes: Partial<ProductShop> = {}): ProductShop {
+    return {
+        id: 'shop-1',
+        name: 'Shop One',
+        host: 'one.example',
+        price_text: '€12.99',
+        unit_price_text: '€12.99 /kg',
+        pack_text: '1 kg',
+        size_estimated: false,
+        bundle_text: null,
+        stock: 'in_stock',
+        is_best_value: true,
+        is_lowest: true,
+        kind: 'tracked',
+        note: null,
+        open_url: 'https://one.example/beans',
+        last_checked_at: null,
+        ...changes,
+    };
+}
+
+export function detail(changes: Partial<ProductDetail> = {}): ProductDetail {
+    return {
+        ...summary(),
+        shops: [shop()],
+        alert: {
+            rules: [{ text: '15% drop (default)', is_target: false, note: null }],
+            form: {
+                kind: null,
+                target: null,
+                target_shop_id: null,
+                unit: 'g',
+                unit_label: '/kg',
+                pack_shops: [{ id: 'shop-1', name: 'Shop One', price_text: '€12.99' }],
+            },
+        },
+        ...changes,
+    };
+}
+
+export function historyRow(at: string, price: number | null, changes: Partial<HistoryRow> = {}): HistoryRow {
+    return {
+        at,
+        price,
+        price_text: price === null ? null : `€${price.toFixed(2)}`,
+        unit_price: null,
+        unit_price_text: null,
+        shop: price === null ? null : 'Shop One',
+        unit_shop: null,
+        bundle_text: null,
+        alerted: false,
+        ...changes,
+    };
+}
+
+export function history(rows: HistoryRow[], changes: Partial<History> = {}): History {
+    return { range: '90', currency: 'EUR', unit: null, unit_label: null, rows, ...changes };
 }

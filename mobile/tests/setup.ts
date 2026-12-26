@@ -63,3 +63,5 @@ jest.mock('../src/config', () => ({
         versionCode: 27,
     },
 }));
+
+jest.mock('expo-sharing', () => ({ getSharedPayloads: jest.fn(() => []), clearSharedPayloads: jest.fn() }));

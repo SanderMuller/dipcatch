@@ -160,7 +160,8 @@ final class MobilePresenter
             'currency' => $headline->currency(),
             'price_text' => $headline->text(),
             'price_note' => self::priceNote($headline),
-            'best_shop' => self::shopName($shop),
+            // With its id: two shops of a product can have one name and host.
+            'best_shop' => $shop instanceof Shop ? ['id' => $shop->id, 'name' => $shop->displayName(), 'host' => $shop->host] : null,
             'in_stock' => self::inStock($product, $shop),
             'drop_percent' => self::positive($product->activeDropPercent()),
             'below_regular_percent' => $headline->belowRegularPercent(),

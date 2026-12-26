@@ -1,12 +1,13 @@
 import { t, type TextKey } from '../i18n';
 import type { Answer } from './http';
 
-/** `offline` and `server_error` are the app's own; the rest are the server's `ExtensionErrorCode`. */
-export type ErrorCode = 'offline' | 'server_error' | (string & {});
+/** `offline`, `timeout` and `server_error` are the app's own; the rest are the server's `ExtensionErrorCode`. */
+export type ErrorCode = 'offline' | 'timeout' | 'server_error' | (string & {});
 
 /** Codes the app words itself, because the server's text names the browser extension or an upgrade. */
 const OWN_WORDS: Record<string, TextKey> = {
     offline: 'error.offline',
+    timeout: 'error.timeout',
     server_error: 'error.server_error',
     unauthenticated: 'error.unauthenticated',
     missing_scope: 'error.missing_scope',
@@ -30,6 +31,10 @@ export class ApiError extends Error {
 
     static offline(): ApiError {
         return new ApiError('offline', 'DipCatch cannot be reached.', 0);
+    }
+
+    static timeout(): ApiError {
+        return new ApiError('timeout', 'DipCatch took too long to answer.', 0);
     }
 
     /** A body in the API's shape keeps its code. Any other body, such as a proxy's page, becomes `server_error`. */

@@ -10,12 +10,17 @@ export interface Answer {
 
 /**
  * `fetch` with a time limit on the whole answer. A request that gets none
- * throws the `offline` error, except when the caller cancelled it.
+ * throws the `offline` or the `timeout` error, except when the caller
+ * cancelled it.
  */
 export async function send(url: string, init: RequestInit, timeoutMs: number, signal?: AbortSignal): Promise<Answer> {
     const controller = new AbortController();
     const abort = (): void => controller.abort();
-    const timer = setTimeout(abort, timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+        timedOut = true;
+        abort();
+    }, timeoutMs);
 
     if (signal?.aborted === true) {
         abort();
@@ -38,7 +43,7 @@ export async function send(url: string, init: RequestInit, timeoutMs: number, si
             throw error;
         }
 
-        throw ApiError.offline();
+        throw timedOut ? ApiError.timeout() : ApiError.offline();
     } finally {
         clearTimeout(timer);
         signal?.removeEventListener('abort', abort);

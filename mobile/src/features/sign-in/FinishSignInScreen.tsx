@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { errorText } from '../../api/errors';
 import { finishSignIn, type Redirect } from '../../auth/signIn';
 import { t } from '../../i18n';
+import { takeWaitingScreen } from '../../links/waitingScreen';
 import { Screen } from '../../ui/Screen';
 import { Failed, Loading } from '../../ui/states';
 
@@ -12,7 +13,14 @@ export function FinishSignInScreen() {
     const { code, state, error } = useLocalSearchParams() as Redirect;
     const { mutate, isError, error: failure } = useMutation({
         mutationFn: finishSignIn,
-        onSuccess: (result) => router.replace(result === 'refused' ? '/sign-in?refused=1' : '/'),
+        onSuccess: (result) => {
+            if (result === 'refused') {
+                router.replace('/sign-in?refused=1');
+            } else {
+                // An old redirect changes nothing: the screen that is waiting keeps waiting for the right one.
+                router.replace((result === 'signedIn' ? takeWaitingScreen() : null) ?? '/', { withAnchor: true });
+            }
+        },
     });
 
     useEffect(() => mutate({ code, state, error }), [mutate, code, state, error]);

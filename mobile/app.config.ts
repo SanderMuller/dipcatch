@@ -49,6 +49,19 @@ const config: ExpoConfig = {
             'android.permission.WRITE_EXTERNAL_STORAGE',
             'android.permission.SYSTEM_ALERT_WINDOW',
         ],
+        // Only these pages. Signing in, paying and the public pages stay in the browser.
+        // `src/links/systemPath.ts` decides which screen opens; `AssetLinksController` proves the site is ours.
+        intentFilters: [
+            {
+                action: 'VIEW',
+                autoVerify: true,
+                data: [
+                    { scheme: 'https', host: 'dipcatch.eu', pathPrefix: '/app/products' },
+                    { scheme: 'https', host: 'dipcatch.eu', path: '/app/shopping-list' },
+                ],
+                category: ['BROWSABLE', 'DEFAULT'],
+            },
+        ],
         adaptiveIcon: {
             backgroundColor: '#ffffff',
             foregroundImage: './assets/images/adaptive-foreground.png',
@@ -60,6 +73,7 @@ const config: ExpoConfig = {
         ['expo-secure-store', { configureAndroidBackup: false }],
         'expo-sqlite',
         'expo-web-browser',
+        ['expo-sharing', { android: { enabled: true, singleShareMimeTypes: ['text/plain'] } }],
         ['expo-localization', { supportedLocales: ['en', 'nl'] }],
         [
             'expo-font',

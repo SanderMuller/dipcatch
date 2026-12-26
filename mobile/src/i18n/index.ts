@@ -32,3 +32,12 @@ export function formatMoment(moment: Date, now: Date = new Date()): string {
         hour12: getCalendars()[0].uses24hourClock === false,
     }).format(moment);
 }
+
+/** A day, with the year when it is not this one. */
+export function formatDay(day: Date, now: Date = new Date()): string {
+    return new Intl.DateTimeFormat(language.get(), {
+        day: 'numeric',
+        month: 'short',
+        ...(day.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+    }).format(day);
+}

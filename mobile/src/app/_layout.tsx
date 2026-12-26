@@ -38,10 +38,10 @@ export default function RootLayout() {
                 <UpdateScreen />
             ) : (
                 <Stack key={shownLanguage} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
-                    <Stack.Protected guard={signedIn} redirectTo="/sign-in">
-                        <Stack.Screen name="(tabs)" />
+                    <Stack.Protected guard={signedIn} redirectTo="sign-in">
+                        <Stack.Screen name="(app)" />
                     </Stack.Protected>
-                    <Stack.Protected guard={!signedIn} redirectTo="/">
+                    <Stack.Protected guard={!signedIn} redirectTo="(app)">
                         <Stack.Screen name="sign-in" />
                     </Stack.Protected>
                     <Stack.Screen name="oauth" />
