@@ -19,6 +19,7 @@ use App\Console\Commands\RetryReferenceShopsCommand;
 use App\Console\Commands\RunAdapterCanaryCommand;
 use App\Enums\ExtensionErrorCode;
 use App\Http\Extension\ExtensionError;
+use App\Http\Middleware\MobileLocale;
 use App\Http\Middleware\RequireVerifiedEmailToAddCredentials;
 use App\Http\Middleware\SecurityHeaders;
 use App\Models\EmptySearch;
@@ -54,6 +55,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function (): void {
             Route::middleware('api')->group(__DIR__ . '/../routes/extension.php');
+            // MobileLocale first, or `auth:api` and the throttle run outside it
+            // and refuse in English.
+            Route::middleware([MobileLocale::class, 'api'])->group(__DIR__ . '/../routes/mobile.php');
         },
     )
     ->withCommands([
@@ -206,7 +210,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);
 
-        // The browser extension reads one error shape. On its routes, an
+        // The browser extension and the app read one error shape. On their routes, an
         // authentication, throttle, validation or 403 refusal is re-rendered
         // into it; /mcp and the web keep theirs.
         $exceptions->render(function (AuthenticationException $e, Request $request): ?JsonResponse {

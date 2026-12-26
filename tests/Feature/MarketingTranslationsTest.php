@@ -1,5 +1,6 @@
 <?php declare(strict_types=1);
 
+use App\Billing\HistoryWindow;
 use App\Models\User;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Lang;
@@ -116,6 +117,8 @@ test('lang/nl.json carries no key the marketing views no longer use', function (
         // Unit labels and words, used wherever a price per unit is shown.
         app_path('Support/PackSize.php'),
         app_path('Support/UnitWord.php'),
+        // The refusals the DipCatch app shows, in the phone's language.
+        app_path('Enums/ExtensionErrorCode.php'),
     ];
 
     $sources = array_map(static fn (string $file): string => (string) file_get_contents($file), $files);
@@ -127,7 +130,14 @@ test('lang/nl.json carries no key the marketing views no longer use', function (
 
     $orphans = [];
 
+    // The app shows these too; they sit in a constant, so without `__()`.
+    $rangeLabels = HistoryWindow::filters(maxDays: null);
+
     foreach (array_keys($translations) as $key) {
+        if (in_array($key, $rangeLabels, strict: true)) {
+            continue;
+        }
+
         $literal = "__('" . $key . "'";
 
         foreach ($sources as $source) {

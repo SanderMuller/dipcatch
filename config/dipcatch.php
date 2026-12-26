@@ -333,4 +333,16 @@ return [
         'oauth_client_id' => env('EXTENSION_OAUTH_CLIENT_ID'),
     ],
 
+    /*
+    | The DipCatch app's own OAuth client: public, created and updated by
+    | `php artisan dipcatch:mobile-client`. Not a secret either.
+    |
+    | An installed app with a lower version code than the minimum is told to
+    | update. Raise it only when the API can no longer serve that version.
+    */
+    'mobile' => [
+        'oauth_client_id' => env('MOBILE_OAUTH_CLIENT_ID'),
+        'minimum_version_code' => (int) env('MOBILE_MINIMUM_VERSION_CODE', 0),
+    ],
+
 ];

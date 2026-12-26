@@ -3,24 +3,54 @@
 namespace App\Models;
 
 use App\Http\Extension\ExtensionScope;
+use App\Http\Mobile\MobileScope;
+use Illuminate\Support\Str;
 use Laravel\Passport\Client;
 
 /**
- * Binds the browser extension's scope to the extension's own client: no
- * other client gets `extension:use`, and the extension gets nothing else.
- * Passport drops a scope this refuses from the token it issues.
+ * Binds the browser extension's scope to the extension's own client, and the
+ * app's scope to the app's: no other client gets either, and each of the two
+ * gets nothing else. Passport drops a scope this refuses from the token it
+ * issues.
  */
 final class OAuthClient extends Client
 {
+    public static function extensionClientId(): ?string
+    {
+        return self::configuredId('dipcatch.extension.oauth_client_id');
+    }
+
+    public static function mobileClientId(): ?string
+    {
+        return self::configuredId('dipcatch.mobile.oauth_client_id');
+    }
+
+    /** Whether this is the client of the DipCatch app. */
+    public function isMobileApp(): bool
+    {
+        return self::mobileClientId() === $this->getKey();
+    }
+
     public function hasScope(string $scope): bool
     {
-        $extensionClientId = config('dipcatch.extension.oauth_client_id');
-        $isExtensionClient = is_string($extensionClientId) && $extensionClientId === $this->getKey();
+        $ownScope = match (true) {
+            $this->isMobileApp() => MobileScope::NAME,
+            self::extensionClientId() === $this->getKey() => ExtensionScope::NAME,
+            default => null,
+        };
 
-        if ($isExtensionClient !== ($scope === ExtensionScope::NAME)) {
-            return false;
-        }
+        $allowed = $ownScope === null
+            ? ! in_array($scope, [ExtensionScope::NAME, MobileScope::NAME], strict: true)
+            : $scope === $ownScope;
 
-        return parent::hasScope($scope);
+        return $allowed && parent::hasScope($scope);
+    }
+
+    /** Null for a value that is no uuid: Postgres refuses to compare one. */
+    private static function configuredId(string $key): ?string
+    {
+        $id = config($key);
+
+        return is_string($id) && Str::isUuid($id) ? strtolower($id) : null;
     }
 }
