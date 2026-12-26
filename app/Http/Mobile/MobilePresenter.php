@@ -103,6 +103,7 @@ final class MobilePresenter
                 $price = $text($row['price'] ?? null);
                 $unitPrice = $text($row['unit'] ?? null);
                 $shop = $text($row['shop'] ?? null);
+                $unitShop = $text($row['unitShop'] ?? null);
 
                 return [
                     'at' => $row['date'] ?? null,
@@ -114,7 +115,9 @@ final class MobilePresenter
                         $perItem => MoneyFormatter::each($unitPrice, $currency),
                         default => MoneyFormatter::unitPrice($unitPrice, $currency) . ' ' . $unitLabel,
                     },
+                    // The lowest pack price and the best price per unit can be at two shops.
                     'shop' => $shop === null ? null : ShopNames::label($shop),
+                    'unit_shop' => $unitShop === null ? null : ShopNames::label($unitShop),
                     'bundle_text' => $row['bundle'] ?? null,
                     'alerted' => isset($row['notified']),
                 ];
@@ -254,15 +257,17 @@ final class MobilePresenter
             return null;
         }
 
-        $itemPrice = $packs->leadingItems()?->priceFor($shop);
-
-        if ($itemPrice !== null) {
-            return MoneyFormatter::each($itemPrice, $shop->currency);
-        }
-
         $unitPrice = $packs->unitPriceOf($shop);
 
-        return $unitPrice === null ? null : MoneyFormatter::unitPrice($unitPrice, $shop->currency) . ' ' . UnitWord::labelFor($packs->unit());
+        if ($unitPrice === null) {
+            return null;
+        }
+
+        $itemPrice = $packs->leadingItems()?->priceFor($shop);
+
+        return $itemPrice === null
+            ? MoneyFormatter::unitPrice($unitPrice, $shop->currency) . ' ' . UnitWord::labelFor($packs->unit())
+            : MoneyFormatter::each($itemPrice, $shop->currency);
     }
 
     /** The one thing to know about a shop that has no price, or is outside the comparison. */

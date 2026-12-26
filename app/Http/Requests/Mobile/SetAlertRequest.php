@@ -9,7 +9,7 @@ use SanderMuller\FluentValidation\HasFluentRules;
 
 /**
  * One price target: per unit, in the unit the app showed, or for the pack of
- * one shop. The limits are those of `set_threshold` and the web form.
+ * one shop. The minimums are those of `set_threshold` and the web form.
  */
 final class SetAlertRequest extends FormRequest
 {

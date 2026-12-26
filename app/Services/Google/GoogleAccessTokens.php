@@ -29,7 +29,7 @@ final readonly class GoogleAccessTokens
         $cacheKey = 'google-access-token:' . hash('sha256', "{$account->clientEmail}|{$account->privateKeyId}|{$scope}");
         $cached = Cache::get($cacheKey);
 
-        if (is_string($cached) && $cached !== '') {
+        if (is_string($cached)) {
             return $cached;
         }
 

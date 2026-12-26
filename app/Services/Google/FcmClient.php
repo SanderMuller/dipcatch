@@ -45,7 +45,7 @@ final readonly class FcmClient
         }
     }
 
-    /** FCM's own code for a refusal, such as UNREGISTERED, beside the HTTP status. */
+    /** FCM's own code for a refusal, such as UNREGISTERED, else Google's general one, such as NOT_FOUND. */
     public static function errorCode(Response $response): ?string
     {
         $details = $response->json('error.details');

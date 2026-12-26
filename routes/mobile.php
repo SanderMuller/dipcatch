@@ -11,6 +11,7 @@ use App\Http\Controllers\Mobile\NotificationController;
 use App\Http\Controllers\Mobile\ProductController;
 use App\Http\Controllers\Mobile\SearchController;
 use App\Http\Controllers\Mobile\ShoppingListController;
+use App\Http\Middleware\RequireAppToken;
 use App\Http\Middleware\RequireSupportedApp;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Support\Facades\Route;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/mobile/v1')
     ->name('mobile.')
-    ->middleware(['auth:api', EnsureEmailIsVerified::class, 'scopes:mobile:use', 'throttle:mobile', RequireSupportedApp::class])
+    ->middleware(['auth:api', RequireAppToken::class, EnsureEmailIsVerified::class, 'scopes:mobile:use', 'throttle:mobile', RequireSupportedApp::class])
     ->group(function (): void {
         Route::get('me', [AccountController::class, 'show'])->name('me');
         Route::patch('me', [AccountController::class, 'update'])->name('me.update');

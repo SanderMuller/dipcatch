@@ -9,6 +9,7 @@ use App\Http\Mobile\MobileScope;
 use App\Models\OAuthClient;
 use App\Models\User;
 use Illuminate\Support\Facades\Config;
+use Laravel\Passport\ApiTokenCookieFactory;
 use Laravel\Passport\Bridge\ClientRepository as BridgeClientRepository;
 use Laravel\Passport\Bridge\Scope;
 use Laravel\Passport\Bridge\ScopeRepository;
@@ -166,8 +167,26 @@ test('an app sign-in always shows the consent screen, even with a live token', f
 })->with([
     'no prompt' => [null, false],
     'prompt none' => ['none', false],
+    // Passport's `map(trim(...))` strips a word's own position from it.
+    'prompt none behind its position' => ['0none', false],
+    'prompt none as the second word' => ['login 1none', false],
     'client id in capitals' => [null, true],
 ]);
+
+test('the cookie of a signed-in browser does not open the app api', function (): void {
+    $user = User::factory()->create();
+    $cookie = resolve(ApiTokenCookieFactory::class)->make($user->id, 'csrf-token');
+    $request = $this->withCredentials()
+        ->withCookie($cookie->getName(), (string) $cookie->getValue())
+        ->withHeader('X-CSRF-TOKEN', 'csrf-token');
+
+    $request->getJson('/api/extension/v1/me')->assertOk();
+    $request->deleteJson('/api/mobile/v1/account', ['email' => $user->email])
+        ->assertUnauthorized()
+        ->assertJsonPath('error.code', 'unauthenticated');
+
+    expect($user->fresh())->not->toBeNull();
+});
 
 test('another client with a live token still skips the consent screen', function (): void {
     mobileClient();

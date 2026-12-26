@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Mail;
 
 /**
  * Build + send the daily digest of drops and reached targets for a single
- * user. Replaces the per-alert email path (Filament bell + web push remain
+ * user. Replaces the per-alert email path (the bell and push remain
  * real-time).
  *
  * Dispatched once per user per local day by DispatchDailyDigestsCommand. The
@@ -95,7 +95,7 @@ final class SendDailyDigest implements ShouldBeUnique, ShouldQueue
         // between send and cursor save doesn't double-deliver on retry.
         // Trade-off: a failed mail loses that batch from the email channel —
         // but those drops are still in the DB and were already delivered live
-        // via the Filament bell + web push channels.
+        // via the bell and push channels.
         $this->user->forceFill(['digest_processed_until' => $until])->save();
 
         if ($events->isEmpty() && $reached->isEmpty()) {

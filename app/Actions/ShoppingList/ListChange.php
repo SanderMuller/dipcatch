@@ -14,6 +14,6 @@ final readonly class ListChange
         public string $id,
         public string $productId,
         public ListChangeAction $action,
-        public ?CarbonImmutable $listedAt = null,
+        public ?CarbonImmutable $listedAt,
     ) {}
 }

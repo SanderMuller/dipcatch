@@ -25,7 +25,6 @@ final class OAuthClient extends Client
         return self::configuredId('dipcatch.mobile.oauth_client_id');
     }
 
-    /** Whether this is the client of the DipCatch app. */
     public function isMobileApp(): bool
     {
         return self::mobileClientId() === $this->getKey();

@@ -11,7 +11,9 @@ use App\Support\MoneyFormatter;
 use App\Support\PackSize;
 
 /**
- * The JSON shapes of the browser-extension API.
+ * The JSON shapes of the browser-extension API, which the app's API answers
+ * with too for previews and adding. Installed versions keep reading them: add
+ * a field, never rename or remove one.
  *
  * Plain values only, and no text meant for an AI client: the popup words
  * everything itself from its own translations, or from `error.message`.

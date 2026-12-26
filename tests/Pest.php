@@ -1005,7 +1005,7 @@ function priceHistory(Shop $shop, string $usualPrice, int $days = 40): void
     insertPriceChecks($shop, $rows);
 }
 
-/** Signs in as the DipCatch app does, on a new account unless one is given. */
+/** Acts with a token for the app's scope, on a new account unless one is given. */
 function mobileUser(?User $user = null): User
 {
     $user ??= User::factory()->create();

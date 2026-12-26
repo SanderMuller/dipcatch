@@ -18,8 +18,8 @@ use RuntimeException;
  * A refusal in the one error shape of the extension's and the app's API:
  * `{ "error": { "code", "message", "actions", "details" } }`.
  *
- * Not reported: every code is an answer they show their user, such as
- * a page that is not a shop, and not a defect.
+ * Not reported: a code is an answer they show their user, such as a page that
+ * is not a shop. `TryAgainLater` is the exception: report its cause first.
  */
 final class ExtensionError extends RuntimeException implements Responsable, ShouldntReport
 {

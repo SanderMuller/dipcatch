@@ -146,8 +146,8 @@ final class PriceDropNotification extends Notification implements PushesAlerts, 
     }
 
     /**
-     * Database-channel payload — read by the Filament bell + the dashboard's
-     * RecentNotificationsTableWidget. Keys must match what those widgets render.
+     * Database-channel payload, read by `NotificationPresenter` for the bell
+     * and the app's Alerts screen. Keys must match what it reads.
      *
      * @return array<string, mixed>
      */

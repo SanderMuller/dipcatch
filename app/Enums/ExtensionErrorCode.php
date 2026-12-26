@@ -32,7 +32,7 @@ enum ExtensionErrorCode: string
     case DraftExpired = 'draft_expired';
     case DraftSpent = 'draft_spent';
     case DraftInvalid = 'draft_invalid';
-    /** The four below are given to the app only. */
+    // The four below are given to the app only.
     case AppOutdated = 'app_outdated';
     case NotForSale = 'not_for_sale';
     case PurchaseRefused = 'purchase_refused';
@@ -119,7 +119,7 @@ enum ExtensionErrorCode: string
     }
 
     /**
-     * What the popup may offer, in order.
+     * What the extension or the app may offer, in order.
      *
      * @return list<string>
      */

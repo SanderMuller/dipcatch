@@ -116,7 +116,7 @@ test('each action sets its state, once or twice, and leaves updated_at alone', f
     $this->postJson('/api/mobile/v1/shopping-list/changes', ['changes' => [mobileListChange($product, $action)]])
         ->assertOk()
         ->assertJsonPath('skipped', []);
-    $this->postJson('/api/mobile/v1/shopping-list/changes', ['changes' => [mobileListChange($product, $action)]])->assertOk();
+    $this->postJson('/api/mobile/v1/shopping-list/changes', ['changes' => [mobileListChange($product, $action, id: 'another')]])->assertOk();
 
     $product->refresh();
 
@@ -129,6 +129,24 @@ test('each action sets its state, once or twice, and leaves updated_at alone', f
     'uncross' => ['uncross', true, true, false],
     'remove' => ['remove', false, false, false],
     'add what is crossed off' => ['add', true, true, false],
+]);
+
+test('a change the app sends again does not undo what happened on the website since', function (string $action, bool $crossedOffBefore, Closure $onWebsite, bool $listed, bool $crossedOff): void {
+    $product = mobileListProduct(mobileUser(), 'Coffee');
+    $product->setCrossedOff($crossedOffBefore);
+    $change = ['changes' => [mobileListChange($product, $action, id: 'lost-answer')]];
+    $this->postJson('/api/mobile/v1/shopping-list/changes', $change)->assertOk();
+    $onWebsite($product->refresh());
+
+    $this->postJson('/api/mobile/v1/shopping-list/changes', $change)->assertOk()->assertJsonPath('skipped', []);
+
+    $product->refresh();
+    expect($product->isOnShoppingList())->toBe($listed)->and($product->isCrossedOff())->toBe($crossedOff);
+})->with([
+    'added, then crossed off' => ['add', true, fn (Product $product) => $product->setCrossedOff(crossedOff: true), true, true],
+    'added, then removed' => ['add', true, fn (Product $product) => $product->removeFromShoppingList(), false, false],
+    'crossed off, then uncrossed' => ['cross_off', false, fn (Product $product) => $product->setCrossedOff(crossedOff: false), true, false],
+    'uncrossed, then crossed off' => ['uncross', true, fn (Product $product) => $product->setCrossedOff(crossedOff: true), true, true],
 ]);
 
 test('adding puts a product on the list, and leaves an open one where it was', function (): void {

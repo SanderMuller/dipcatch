@@ -149,10 +149,13 @@ final readonly class SetAlertTarget
      */
     private static function fourDecimalsDown(int|float|string $value): string
     {
-        // PHP writes a float as its shortest exact form, so 0.012599999999
-        // stays itself; a formatted float would round it to 0.0126 first.
-        $decimal = is_string($value) ? $value : (string) $value;
+        $decimal = (string) $value;
 
+        if (stripos($decimal, 'e') !== false) {
+            $decimal = (string) (float) $value;
+        }
+
+        // Still an exponent: too small or too large for a plain decimal.
         if (stripos($decimal, 'e') !== false) {
             $decimal = sprintf('%.20F', (float) $value);
         }

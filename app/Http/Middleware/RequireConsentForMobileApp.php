@@ -18,12 +18,9 @@ final class RequireConsentForMobileApp
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->routeIs('passport.authorizations.authorize') && AppSignIn::startedBy($request)) {
-            $prompt = $request->query->all()['prompt'] ?? null;
-
-            // `none` would make Passport ignore `consent`.
-            $kept = array_diff(is_string($prompt) ? explode(' ', $prompt) : [], ['', 'none', 'consent']);
-
-            $request->query->set('prompt', implode(' ', [...$kept, 'consent']));
+            // Nothing of the request's own value is kept: Passport reads more
+            // spellings of `none` than the word itself, and `none` wins.
+            $request->query->set('prompt', 'consent');
         }
 
         /** @var Response */

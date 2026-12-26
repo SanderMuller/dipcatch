@@ -314,9 +314,26 @@ test('the history has one shape and names the shop behind each price', function 
             'unit_price' => 9.975,
             'unit_price_text' => '€9.98 /kg',
             'shop' => 'Albert Heijn',
+            'unit_shop' => 'Albert Heijn',
             'bundle_text' => null,
             'alerted' => false,
         ]);
+});
+
+test('the history names the shop of the pack price and of the price per unit apart', function (): void {
+    $product = mobileProduct(mobileUser());
+    $product->cheapestHistory()->delete();
+    $big = mobileShop($product, 'jumbo.com', '7.00', ['pack_quantity' => '1000.00', 'pack_unit' => 'g']);
+    ProductCheapestHistory::factory()->for($product)->create([
+        'started_at' => now()->subDays(10), 'cheapest_price' => '3.99', 'cheapest_shop_id' => $product->shops->firstWhere('host', 'ah.nl')?->id,
+        'best_value_shop_id' => $big->id, 'best_value_price' => '7.00', 'pack_quantity' => '1000.00', 'pack_unit' => 'g',
+    ]);
+
+    $this->getJson("/api/mobile/v1/products/{$product->id}/history?range=30")
+        ->assertOk()
+        ->assertJsonPath('history.rows.0.shop', 'Albert Heijn')
+        ->assertJsonPath('history.rows.0.unit_price_text', '€7.00 /kg')
+        ->assertJsonPath('history.rows.0.unit_shop', 'Jumbo');
 });
 
 test('the history goes no further back than the plan, whatever range is asked for', function (string $plan, int $expected): void {
@@ -411,6 +428,14 @@ test('a price per unit is stored in the unit the app showed', function (): void 
         ->assertJsonPath('product.alert.rules.0.is_target', true);
 
     expect($product->fresh())->unit_price_target->toBe('8.1234')->unit_price_target_unit->toBe('g')->unit_price_target_shop_id->toBeNull();
+});
+
+test('a price sent as an exponent is stored exactly', function (): void {
+    $product = mobileProduct(mobileUser());
+
+    $this->putJson("/api/mobile/v1/products/{$product->id}/alert", ['kind' => 'unit', 'value' => '3.45e-1', 'unit' => 'g'])
+        ->assertOk()
+        ->assertJsonPath('product.alert.form.target', '0.3450');
 });
 
 test('a price for a pack without a size of its own is kept with its shop', function (): void {

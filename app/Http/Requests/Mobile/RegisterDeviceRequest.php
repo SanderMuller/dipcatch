@@ -17,7 +17,7 @@ final class RegisterDeviceRequest extends FormRequest
     public function schema(FluentSchema $rules): array
     {
         return [
-            // Google states no length; today's tokens stay under 300 characters.
+            // Google states no maximum length.
             'push_token' => $rules->string()->required()->max(2048),
             'platform' => $rules->string()->required()->in(['android']),
             'app_version' => $rules->string()->required()->max(32),

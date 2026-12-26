@@ -13,8 +13,8 @@ use Illuminate\Notifications\DatabaseNotification;
 final class MobileNotificationPresenter
 {
     /**
-     * An alert says a price, or for anything that is not about a product a
-     * body. `detail_text` holds the rest of the alert, one thing per line.
+     * An alert about a product has a `price_text`, any other a `body`.
+     * `detail_text` holds the rest, one thing per line.
      *
      * @param  ?Product  $product  The account's own product the alert is about, while it exists.
      * @return array<string, mixed>

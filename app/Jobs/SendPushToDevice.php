@@ -69,13 +69,12 @@ final class SendPushToDevice implements ShouldQueue
         $failure = new GoogleApiFailed("FCM answered {$status}" . ($code === null ? '' : " ({$code})") . " for device {$device->id}.", $status);
 
         if (($status === 429 || $status >= 500) && $this->attempts() < self::ATTEMPTS) {
-            $wait = self::WAITS[$this->attempts() - 1] ?? self::MAX_WAIT;
+            $wait = self::WAITS[$this->attempts() - 1];
             $this->release(clamp((int) $response->header('Retry-After'), $wait, self::MAX_WAIT));
 
             return;
         }
 
-        // A refusal that a retry cannot change, or the last attempt.
         report($failure);
         $this->fail($failure);
     }
