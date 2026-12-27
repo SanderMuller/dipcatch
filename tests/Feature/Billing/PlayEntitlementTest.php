@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
+use Symfony\Component\DomCrawler\Crawler;
 
 use function Pest\Livewire\livewire;
 
@@ -110,6 +111,24 @@ test('the website sells nothing beside a purchase Google may charge for', functi
     $this->post('/billing/checkout')->assertRedirect('/app/billing');
     expect($user->fresh()?->stripe_id)->toBeNull();
 });
+
+test('the pricing page marks only Free as the plan while Google Play holds or pauses the payment', function (string $state, string $lang, string $yourPlan, string $manage): void {
+    $user = User::factory()->create();
+    PlaySubscription::factory()->for($user)->onHold()->create(['state' => $state]);
+
+    $page = $this->actingAs($user)->get(route('pricing', ['lang' => $lang]))->assertOk();
+    $plans = new Crawler((string) $page->getContent())->filter('thead th[scope=col]');
+
+    expect($plans->eq(0)->text())->toContain($yourPlan)
+        ->and($plans->eq(1)->text())->toContain($manage)->not->toContain($yourPlan)
+        ->and($plans->eq(1)->filter('a')->attr('href'))->toBe(url('/app/billing'));
+})->with([
+    'on hold' => PlaySubscription::STATE_ON_HOLD,
+    'paused' => PlaySubscription::STATE_PAUSED,
+])->with([
+    'English' => ['en', 'Your plan', 'Manage your plan'],
+    'Dutch' => ['nl', 'Jouw abonnement', 'Beheer je abonnement'],
+]);
 
 test('a checkout sees a purchase that is confirmed while it starts', function (): void {
     $user = User::factory()->create();
