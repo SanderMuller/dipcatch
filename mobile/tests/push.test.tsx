@@ -1,10 +1,10 @@
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { focusManager } from '@tanstack/react-query';
 import { getDevicePushTokenAsync, unregisterForNotificationsAsync, requestPermissionsAsync } from 'expo-notifications';
-import { renderRouter } from 'expo-router/testing-library';
-import { Alert, Linking } from 'react-native';
+import { Alert, AppState, Linking, type AppStateStatus } from 'react-native';
 import { endSession } from '../src/auth/session';
 import { storedInstallation } from '../src/auth/storage';
+import { openScreen } from './openScreen';
 import { alertMessage, android, answer, detail, emptyPhone, fetcher, productId, refusal, requestsTo, serve, signedIn, tapAlert } from './phone';
 
 const page = {
@@ -42,7 +42,7 @@ function serveWithDevices(replies: Parameters<typeof serve>[0] = {}): void {
 }
 
 async function openApp(initialUrl = '/'): Promise<void> {
-    await renderRouter('./src/app', { initialUrl });
+    await openScreen(initialUrl);
 }
 
 /** The Alerts tab shows the same card, and comes first. */
@@ -266,6 +266,26 @@ describe('signing out', () => {
 
         await screen.unmount();
         await openApp();
+
+        await waitFor(() => expect(storedInstallation.read()).toBeNull());
+        expect(unregisterForNotificationsAsync).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops the alerts at the next return to the app after signing out without a connection', async () => {
+        const listeners = new Set<(state: AppStateStatus) => void>();
+        jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+            listeners.add(listener as (state: AppStateStatus) => void);
+
+            return { remove: () => void listeners.delete(listener as (state: AppStateStatus) => void) };
+        });
+        await registeredApp();
+        jest.mocked(unregisterForNotificationsAsync).mockRejectedValueOnce(new Error('SERVICE_NOT_AVAILABLE'));
+        await act(async () => endSession({ byServer: true }));
+        await waitFor(() => expect(unregisterForNotificationsAsync).toHaveBeenCalledTimes(1));
+
+        await act(async () => listeners.forEach((listener) => listener('background')));
+        expect(unregisterForNotificationsAsync).toHaveBeenCalledTimes(1);
+        await act(async () => listeners.forEach((listener) => listener('active')));
 
         await waitFor(() => expect(storedInstallation.read()).toBeNull());
         expect(unregisterForNotificationsAsync).toHaveBeenCalledTimes(2);

@@ -1,7 +1,6 @@
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { getAvailablePurchases, requestPurchase } from 'expo-iap';
 import { router } from 'expo-router';
-import { renderRouter } from 'expo-router/testing-library';
 import { Alert, Linking } from 'react-native';
 import type { Billing } from '../src/api/types';
 import { queryClient } from '../src/api/queryClient';
@@ -10,6 +9,7 @@ import { keepBilling } from '../src/features/account/useAccount';
 import { sendOwnedAgain } from '../src/features/billing/purchases';
 import { en } from '../src/i18n/en';
 import { nl } from '../src/i18n/nl';
+import { openScreen } from './openScreen';
 import { account, answer, emptyPhone, play, playOffer, playPurchase, refusal, sentTo, serve, signedIn } from './phone';
 
 const forSale = {
@@ -45,7 +45,7 @@ function serveAccount(replies: Parameters<typeof serve>[0] = {}): void {
 }
 
 async function open(url = '/pro'): Promise<void> {
-    await renderRouter('./src/app', { initialUrl: url });
+    await openScreen(url);
 }
 
 function sheetGives(...tokens: string[]): void {

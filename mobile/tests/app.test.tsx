@@ -1,15 +1,15 @@
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
-import { renderRouter } from 'expo-router/testing-library';
 import { Alert } from 'react-native';
 import { endSession } from '../src/auth/session';
 import { openSignIn } from '../src/auth/signIn';
 import { storedPendingSignIn } from '../src/auth/storage';
 import { writeCache } from '../src/db/cache';
 import { formatMoment } from '../src/i18n';
+import { openScreen } from './openScreen';
 import { account, answer, emptyPhone, fetcher, refusal, serve, signedIn, tokenAnswer } from './phone';
 
 async function openApp(initialUrl = '/'): Promise<void> {
-    await renderRouter('./src/app', { initialUrl });
+    await openScreen(initialUrl);
 }
 
 describe('app', () => {

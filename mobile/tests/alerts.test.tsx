@@ -1,7 +1,7 @@
 import { screen, userEvent, waitFor } from '@testing-library/react-native';
-import { renderRouter } from 'expo-router/testing-library';
 import type { AlertMessage } from '../src/api/types';
 import { writeCache } from '../src/db/cache';
+import { openScreen } from './openScreen';
 import { account, alertMessage, android, answer, detail, emptyPhone, fetcher, productId, refusal, sentTo, serve, signedIn } from './phone';
 
 /** A server that remembers what was read. */
@@ -24,7 +24,7 @@ function serveAlerts(alerts: AlertMessage[], replies: Parameters<typeof serve>[0
 }
 
 async function openAlerts(): Promise<void> {
-    await renderRouter('./src/app', { initialUrl: '/alerts' });
+    await openScreen('/alerts');
 }
 
 describe('alerts', () => {

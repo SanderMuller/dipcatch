@@ -1,8 +1,8 @@
 import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
-import { renderRouter } from 'expo-router/testing-library';
 import { Alert, Linking } from 'react-native';
 import { queryClient } from '../src/api/queryClient';
 import { readCache, writeCache } from '../src/db/cache';
+import { openScreen } from './openScreen';
 import { account, answer, detail, emptyPhone, fetcher, history, historyRow, productId, refusal, sentTo, serve, shop, signedIn, summary } from './phone';
 
 const path = `products/${productId}`;
@@ -34,7 +34,7 @@ describe('products', () => {
     it('searches and sorts the list, and opens a product', async () => {
         const other = summary({ id: '0197f1a2-0000-7000-8000-000000000002', title: 'Example tea', drop_percent: 20, paused: true, in_stock: false });
         serveProduct({ 'GET products': { products: [summary(), other] } });
-        await renderRouter('./src/app');
+        await openScreen();
 
         expect((await screen.findAllByText(/^Example/)).map((title) => title.children[0])).toEqual(['Example tea', 'Example coffee beans']);
         expect(screen.getByText('20% down')).toBeOnTheScreen();
@@ -54,7 +54,7 @@ describe('products', () => {
 
     it('offers to add a product when there are none', async () => {
         serve({});
-        await renderRouter('./src/app');
+        await openScreen();
 
         expect(await screen.findByText('No products yet')).toBeOnTheScreen();
         await press('Add product');
@@ -64,7 +64,7 @@ describe('products', () => {
     it('shows the kept products without a connection', async () => {
         writeCache('products', [summary()], anHourAgo);
         fetcher.mockRejectedValue(new TypeError('Network request failed'));
-        await renderRouter('./src/app');
+        await openScreen();
 
         expect(await screen.findByText(/^Offline\. Prices from /)).toBeOnTheScreen();
         expect(screen.getByText('Example coffee beans')).toBeOnTheScreen();
@@ -73,7 +73,7 @@ describe('products', () => {
     it('shows a product with its chart, shops and alert', async () => {
         const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
         serveProduct({}, detail({ shops: [shop(), shop({ id: 'shop-2', name: 'Shop Two', is_best_value: false, is_lowest: false, stock: 'out_of_stock', note: 'Not in the comparison' })] }));
-        await renderRouter('./src/app', { initialUrl: `/product/${productId}` });
+        await openScreen(`/product/${productId}`);
 
         const chart = await screen.findByRole('image');
         expect(chart).toHaveAccessibleName(/^Lowest €7\.00 \(.*10.*\)\. Highest €9\.00 \(.*1.*\)\. Last €8\.00\.$/);
@@ -100,7 +100,7 @@ describe('products', () => {
                 ],
             },
         });
-        await renderRouter('./src/app', { initialUrl: `/product/${productId}` });
+        await openScreen(`/product/${productId}`);
 
         await userEvent.press(await screen.findByRole('radio', { name: '30 days' }));
 
@@ -112,7 +112,7 @@ describe('products', () => {
         writeCache('products', [summary()], anHourAgo);
         writeCache(`product/${productId}`, detail(), anHourAgo);
         serve({ [`GET ${path}`]: () => refusal(404, 'not_found') });
-        await renderRouter('./src/app', { initialUrl: `/product/${productId}` });
+        await openScreen(`/product/${productId}`);
 
         expect(await screen.findByText('This product no longer exists')).toBeOnTheScreen();
         expect(readCache('products')?.data).toEqual([]);
@@ -132,7 +132,7 @@ describe('products', () => {
             [`PATCH ${path}`]: (init: RequestInit) => answer(200, { product: detail(JSON.parse(String(init.body))) }),
             [`DELETE ${path}/shops/shop-1`]: { product: detail({ shops: [] }) },
         });
-        await renderRouter('./src/app', { initialUrl: `/product/${productId}` });
+        await openScreen(`/product/${productId}`);
 
         await press('Pause');
         expect(await screen.findByText('Paused. DipCatch does not check this price.')).toBeOnTheScreen();
@@ -152,7 +152,7 @@ describe('products', () => {
     it('changes the kept list too, for when the connection is gone right after', async () => {
         writeCache('products', [summary()], anHourAgo);
         serveProduct({ 'GET products': () => answer(500), [`PATCH ${path}`]: { product: detail({ paused: true }) } });
-        await renderRouter('./src/app', { initialUrl: `/product/${productId}` });
+        await openScreen(`/product/${productId}`);
 
         await press('Pause');
         await screen.findByRole('button', { name: 'Resume' });
@@ -163,7 +163,7 @@ describe('products', () => {
     it('says why a change failed', async () => {
         const said = confirmQuestions();
         serveProduct({ [`PATCH ${path}`]: () => refusal(422, 'invalid_input', 'Not now.') });
-        await renderRouter('./src/app', { initialUrl: `/product/${productId}` });
+        await openScreen(`/product/${productId}`);
 
         await press('Pause');
 
@@ -174,7 +174,7 @@ describe('products', () => {
     it('deletes after the question and goes back to the list', async () => {
         const asked = confirmQuestions();
         serveProduct({ [`DELETE ${path}`]: () => answer(204) });
-        await renderRouter('./src/app', { initialUrl: `/product/${productId}` });
+        await openScreen(`/product/${productId}`);
 
         await press('Delete product');
 
@@ -193,7 +193,7 @@ describe('price alert', () => {
     it('sets a price per unit, typed with a comma', async () => {
         const target = detail({ has_target: true, alert: { ...detail().alert, rules: [{ text: '€4.50 /kg', is_target: true, note: null }] } });
         serveProduct({ [`PUT ${path}/alert`]: { product: target } });
-        await renderRouter('./src/app', { initialUrl: `/product/${productId}` });
+        await openScreen(`/product/${productId}`);
 
         await press('Set a price');
         await userEvent.type(await screen.findByLabelText('Price /kg'), '4,50');
@@ -205,7 +205,7 @@ describe('price alert', () => {
 
     it('sets a price for the pack of one shop', async () => {
         serveProduct({ [`PUT ${path}/alert`]: { product: detail() } });
-        await renderRouter('./src/app', { initialUrl: `/product/${productId}/alert` });
+        await openScreen(`/product/${productId}/alert`);
 
         await userEvent.press(await screen.findByRole('radio', { name: 'Price of the pack' }));
         await userEvent.type(screen.getByLabelText('Price'), '0');
@@ -232,7 +232,7 @@ describe('price alert', () => {
                 return refusal(422, 'invalid_input', 'This product is compared in another unit now.');
             },
         });
-        await renderRouter('./src/app', { initialUrl: `/product/${productId}/alert` });
+        await openScreen(`/product/${productId}/alert`);
 
         await userEvent.type(await screen.findByLabelText('Price /kg'), '4.50');
         await press('Save');
@@ -245,7 +245,7 @@ describe('price alert', () => {
         const withoutUnit = detail({ has_target: true });
         withoutUnit.alert.form = { ...withoutUnit.alert.form, kind: 'unit', target: '4.5000', unit: null, unit_label: null };
         serveProduct({}, withoutUnit);
-        await renderRouter('./src/app', { initialUrl: `/product/${productId}/alert` });
+        await openScreen(`/product/${productId}/alert`);
 
         expect(await screen.findByLabelText('Price')).toHaveDisplayValue('');
         expect(screen.getByRole('radio', { name: 'Shop One €12.99' })).toBeChecked();
@@ -257,7 +257,7 @@ describe('price alert', () => {
         const withTarget = detail({ has_target: true });
         withTarget.alert.form = { ...withTarget.alert.form, kind: 'unit', target: '4.5000' };
         serveProduct({ [`DELETE ${path}/alert`]: { product: detail() } }, withTarget);
-        await renderRouter('./src/app', { initialUrl: `/product/${productId}/alert` });
+        await openScreen(`/product/${productId}/alert`);
 
         expect(await screen.findByLabelText('Price /kg')).toHaveDisplayValue('4.50');
         await userEvent.press(screen.getByRole('radio', { name: 'Price of the pack' }));

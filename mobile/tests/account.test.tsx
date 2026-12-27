@@ -1,15 +1,15 @@
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { authenticateAsync, getEnrolledLevelAsync } from 'expo-local-authentication';
-import { renderRouter } from 'expo-router/testing-library';
 import { openBrowserAsync } from 'expo-web-browser';
 import { Alert, Linking } from 'react-native';
 import { isSignedIn } from '../src/auth/session';
 import { readCache } from '../src/db/cache';
 import { language } from '../src/i18n';
+import { openScreen } from './openScreen';
 import { account, answer, emptyPhone, refusal, sentTo, serve, signedIn } from './phone';
 
 async function open(url: string): Promise<void> {
-    await renderRouter('./src/app', { initialUrl: url });
+    await openScreen(url);
 }
 
 beforeEach(() => {

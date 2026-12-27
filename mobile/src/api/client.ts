@@ -101,12 +101,17 @@ function sendAs(token: string, method: string, path: string, options: Options): 
     );
 }
 
-async function product(method: string, path: string, body?: unknown): Promise<ProductDetail> {
-    return (await request<{ product: ProductDetail }>(method, `products/${path}`, { body })).product;
+/** Encodes every value, so a slash or a question mark in an id stays part of the id. */
+function path(parts: TemplateStringsArray, ...values: string[]): string {
+    return String.raw({ raw: parts }, ...values.map((value) => encodeURIComponent(value)));
 }
 
-async function added(path: string, body: unknown): Promise<FoundProduct> {
-    return (await request<{ product: FoundProduct }>('POST', path, { body, timeoutMs: PAGE_TIMEOUT_MS })).product;
+async function product(method: string, address: string, body?: unknown): Promise<ProductDetail> {
+    return (await request<{ product: ProductDetail }>(method, address, { body })).product;
+}
+
+async function added(address: string, body: unknown): Promise<FoundProduct> {
+    return (await request<{ product: FoundProduct }>('POST', address, { body, timeoutMs: PAGE_TIMEOUT_MS })).product;
 }
 
 export const api = {
@@ -124,23 +129,23 @@ export const api = {
     /** All of them without `ids`. */
     readAlerts: (ids?: string[]): Promise<{ unread_count: number }> => request('POST', 'notifications/read', { body: { ids } }),
     registerPhone: (installation: string, pushToken: string): Promise<void> =>
-        request('PUT', `devices/${installation}`, {
+        request('PUT', path`devices/${installation}`, {
             body: { push_token: pushToken, platform: 'android', app_version: config.version },
             timeoutMs: 10_000,
         }),
-    removePhone: (installation: string): Promise<void> => request('DELETE', `devices/${installation}`, { timeoutMs: 5_000 }),
+    removePhone: (installation: string): Promise<void> => request('DELETE', path`devices/${installation}`, { timeoutMs: 5_000 }),
 
     products: async (signal?: AbortSignal): Promise<ProductSummary[]> =>
         (await request<{ products: ProductSummary[] }>('GET', 'products', { signal })).products,
     product: async (id: string, signal?: AbortSignal): Promise<ProductDetail> =>
-        (await request<{ product: ProductDetail }>('GET', `products/${id}`, { signal })).product,
+        (await request<{ product: ProductDetail }>('GET', path`products/${id}`, { signal })).product,
     history: async (id: string, range: string, signal?: AbortSignal): Promise<History> =>
-        (await request<{ history: History }>('GET', `products/${id}/history?range=${encodeURIComponent(range)}`, { signal })).history,
-    updateProduct: (id: string, change: { title?: string; paused?: boolean }): Promise<ProductDetail> => product('PATCH', id, change),
-    deleteProduct: (id: string): Promise<void> => request('DELETE', `products/${id}`),
-    removeShop: (id: string, shopId: string): Promise<ProductDetail> => product('DELETE', `${id}/shops/${shopId}`),
-    setAlert: (id: string, alert: AlertInput): Promise<ProductDetail> => product('PUT', `${id}/alert`, alert),
-    removeAlert: (id: string): Promise<ProductDetail> => product('DELETE', `${id}/alert`),
+        (await request<{ history: History }>('GET', path`products/${id}/history?range=${range}`, { signal })).history,
+    updateProduct: (id: string, change: { title?: string; paused?: boolean }): Promise<ProductDetail> => product('PATCH', path`products/${id}`, change),
+    deleteProduct: (id: string): Promise<void> => request('DELETE', path`products/${id}`),
+    removeShop: (id: string, shopId: string): Promise<ProductDetail> => product('DELETE', path`products/${id}/shops/${shopId}`),
+    setAlert: (id: string, alert: AlertInput): Promise<ProductDetail> => product('PUT', path`products/${id}/alert`, alert),
+    removeAlert: (id: string): Promise<ProductDetail> => product('DELETE', path`products/${id}/alert`),
 
     shoppingList: (signal?: AbortSignal): Promise<ShoppingList> => request('GET', 'shopping-list', { signal }),
     changeShoppingList: async (waiting: ListChange[]): Promise<ShoppingList> => {
@@ -153,16 +158,16 @@ export const api = {
     },
 
     search: (text: string, signal?: AbortSignal): Promise<SearchAnswer> =>
-        request('GET', `search?q=${encodeURIComponent(text)}`, { signal, timeoutMs: PAGE_TIMEOUT_MS }),
+        request('GET', path`search?q=${text}`, { signal, timeoutMs: PAGE_TIMEOUT_MS }),
     previewPage: (url: string, variantKey: string | null, signal?: AbortSignal): Promise<PagePreview> =>
         request('POST', 'pages/preview', { body: { url, variant_key: variantKey }, signal, timeoutMs: PAGE_TIMEOUT_MS }),
     storeProduct: (draft: string, title: string | null): Promise<FoundProduct> => added('products', { draft, title }),
     previewShop: (id: string, url: string, variantKey: string | null, signal?: AbortSignal): Promise<ShopPreview> =>
-        request('POST', `products/${id}/shops/preview`, {
+        request('POST', path`products/${id}/shops/preview`, {
             body: { url, variant_key: variantKey },
             signal,
             timeoutMs: PAGE_TIMEOUT_MS,
         }),
-    storeShop: (id: string, draft: string): Promise<FoundProduct> => added(`products/${id}/shops`, { draft }),
-    keepAsLink: (id: string, url: string): Promise<FoundProduct> => added(`products/${id}/shops`, { keep_as_link: true, url }),
+    storeShop: (id: string, draft: string): Promise<FoundProduct> => added(path`products/${id}/shops`, { draft }),
+    keepAsLink: (id: string, url: string): Promise<FoundProduct> => added(path`products/${id}/shops`, { keep_as_link: true, url }),
 };

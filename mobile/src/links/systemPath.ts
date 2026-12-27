@@ -31,8 +31,9 @@ export function screenForPage(path: string): string {
 export function screenForSystemPath(url: string): string {
     const [, scheme, host = '', rest = ''] = /^([\w.+-]+):\/\/([^/?#]*)(.*)$/.exec(url) ?? [];
 
+    // Android's own links have a scheme and a host. The router would open anything else as a screen of its own.
     if (scheme === undefined) {
-        return url;
+        return PRODUCTS;
     }
 
     if (scheme === 'https' || scheme === 'http') {
@@ -41,7 +42,7 @@ export function screenForSystemPath(url: string): string {
 
     // The website's redirect after signing in: `config.redirectUri`.
     if (host === 'oauth') {
-        return `/oauth${rest}`;
+        return rest.startsWith('?') ? `/oauth${rest}` : '/oauth';
     }
 
     return host === 'expo-sharing' ? screenForShare() : PRODUCTS;

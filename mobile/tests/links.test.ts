@@ -29,6 +29,10 @@ describe('links into the app', () => {
         ['eu.dipcatch.app://oauth?code=1&state=2', '/oauth?code=1&state=2'],
         ['eu.dipcatch.app:///', '/'],
         ['eu.dipcatch.app://anything', '/'],
+        ['eu.dipcatch.app:/add?product=x', '/'],
+        ['/add?product=x', '/'],
+        ['eu.dipcatch.app:///add?product=x\n', '/'],
+        ['eu.dipcatch.app://oauth/../add?product=x', '/oauth'],
     ])('opens %s at %s', (path, screen) => {
         expect(redirectSystemPath({ path, initial: true })).toBe(screen);
     });

@@ -8,6 +8,10 @@ ios/
 google-services.json
 *.jks
 *.keystore
+*.p12
+*.pem
+*service-account*.json
+*firebase-adminsdk*.json
 *.aab
 *.apk
 dist/

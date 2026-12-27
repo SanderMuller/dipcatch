@@ -3,6 +3,7 @@ import { useLocales } from 'expo-localization';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { followAppState, queryClient } from '../api/queryClient';
 import { updateRequired } from '../api/update';
 import { useSession } from '../auth/session';
@@ -26,9 +27,19 @@ export default function RootLayout() {
     useEffect(followAppState, []);
 
     useEffect(() => {
-        if (!signedIn) {
-            void forgetPhone();
+        if (signedIn) {
+            return undefined;
         }
+
+        void forgetPhone();
+        // Again at every return to the app: the first try fails when somebody signs out without a connection.
+        const subscription = AppState.addEventListener('change', (state) => {
+            if (state === 'active') {
+                void forgetPhone();
+            }
+        });
+
+        return () => subscription.remove();
     }, [signedIn]);
 
     useEffect(() => {

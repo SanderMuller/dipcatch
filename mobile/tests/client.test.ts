@@ -25,6 +25,15 @@ describe('API client', () => {
         });
     });
 
+    it('keeps an id inside its own part of the address', async () => {
+        signedIn();
+        fetcher.mockResolvedValue(answer(200, { product: {} }));
+
+        await api.storeShop('../account?_method=DELETE&x=', 'draft-1');
+
+        expect(fetcher.mock.calls[0]?.[0]).toBe('https://dipcatch.test/api/mobile/v1/products/..%2Faccount%3F_method%3DDELETE%26x%3D/shops');
+    });
+
     it('refreshes once when the server rejects the token of parallel requests', async () => {
         signedIn();
         fetcher.mockImplementation(async (url, init) => {

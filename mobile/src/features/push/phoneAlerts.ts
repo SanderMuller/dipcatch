@@ -196,6 +196,6 @@ export async function forgetPhone(): Promise<void> {
             storedInstallation.clear();
         });
     } catch {
-        // No connection. The next start of the app tries again.
+        // No connection. The next start of the app, or return to it, tries again.
     }
 }

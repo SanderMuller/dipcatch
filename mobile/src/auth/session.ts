@@ -1,5 +1,7 @@
+import { Image } from 'expo-image';
 import { queryClient } from '../api/queryClient';
 import { config } from '../config';
+import { reportCrash } from '../crash';
 import { wipeCache } from '../db/cache';
 import { wipeOutbox } from '../db/outbox';
 import { createStore } from '../store';
@@ -52,6 +54,8 @@ function wipe(): void {
     queryClient.clear();
     wipeCache();
     wipeOutbox();
+    // The pictures of the products are a copy too.
+    void Promise.all([Image.clearMemoryCache(), Image.clearDiskCache()]).catch(reportCrash);
 }
 
 /**

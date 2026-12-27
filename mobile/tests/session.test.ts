@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { keptQuery } from '../src/api/keptQuery';
 import { queryClient } from '../src/api/queryClient';
 import { accessToken, endSession, isSignedIn } from '../src/auth/session';
@@ -100,6 +101,17 @@ describe('session', () => {
         await query.catch(() => undefined);
 
         expect(readCache('me')).toBeUndefined();
+    });
+
+    it('removes the kept pictures when somebody signs out', () => {
+        signedIn();
+        const clearDisk = jest.spyOn(Image, 'clearDiskCache');
+        const clearMemory = jest.spyOn(Image, 'clearMemoryCache');
+
+        endSession({ byServer: false });
+
+        expect(clearDisk).toHaveBeenCalledTimes(1);
+        expect(clearMemory).toHaveBeenCalledTimes(1);
     });
 
     it('starts a new session without the data of the last one', () => {

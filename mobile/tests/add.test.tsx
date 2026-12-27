@@ -1,10 +1,10 @@
 import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { renderRouter } from 'expo-router/testing-library';
 import { getSharedPayloads } from 'expo-sharing';
 import { redirectSystemPath } from '../src/app/+native-intent';
 import { openSignIn } from '../src/auth/signIn';
 import { storedPendingSignIn } from '../src/auth/storage';
+import { openScreen } from './openScreen';
 import { answer, detail, emptyPhone, history, productId, refusal, sentTo, serve, signedIn, summary, tokenAnswer } from './phone';
 
 const link = 'https://shop.example/beans';
@@ -37,7 +37,7 @@ function share(text: string): string {
 const press = async (name: string): Promise<void> => userEvent.press(await screen.findByRole('button', { name }));
 
 async function openLink(): Promise<void> {
-    await renderRouter('./src/app', { initialUrl: '/add' });
+    await openScreen('/add');
     await userEvent.type(await screen.findByLabelText('Shop link or product name'), link);
     await press('Continue');
 }
@@ -241,7 +241,7 @@ describe('adding', () => {
     it('searches by name and leads back to the results', async () => {
         const result = { source: 'bol', title: 'Found beans', shop: 'Shop One', host: 'shop.example', url: link, price_text: '€12.99', pack_text: null, image_url: null };
         serveAdding({ 'GET search': { results: [result], incomplete: true }, 'POST pages/preview': preview('none') });
-        await renderRouter('./src/app', { initialUrl: '/add' });
+        await openScreen('/add');
         const field = await screen.findByLabelText('Shop link or product name');
 
         await userEvent.type(field, 'be');
@@ -263,7 +263,7 @@ describe('adding', () => {
             [`POST products/${productId}/shops/preview`]: shopPreview(),
             [`POST products/${productId}/shops`]: () => answer(201, { product: found }),
         });
-        await renderRouter('./src/app', { initialUrl: `/product/${productId}` });
+        await openScreen(`/product/${productId}`);
         await press('Add a shop');
         await userEvent.type(await screen.findByLabelText('Shop link or product name'), link);
         await press('Continue');
@@ -282,7 +282,7 @@ describe('sharing with DipCatch', () => {
     it('reads a shared page at once', async () => {
         signedIn();
         serveAdding({ 'POST pages/preview': preview('none') });
-        await renderRouter('./src/app', { initialUrl: share(`Example beans ${link}`) });
+        await openScreen(share(`Example beans ${link}`));
 
         expect(await screen.findByRole('button', { name: 'Track this product' })).toBeOnTheScreen();
         expect(sentTo('POST', 'pages/preview')).toEqual([{ url: link, variant_key: null }]);
@@ -294,7 +294,7 @@ describe('sharing with DipCatch', () => {
     it('starts over for a second share while the Add screen is open', async () => {
         signedIn();
         serveAdding({ 'POST pages/preview': preview('none') });
-        await renderRouter('./src/app', { initialUrl: share(link) });
+        await openScreen(share(link));
         await screen.findByRole('button', { name: 'Track this product' });
 
         await act(async () => router.navigate(share('https://two.example/tea')));
@@ -306,14 +306,14 @@ describe('sharing with DipCatch', () => {
     it('says so when the shared text holds no link', async () => {
         signedIn();
         serveAdding({});
-        await renderRouter('./src/app', { initialUrl: share('Example beans') });
+        await openScreen(share('Example beans'));
 
         expect(await screen.findByText('No shop link found in what you shared.')).toBeOnTheScreen();
     });
 
     it('goes on with the shared page after signing in', async () => {
         serveAdding({ 'POST pages/preview': preview('none'), 'POST /oauth/token': () => tokenAnswer('1') });
-        await renderRouter('./src/app', { initialUrl: share(link) });
+        await openScreen(share(link));
         expect(await screen.findByRole('button', { name: 'Sign in or create an account' })).toBeOnTheScreen();
 
         await openSignIn();
@@ -326,9 +326,7 @@ describe('sharing with DipCatch', () => {
 
     it('opens a product link after signing in', async () => {
         serveAdding({ 'POST /oauth/token': () => tokenAnswer('1') });
-        await renderRouter('./src/app', {
-            initialUrl: redirectSystemPath({ path: `https://dipcatch.eu/app/products/${productId}`, initial: true }),
-        });
+        await openScreen(redirectSystemPath({ path: `https://dipcatch.eu/app/products/${productId}`, initial: true }));
         expect(await screen.findByRole('button', { name: 'Sign in or create an account' })).toBeOnTheScreen();
 
         await openSignIn();
@@ -339,7 +337,7 @@ describe('sharing with DipCatch', () => {
 
     it('keeps the shared page for the right redirect when an old one arrives first', async () => {
         serveAdding({ 'POST pages/preview': preview('none'), 'POST /oauth/token': () => tokenAnswer('1') });
-        await renderRouter('./src/app', { initialUrl: redirectSystemPath({ path: `https://dipcatch.eu/app/products/${productId}`, initial: true }) });
+        await openScreen(redirectSystemPath({ path: `https://dipcatch.eu/app/products/${productId}`, initial: true }));
         await openSignIn();
 
         await act(async () => router.navigate('/oauth?code=old&state=old'));
@@ -353,7 +351,7 @@ describe('sharing with DipCatch', () => {
         signedIn();
         const refusals = { 'POST /oauth/token': () => answer(400, {}), [`POST products/${productId}/shops/preview`]: () => refusal(401, 'unauthenticated') };
         serveAdding(refusals);
-        await renderRouter('./src/app', { initialUrl: `/add?product=${productId}` });
+        await openScreen(`/add?product=${productId}`);
         await userEvent.type(await screen.findByLabelText('Shop link or product name'), link);
         await press('Continue');
         await screen.findByText('You were signed out. Sign in again.');
@@ -371,7 +369,7 @@ describe('sharing with DipCatch', () => {
             'POST pages/preview': () => refusal(401, 'unauthenticated'),
             'POST /oauth/token': () => answer(400, {}),
         });
-        await renderRouter('./src/app', { initialUrl: share(link) });
+        await openScreen(share(link));
 
         expect(await screen.findByText('You were signed out. Sign in again.')).toBeOnTheScreen();
         serveAdding({ 'POST pages/preview': preview('none'), 'POST /oauth/token': () => tokenAnswer('2') });
@@ -379,5 +377,17 @@ describe('sharing with DipCatch', () => {
         await act(async () => router.navigate(`/oauth?code=code-1&state=${storedPendingSignIn.read()!.state}`));
 
         expect(await screen.findByRole('button', { name: 'Track this product' })).toBeOnTheScreen();
+    });
+
+    it('starts a new product when the address names something that is no product id', async () => {
+        signedIn();
+        serveAdding({ 'POST pages/preview': preview('none') });
+        await openScreen('/add?product=..%2Fnotifications%2Fread%3F');
+
+        await userEvent.type(await screen.findByLabelText('Shop link or product name'), link);
+        await press('Continue');
+
+        expect(await screen.findByRole('button', { name: 'Track this product' })).toBeOnTheScreen();
+        expect(sentTo('POST', 'pages/preview')).toHaveLength(1);
     });
 });

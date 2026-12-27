@@ -3,7 +3,6 @@ import { focusManager } from '@tanstack/react-query';
 import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { openDatabaseSync } from 'expo-sqlite';
 import { router } from 'expo-router';
-import { renderRouter } from 'expo-router/testing-library';
 import { Alert } from 'react-native';
 import { queryClient } from '../src/api/queryClient';
 import type { ListItem, ShoppingList } from '../src/api/types';
@@ -12,6 +11,7 @@ import { prepare } from '../src/db/database';
 import { changeOutbox, waitingChanges, type ListChange } from '../src/db/outbox';
 import { sendable, shownList, withAdded, withChange, withoutAdded, withTried } from '../src/features/shoppingList/changes';
 import { sendWaitingChanges } from '../src/features/shoppingList/sync';
+import { openScreen } from './openScreen';
 import { answer, detail, emptyPhone, fetcher, history, listItem, productId, refusal, sentTo, serve, signedIn } from './phone';
 
 type Sent = Pick<ListChange, 'id' | 'product_id' | 'listed_at' | 'action'>;
@@ -99,7 +99,7 @@ const settle = async (ms = 0): Promise<void> => act(async () => void (await jest
 const isWaiting = () => waitingChanges().map(({ action, listed_at }) => [action, listed_at]);
 
 async function openList(initialUrl = '/shopping-list'): Promise<void> {
-    await renderRouter('./src/app', { initialUrl });
+    await openScreen(initialUrl);
     await screen.findByText(initialUrl === '/shopping-list' ? /^Example coffee beans$/ : 'Price history');
 }
 
@@ -434,7 +434,7 @@ describe('signing out', () => {
         changeOutbox((changes) => withChange(changes, [coffee], 'cross_off'));
         changeOutbox((changes) => withChange(withTried(changes, changes), [coffee], 'uncross'));
         disconnect();
-        await renderRouter('./src/app', { initialUrl: '/account' });
+        await openScreen('/account');
 
         await press('Sign out');
         await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Sign out', question, expect.anything(), expect.anything()));
