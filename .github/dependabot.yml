@@ -47,6 +47,8 @@ updates:
 
   # Expo picks the version of React Native and of every `expo-` package that
   # belongs to an SDK: `npx expo install --fix` raises those together.
+  # `expo-iap` belongs to none. Raise it by hand, and read first whether it
+  # still never acknowledges a purchase by itself.
   - package-ecosystem: "npm"
     directory: "/mobile"
     schedule:

@@ -121,6 +121,49 @@ jest.mock('expo-notifications', () => {
     };
 });
 
+/** Google Play, in memory. `play` in `tests/phone.ts` holds the state. */
+jest.mock('expo-iap', () => {
+    const state = {
+        missing: false,
+        offers: [] as unknown[],
+        owned: [] as unknown[],
+        purchased: new Set<unknown>(),
+        failed: new Set<unknown>(),
+    };
+    const listen = (listeners: Set<unknown>) => (listener: unknown) => {
+        listeners.add(listener);
+
+        return { remove: () => listeners.delete(listener) };
+    };
+    const reach = (result: unknown) => {
+        if (state.missing) {
+            throw Object.assign(new Error('Billing unavailable'), { code: 'billing-unavailable' });
+        }
+
+        return result;
+    };
+
+    return {
+        state,
+        ErrorCode: {
+            NetworkError: 'network-error',
+            RemoteError: 'remote-error',
+            ServiceDisconnected: 'service-disconnected',
+            ServiceError: 'service-error',
+            ServiceTimeout: 'service-timeout',
+        },
+        isUserCancelledError: (error: { code?: string }) => error.code === 'user-cancelled',
+        initConnection: jest.fn(async () => reach(true)),
+        fetchProducts: jest.fn(async ({ skus }: { skus: string[] }) =>
+            reach(state.offers.length === 0 ? [] : [{ id: skus[0], platform: 'android', type: 'subs', subscriptionOffers: state.offers }]),
+        ),
+        getAvailablePurchases: jest.fn(async () => reach(state.owned)),
+        requestPurchase: jest.fn(async () => []),
+        purchaseUpdatedListener: listen(state.purchased),
+        purchaseErrorListener: listen(state.failed),
+    };
+});
+
 jest.mock('expo-local-authentication', () => ({
     SecurityLevel: { NONE: 0, SECRET: 1 },
     getEnrolledLevelAsync: jest.fn(async () => 1),

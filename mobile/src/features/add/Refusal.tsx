@@ -1,23 +1,17 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { ApiError } from '../../api/errors';
 import { errorText } from '../../api/errors';
-import type { Account } from '../../api/types';
 import { t } from '../../i18n';
 import { Button } from '../../ui/Button';
 import { Text } from '../../ui/Text';
 import { space } from '../../ui/theme';
 import { useAccount } from '../account/useAccount';
+import { canGetPro } from '../billing/PlanStatus';
 import type { AddFlow, AddState } from './addFlow';
 
 const TRY_AGAIN = ['try_again', 'preview_again', 'verify_email'];
-
-/** Which limit of the plan stopped this. */
-function limitText(account: Account | undefined, productId: string | null): string | null {
-    const max = productId === null ? account?.limits.products_max : account?.limits.shops_per_product;
-
-    return max === undefined || max === null ? null : t(productId === null ? 'add.limitProducts' : 'add.limitShops', { max });
-}
 
 function leadsOf(error: ApiError): { shop?: string; host: string }[] {
     return Array.isArray(error.details.leads) ? error.details.leads : [];
@@ -27,6 +21,9 @@ function leadsOf(error: ApiError): { shop?: string; host: string }[] {
 export function Refusal({ state, flow }: { state: Extract<AddState, { kind: 'error' }>; flow: AddFlow }) {
     const { error, productId } = state;
     const account = useAccount().data;
+    // Null means no limit, undefined that the account is not loaded.
+    const max = productId === null ? account?.limits.products_max : account?.limits.shops_per_product;
+    const [maxThen] = useState(max);
     const [waiting, setWaiting] = useState(error.retryAfter !== null && error.retryAfter > 0);
 
     useEffect(() => {
@@ -41,11 +38,24 @@ export function Refusal({ state, flow }: { state: Extract<AddState, { kind: 'err
 
     const leads = leadsOf(error);
     const canKeep = error.actions.includes('keep_as_link');
-    const canRetry = error.status === 0 || error.status >= 500 || error.actions.some((action) => TRY_AGAIN.includes(action));
+    const isLimit = error.code === 'plan_limit';
+    const limitRaised = isLimit && typeof maxThen === 'number' && (max === null || (max !== undefined && max > maxThen));
+    const canRetry = limitRaised || error.status === 0 || error.status >= 500 || error.actions.some((action) => TRY_AGAIN.includes(action));
+
+    function refusalText(): string {
+        if (limitRaised) {
+            return t('add.limitRaised');
+        }
+
+        return isLimit && typeof max === 'number' ? t(productId === null ? 'add.limitProducts' : 'add.limitShops', { max }) : errorText(error);
+    }
 
     return (
         <View style={{ gap: space.m }}>
-            <Text>{(error.code === 'plan_limit' && limitText(account, productId)) || errorText(error)}</Text>
+            <Text>{refusalText()}</Text>
+            {isLimit && !limitRaised && account !== undefined && canGetPro(account.billing) && (
+                <Button label={t('pro.see')} onPress={() => router.push('/pro')} />
+            )}
             {leads.length > 0 && (
                 <View>
                     <Text>{t('add.leads')}</Text>

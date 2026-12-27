@@ -18,7 +18,16 @@ export interface Billing {
     play_account_id: string | null;
     trial_days: number | null;
     manage_in_play: boolean;
+    /** What Pro holds, whatever plan this account has. */
+    pro: { products_max: number | null; check_hours: number; history_days: number };
     status: { kind: BillingKind; date: string | null; renews: boolean };
+}
+
+export interface PurchaseAnswer {
+    /** `none`: known, and it gives nothing now. A refusal is an error. */
+    result: 'pro' | 'pending' | 'none';
+    message: string | null;
+    billing: Billing;
 }
 
 export interface HistoryRange {

@@ -3,8 +3,10 @@
 namespace App\Http\Mobile;
 
 use App\Actions\Billing\StartAccountTrial;
+use App\Billing\Entitlements;
 use App\Billing\GooglePlay\PlayAccountId;
 use App\Billing\GooglePlay\PlayBillingGate;
+use App\Billing\Plan;
 use App\Billing\PlanSource;
 use App\Billing\ProPrice;
 use App\Models\PlaySubscription;
@@ -33,7 +35,22 @@ final class MobileBilling
             'trial_days' => StartAccountTrial::isOfferedTo($user) ? ProPrice::trialDays() : null,
             // Whatever the status says: nobody Google charges may lose the way to cancel.
             'manage_in_play' => $user->hasLivePlaySubscription(),
+            'pro' => self::pro(),
             'status' => self::status($user),
+        ];
+    }
+
+    /**
+     * @return array{products_max: ?int, check_hours: int, history_days: int}
+     */
+    private static function pro(): array
+    {
+        $pro = Entitlements::of(Plan::Pro);
+
+        return [
+            'products_max' => $pro->maxProducts(),
+            'check_hours' => $pro->recheckIntervalHours(),
+            'history_days' => $pro->historyKeptDays(),
         ];
     }
 

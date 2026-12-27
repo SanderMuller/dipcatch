@@ -24,6 +24,29 @@ export const android = jest.requireMock<{
     tellToken: () => void;
 }>('expo-notifications');
 
+type StoreListeners = Set<(event: unknown) => void>;
+
+export const play = jest.requireMock<{
+    state: { missing: boolean; offers: unknown[]; owned: unknown[]; purchased: StoreListeners; failed: StoreListeners };
+}>('expo-iap').state;
+
+/** A plan as `expo-iap` gives it, or with `offer` an extra offer on that plan. */
+export function playOffer(basePlan: string, price: string, offer: string | null = null) {
+    const phases = [...(offer === null ? [] : ['€0.99']), price].map((formattedPrice) => ({ formattedPrice }));
+
+    return {
+        id: offer ?? basePlan,
+        basePlanIdAndroid: basePlan,
+        offerTokenAndroid: `offer-${offer ?? basePlan}`,
+        displayPrice: phases[0]?.formattedPrice,
+        pricingPhasesAndroid: { pricingPhaseList: phases },
+    };
+}
+
+export function playPurchase(purchaseToken: string) {
+    return { productId: 'pro', purchaseToken, purchaseState: 'purchased' };
+}
+
 /** Somebody taps an alert. `path` is the page of the website it is about. */
 export function tapAlert(path?: string): void {
     const data = path === undefined ? {} : { path };
@@ -40,6 +63,7 @@ export function emptyPhone(): void {
     language.set('en');
     updateRequired.set(false);
     Object.assign(android.state, { granted: false, canAskAgain: true, willAllow: true, token: 'push-1', channel: null, tapped: null });
+    Object.assign(play, { missing: false, offers: [], owned: [] });
     fetcher.mockReset();
     globalThis.fetch = fetcher as unknown as typeof fetch;
 }
@@ -76,6 +100,7 @@ export const account = {
         play_account_id: null,
         trial_days: null,
         manage_in_play: false,
+        pro: { products_max: 250, check_hours: 6, history_days: 365 },
         status: { kind: 'free', date: null, renews: false },
     },
 };

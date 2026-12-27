@@ -5,7 +5,7 @@ import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
  * phone may not have. The kept answers go then. The outbox stays: it holds
  * changes that exist nowhere else.
  */
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 
 let database: SQLiteDatabase | null = null;
 

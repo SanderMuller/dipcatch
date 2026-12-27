@@ -8,11 +8,13 @@ import type {
     Account,
     AlertInput,
     Alerts,
+    Billing,
     FoundProduct,
     History,
     PagePreview,
     ProductDetail,
     ProductSummary,
+    PurchaseAnswer,
     SearchAnswer,
     ShoppingList,
     ShopPreview,
@@ -112,6 +114,10 @@ export const api = {
     updateAccount: (change: { store_alerts: boolean }): Promise<Account> => request('PATCH', 'me', { body: change }),
     // DipCatch first ends the subscriptions at Stripe and Google Play.
     deleteAccount: (email: string): Promise<void> => request('DELETE', 'account', { body: { email }, timeoutMs: PAGE_TIMEOUT_MS }),
+    startTrial: async (): Promise<Billing> => (await request<{ billing: Billing }>('POST', 'billing/trial')).billing,
+    /** `recovery`: nobody just bought this, so `message` is only there for news. */
+    confirmPurchase: (token: string, recovery: boolean): Promise<PurchaseAnswer> =>
+        request('POST', 'billing/play/purchases', { body: { purchase_token: token, recovery }, timeoutMs: PAGE_TIMEOUT_MS }),
     revokeToken: (): Promise<void> => request('DELETE', 'token', { timeoutMs: 5_000 }),
 
     alerts: (signal?: AbortSignal): Promise<Alerts> => request('GET', 'notifications', { signal }),

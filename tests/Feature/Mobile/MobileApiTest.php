@@ -45,6 +45,7 @@ test('me gives the account, its limits and the history ranges', function (): voi
             'play_account_id' => null,
             'trial_days' => null,
             'manage_in_play' => false,
+            'pro' => ['products_max' => 250, 'check_hours' => 6, 'history_days' => 365],
             'status' => ['kind' => 'free', 'date' => null, 'renews' => false],
         ],
     ]);

@@ -14,6 +14,7 @@ import { Screen } from '../../ui/Screen';
 import { Answer } from '../../ui/states';
 import { Text } from '../../ui/Text';
 import { space } from '../../ui/theme';
+import { canGetPro, PlanStatus } from '../billing/PlanStatus';
 import { PhoneAlertsCard } from '../push/PhoneAlertsCard';
 import { sendWaitingChanges } from '../shoppingList/sync';
 import { useAccount } from './useAccount';
@@ -87,6 +88,8 @@ function askForHelp(address: string): Promise<void> {
 
 function Details({ account }: { account: Account }) {
     const { products_used: used, products_max: max } = account.limits;
+    const { kind } = account.billing.status;
+    const showsPro = kind === 'free' ? canGetPro(account.billing) : kind !== 'blocked';
 
     return (
         <Card>
@@ -96,6 +99,8 @@ function Details({ account }: { account: Account }) {
             </View>
             <Fact name={t('account.plan')} value={t(account.plan === 'pro' ? 'account.pro' : 'account.free')} />
             <Fact name={t('account.products')} value={max === null ? String(used) : t('account.productsOf', { used, max })} />
+            {kind !== 'free' && <PlanStatus account={account} />}
+            {showsPro && <Button kind="secondary" label={t('pro.see')} onPress={() => router.push('/pro')} />}
         </Card>
     );
 }

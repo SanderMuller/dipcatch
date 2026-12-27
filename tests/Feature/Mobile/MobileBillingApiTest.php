@@ -32,6 +32,7 @@ test('an account that may buy gets what the purchase needs, with an id that neve
             'play_account_id' => $id,
             'trial_days' => 14,
             'manage_in_play' => false,
+            'pro' => ['products_max' => 250, 'check_hours' => 6, 'history_days' => 365],
             'status' => ['kind' => 'free', 'date' => null, 'renews' => false],
         ]);
 
