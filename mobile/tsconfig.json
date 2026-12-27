@@ -5,5 +5,5 @@
         "noUncheckedIndexedAccess": true,
         "types": ["jest"]
     },
-    "include": ["src", "tests", "app.config.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
+    "include": ["src", "tests", "plugins", "app.config.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
 }

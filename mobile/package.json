@@ -12,7 +12,7 @@
         "android": "expo run:android",
         "prebuild": "expo prebuild --platform android --clean",
         "compile": "tsc --noEmit",
-        "lint": "oxlint --deny-warnings src tests app.config.ts",
+        "lint": "oxlint --deny-warnings src tests plugins app.config.ts",
         "test": "jest"
     },
     "dependencies": {

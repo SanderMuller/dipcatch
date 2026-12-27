@@ -103,6 +103,7 @@ const config: ExpoConfig = {
                 dark: { image: './assets/images/splash-dark.png', backgroundColor: '#0a0a0a' },
             },
         ],
+        './plugins/withReleaseSigning',
     ],
     experiments: { typedRoutes: true },
 };
