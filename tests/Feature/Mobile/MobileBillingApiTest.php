@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
+use Stripe\WebhookSignature;
 
 /** What the app may sell, and what it says about the plan. */
 beforeEach(function (): void {
@@ -151,4 +152,47 @@ test('a trial does not start while a purchase is being confirmed', function (): 
     $this->postJson('/api/mobile/v1/billing/trial')->assertServiceUnavailable()->assertJsonPath('error.code', 'try_again_later');
 
     expect($me->fresh()?->trial_ends_at)->toBeNull();
+});
+
+/**
+ * Stripe's own request, through the real route: the signature is checked, and
+ * Cashier's handlers run.
+ */
+function stripeSubscriptionEvent(string $type, string $status): void
+{
+    $body = json_encode([
+        'id' => "evt_{$status}",
+        'type' => "customer.subscription.{$type}",
+        'data' => ['object' => [
+            'id' => 'sub_unpaid',
+            'customer' => 'cus_robin',
+            'status' => $status,
+            'metadata' => ['type' => 'pro'],
+            'items' => ['data' => [['id' => 'si_1', 'quantity' => 1, 'price' => ['id' => 'price_1', 'product' => 'prod_1']]]],
+        ]],
+    ], JSON_THROW_ON_ERROR);
+
+    // Stripe is nobody's session.
+    app('auth')->forgetGuards();
+    app('auth')->shouldUse('web');
+
+    test()->call('POST', '/stripe/webhook', server: [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_STRIPE_SIGNATURE' => WebhookSignature::generateSignatureHeader($body, 'whsec_1'),
+    ], content: $body)->assertOk();
+}
+
+test('a checkout at Stripe that was never paid does not give the trial back', function (): void {
+    $me = mobileUser(User::factory()->create(['stripe_id' => 'cus_robin']));
+    $this->postJson('/api/mobile/v1/billing/trial')->assertOk();
+    $this->travel(ProPrice::trialDays() + 1)->days();
+
+    stripeSubscriptionEvent('created', 'incomplete');
+    expect($me->refresh()->trial_ends_at)->toBeNull()->and($me->subscriptions()->count())->toBe(1);
+    stripeSubscriptionEvent('updated', 'incomplete_expired');
+    expect($me->subscriptions()->count())->toBe(0);
+
+    mobileUser($me->refresh());
+    $this->postJson('/api/mobile/v1/billing/trial')->assertJsonPath('error.code', 'not_for_sale');
+    expect($me->refresh()->qualifiesForTrial())->toBeFalse();
 });

@@ -9,6 +9,7 @@ use App\Billing\GooglePlay\PlayDeveloperApi;
 use App\Billing\StripeCustomers;
 use App\Models\PlaySubscription;
 use App\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -33,16 +34,30 @@ final readonly class DeleteUser
     public function __invoke(User $user, User $actor): void
     {
         // Until the row is gone: a purchase confirmed in between would keep renewing.
-        PlayBillingLock::hold($user->id, function () use ($user): void {
+        $deleted = PlayBillingLock::hold($user->id, function () use ($user): bool {
+            try {
+                // A checkout can have made a Stripe customer while this waited for the lock.
+                $user->refresh();
+            } catch (ModelNotFoundException) {
+                // The same request, sent twice.
+                return false;
+            }
+
             $this->stopGooglePlay($user);
             $this->stopStripe($user);
             $this->remove($user);
+
+            return true;
         });
 
         // The row is gone, so the remember token is too. Without this a
         // later logout on the same instance cycles the token and saves the
         // model, which re-inserts the account Laravel just deleted.
         $user->setRememberToken('');
+
+        if (! $deleted) {
+            return;
+        }
 
         // A delete leaves no row behind to read afterwards, so the email is
         // logged with the id.

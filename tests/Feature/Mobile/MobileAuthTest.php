@@ -6,9 +6,12 @@ use App\Console\Commands\PruneUnusedOAuthClientsCommand;
 use App\Http\Extension\ExtensionScope;
 use App\Http\Mobile\LogoutResponse;
 use App\Http\Mobile\MobileScope;
+use App\Models\MobileDevice;
 use App\Models\OAuthClient;
 use App\Models\User;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Route;
+use Laravel\Passport\AccessToken;
 use Laravel\Passport\ApiTokenCookieFactory;
 use Laravel\Passport\Bridge\ClientRepository as BridgeClientRepository;
 use Laravel\Passport\Bridge\Scope;
@@ -16,6 +19,7 @@ use Laravel\Passport\Bridge\ScopeRepository;
 use Laravel\Passport\Client;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
+use Laravel\Passport\Token;
 use League\OAuth2\Server\Entities\ScopeEntityInterface;
 
 function mobileClient(): Client
@@ -142,6 +146,39 @@ test('signing out in the app ends its token', function (): void {
     $this->withToken($token)->getJson('/api/mobile/v1/me')->assertUnauthorized();
 });
 
+test('signing out in the app forgets its phones once no other phone is signed in', function (): void {
+    $user = User::factory()->create();
+    $client = mobileClient();
+    $first = mobileAccessToken($client, $user);
+    $second = mobileAccessToken($client, $user);
+    MobileDevice::factory()->for($user)->count(2)->create();
+    $signOut = function (string $token): void {
+        $this->withToken($token)->deleteJson('/api/mobile/v1/token')->assertNoContent();
+        $this->app->make('auth')->forgetGuards();
+    };
+
+    $signOut($first);
+    expect($user->mobileDevices()->count())->toBe(2);
+
+    $signOut($second);
+    expect($user->mobileDevices()->count())->toBe(0);
+});
+
+test('signing out in the browser extension leaves the phones alone', function (): void {
+    mobileClient();
+    $user = User::factory()->create();
+    MobileDevice::factory()->for($user)->create();
+    $this->artisan('dipcatch:extension-client', ['--redirect' => ['https://abc.chromiumapp.org/']])->assertSuccessful();
+    $extension = Client::query()->whereKeyNot(OAuthClient::mobileClientId())->sole();
+    $token = $extension->tokens()->forceCreate(['id' => str_repeat('b', 80), 'user_id' => $user->id, 'client_id' => $extension->id, 'scopes' => [ExtensionScope::NAME], 'revoked' => false, 'expires_at' => now()->addYear()]);
+    $this->actingAs($user->withAccessToken(new AccessToken(['oauth_access_token_id' => $token->getKey(), 'oauth_client_id' => $extension->id, 'oauth_user_id' => $user->id, 'oauth_scopes' => [ExtensionScope::NAME]])), 'api');
+
+    $this->deleteJson('/api/extension/v1/token')->assertNoContent();
+
+    expect(Token::query()->findOrFail($token->getKey())->getAttribute('revoked'))->toBeTrue()
+        ->and($user->mobileDevices()->count())->toBe(1);
+});
+
 test('the consent screen says what the app can do and where it goes', function (): void {
     $this->actingAs(User::factory()->create())
         ->get(mobileAuthorizeUrl(mobileClient()))
@@ -173,14 +210,18 @@ test('an app sign-in always shows the consent screen, even with a live token', f
     'client id in capitals' => [null, true],
 ]);
 
-test('the cookie of a signed-in browser does not open the app api', function (): void {
+test('the cookie of a signed-in browser opens no api that is meant for a token', function (): void {
     $user = User::factory()->create();
     $cookie = resolve(ApiTokenCookieFactory::class)->make($user->id, 'csrf-token');
     $request = $this->withCredentials()
         ->withCookie($cookie->getName(), (string) $cookie->getValue())
         ->withHeader('X-CSRF-TOKEN', 'csrf-token');
 
-    $request->getJson('/api/extension/v1/me')->assertOk();
+    // The cookie itself is good: `auth:api` alone accepts it.
+    Route::get('/only-auth-api', static fn (): string => 'in')->middleware('auth:api');
+    $request->getJson('/only-auth-api')->assertOk();
+    $request->getJson('/api/extension/v1/me')->assertUnauthorized();
+    $request->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->assertUnauthorized();
     $request->deleteJson('/api/mobile/v1/account', ['email' => $user->email])
         ->assertUnauthorized()
         ->assertJsonPath('error.code', 'unauthenticated');

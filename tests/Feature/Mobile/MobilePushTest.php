@@ -355,3 +355,27 @@ test('the third busy answer is the last: the job fails and says why', function (
     $job->assertNotReleased();
     Exceptions::assertReported(static fn (GoogleApiFailed $exception): bool => $exception->getCode() === 503);
 });
+
+test('the same refusal for one user is reported once an hour, and the phones stay', function (): void {
+    Exceptions::fake();
+    configureFcm();
+    fakeFcm(400, fcmError('INVALID_ARGUMENT', 'INVALID_ARGUMENT'));
+    $user = pushUser();
+    $jobs = MobileDevice::factory()->for($user)->count(2)->create()->map(pushJob(...));
+    $another = pushJob(MobileDevice::factory()->create());
+
+    foreach ([...$jobs, $another] as $job) {
+        runPushJob($job);
+    }
+
+    $jobs[0]->assertFailed();
+    $jobs[1]->assertNotFailed();
+    $another->assertFailed();
+    Exceptions::assertReportedCount(2);
+    expect($user->mobileDevices()->count())->toBe(2);
+
+    $this->travel(61)->minutes();
+    $later = pushJob($user->mobileDevices()->firstOrFail());
+    runPushJob($later);
+    $later->assertFailed();
+});

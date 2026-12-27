@@ -46,8 +46,10 @@ Route::prefix('api/mobile/v1')
         Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::post('notifications/read', [NotificationController::class, 'read'])->name('notifications.read');
 
-        Route::post('billing/trial', AccountTrialController::class)->name('billing.trial');
-        Route::post('billing/play/purchases', PlayPurchaseController::class)->name('billing.play.purchases');
+        Route::middleware('throttle:mobile-billing')->group(function (): void {
+            Route::post('billing/trial', AccountTrialController::class)->name('billing.trial');
+            Route::post('billing/play/purchases', PlayPurchaseController::class)->name('billing.play.purchases');
+        });
 
         Route::put('devices/{installation}', [DeviceController::class, 'update'])->whereUuid('installation')->name('devices.update');
         Route::delete('devices/{installation}', [DeviceController::class, 'destroy'])->whereUuid('installation')->name('devices.destroy');

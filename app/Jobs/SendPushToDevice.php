@@ -10,6 +10,7 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\Backoff;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Sends one alert to one phone. One job per phone, so a retry for one never
@@ -29,6 +30,9 @@ final class SendPushToDevice implements ShouldQueue
 
     /** The longest delay an SQS queue takes. */
     private const int MAX_WAIT = 900;
+
+    /** How long one kind of refusal stays quiet for a user after it was reported. */
+    private const int REFUSAL_QUIET_SECONDS = 3600;
 
     /**
      * @param  int  $userId  Whose alert it is: the phone can change accounts while the job waits.
@@ -75,7 +79,16 @@ final class SendPushToDevice implements ShouldQueue
             return;
         }
 
-        report($failure);
-        $this->fail($failure);
+        // The same refusal comes back for each phone and each alert, and a
+        // failed job mails the operator every time.
+        RateLimiter::attempt(
+            "fcm-refusal:{$this->userId}:{$status}:{$code}",
+            maxAttempts: 1,
+            callback: function () use ($failure): void {
+                report($failure);
+                $this->fail($failure);
+            },
+            decaySeconds: self::REFUSAL_QUIET_SECONDS,
+        );
     }
 }

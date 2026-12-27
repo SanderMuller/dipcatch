@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use App\Http\Controllers\McpOauthDiscoveryController;
+use App\Http\Middleware\RequireAppToken;
 use App\Mcp\Servers\DipCatchServer;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
@@ -37,4 +38,4 @@ Mcp::web('/mcp', DipCatchServer::class)
     //
     // `verified`: a token issued to an account that never proved its address
     // must not reach the tools — see RequireVerifiedEmailToAddCredentials.
-    ->middleware(['auth:api', EnsureEmailIsVerified::class, 'scopes:mcp:use', 'throttle:mcp']);
+    ->middleware(['auth:api', RequireAppToken::class, EnsureEmailIsVerified::class, 'scopes:mcp:use', 'throttle:mcp']);

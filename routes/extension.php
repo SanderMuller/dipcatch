@@ -5,6 +5,7 @@ use App\Http\Controllers\Extension\KnownShopController;
 use App\Http\Controllers\Extension\PageController;
 use App\Http\Controllers\Extension\ProductController;
 use App\Http\Controllers\Extension\ShopController;
+use App\Http\Middleware\RequireAppToken;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Support\Facades\Route;
 
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/extension/v1')
     ->name('extension.')
-    ->middleware(['auth:api', EnsureEmailIsVerified::class, 'scopes:extension:use', 'throttle:extension'])
+    ->middleware(['auth:api', RequireAppToken::class, EnsureEmailIsVerified::class, 'scopes:extension:use', 'throttle:extension'])
     ->group(function (): void {
         Route::get('me', [AccountController::class, 'show'])->name('me');
         Route::delete('token', [AccountController::class, 'destroyToken'])->name('token.destroy');

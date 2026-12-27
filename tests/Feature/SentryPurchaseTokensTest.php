@@ -1,7 +1,12 @@
 <?php declare(strict_types=1);
 
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Sentry\Breadcrumb;
 use Sentry\Event;
+use Sentry\ExceptionDataBag;
+use Sentry\Frame;
+use Sentry\Stacktrace;
 use Sentry\Tracing\SpanContext;
 use Sentry\Tracing\TransactionContext;
 
@@ -30,3 +35,31 @@ test('a purchase token does not reach Sentry, and other addresses stay as they a
     'an acknowledgement' => [fn (): string => playPurchasesUrl('subscriptions/pro/tokens/secret%2F1:acknowledge'), fn (): string => playPurchasesUrl('subscriptions/pro/tokens/[token]:acknowledge')],
     'a shop' => ['https://shop.example/tokens/abc', 'https://shop.example/tokens/abc'],
 ]);
+
+test('the values of a failed query do not reach Sentry', function (): void {
+    $onError = config('sentry.before_send');
+    assert(is_callable($onError));
+    $failure = null;
+
+    try {
+        DB::table('no_such_table')->where('push_token', 'secret-token')->first();
+    } catch (QueryException $exception) {
+        $failure = $exception;
+    }
+
+    assert($failure instanceof QueryException);
+    $frame = new Frame('select', 'Connection.php', 1, vars: ['bindings' => ['secret-token']]);
+    $event = Event::createEvent();
+    $event->setExceptions([
+        new ExceptionDataBag($failure, new Stacktrace([$frame])),
+        new ExceptionDataBag(new RuntimeException('Failed for ' . playPurchasesUrl('subscriptionsv2/tokens/secret-token'))),
+    ]);
+
+    $sent = $onError($event);
+    assert($sent instanceof Event);
+
+    expect($sent->getExceptions()[0]->getValue())->toContain('push_token')->not->toContain('secret-token')
+        ->and($sent->getExceptions()[1]->getValue())->toContain('[token]')->not->toContain('secret-token')
+        ->and($frame->getVars())
+        ->toBeEmpty();
+});

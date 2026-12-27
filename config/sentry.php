@@ -62,6 +62,7 @@ return [
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#max_request_body_size
     'max_request_body_size' => 'none',
 
+    'before_send' => [SentryPurchaseTokens::class, 'fromError'],
     'before_breadcrumb' => [SentryPurchaseTokens::class, 'fromBreadcrumb'],
     'before_send_transaction' => [SentryPurchaseTokens::class, 'fromTransaction'],
 

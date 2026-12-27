@@ -35,11 +35,32 @@ final readonly class SyncPlaySubscription
             'synced_at' => now(),
         ])->save();
 
-        if ($subscription->acknowledged_at === null && $subscription->isEntitled()) {
-            $this->acknowledge($subscription);
+        if ($subscription->isEntitled()) {
+            $this->endReplaced($subscription);
+
+            if ($subscription->acknowledged_at === null) {
+                $this->acknowledge($subscription);
+            }
         }
 
         return $subscription;
+    }
+
+    /**
+     * Google moves what was paid for the earlier purchase to this one, but can
+     * still call the earlier one paid until its old end. It may belong to
+     * another account, which would then have Pro on the same money.
+     */
+    private function endReplaced(PlaySubscription $subscription): void
+    {
+        if ($subscription->linked_purchase_token === null) {
+            return;
+        }
+
+        PlaySubscription::query()
+            ->where('purchase_token', $subscription->linked_purchase_token)
+            ->whereNull('replaced_at')
+            ->update(['replaced_at' => now()]);
     }
 
     /** A failure takes nothing from the person, who has paid. The hourly run tries again. */

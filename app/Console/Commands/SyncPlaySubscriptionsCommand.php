@@ -57,7 +57,7 @@ final class SyncPlaySubscriptionsCommand extends Command
         return $query
             ->whereNotIn('state', PlaySubscription::ENDED_STATES)
             ->where(static fn (EloquentQueryBuilder $due): EloquentQueryBuilder => $due
-                ->where(static fn (EloquentQueryBuilder $open): EloquentQueryBuilder => $open->whereNull('acknowledged_at')->whereNull('refused_reason'))
+                ->where(static fn (EloquentQueryBuilder $open): EloquentQueryBuilder => $open->whereNull('acknowledged_at')->whereNull('refused_reason')->whereNull('replaced_at'))
                 ->orWhere('expires_at', '<=', now()));
     }
 

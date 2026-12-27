@@ -8,10 +8,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Extension\ExtensionError;
 use App\Http\Requests\Mobile\RegisterDeviceRequest;
 use App\Models\User;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
+use PDOException;
 use RuntimeException;
 
 /** Push alerts on this phone, on or off. */
@@ -31,8 +31,9 @@ final class DeviceController extends Controller
                 $input->string('platform')->toString(),
                 $input->string('app_version')->toString(),
             );
-        } catch (QueryException $exception) {
-            // Its message holds the push token, which must not reach a log.
+        } catch (PDOException $exception) {
+            // Its message can hold the push token, which must not reach a log. Not
+            // only a QueryException: Laravel has its own class for a deadlock.
             report(new RuntimeException("A phone could not be registered: SQLSTATE {$exception->getCode()}."));
 
             throw ExtensionError::of(ExtensionErrorCode::TryAgainLater);

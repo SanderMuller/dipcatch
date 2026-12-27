@@ -146,7 +146,8 @@ trait Subscribes
      */
     public function qualifiesForTrial(): bool
     {
-        return $this->trial_ends_at === null
+        return $this->trial_used_at === null
+            && $this->trial_ends_at === null
             && $this->subscriptions()->where('type', Plan::SUBSCRIPTION_TYPE)->doesntExist()
             && $this->playSubscriptions()->doesntExist();
     }

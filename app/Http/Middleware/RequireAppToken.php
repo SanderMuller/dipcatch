@@ -10,8 +10,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Refuses a request that `auth:api` let in on the website's session. Passport
- * hands any signed-in browser a cookie for it that passes every scope check,
- * and the app's API deletes an account without asking for the password.
+ * hands any signed-in browser a cookie for it that passes every scope check
+ * and keeps working after "sign out everywhere". The app's API also deletes an
+ * account without asking for the password.
  */
 final class RequireAppToken
 {

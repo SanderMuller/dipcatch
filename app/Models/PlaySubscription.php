@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property PlayRefusal|null $refused_reason Set once: Google refunds the purchase, because nobody acknowledges it.
  * @property CarbonImmutable|null $refusal_told_at When the app was told about the refund.
  * @property CarbonImmutable $synced_at
+ * @property CarbonImmutable|null $replaced_at When a later purchase took its place, maybe on another account. It gives nothing any more.
  * @property-read User $user
  */
 #[Unguarded]
@@ -73,7 +74,7 @@ final class PlaySubscription extends Model
     /** Gives Pro now. The same rule as the `entitled` scope. */
     public function isEntitled(): bool
     {
-        if ($this->refused_reason !== null || $this->expires_at === null || ! in_array($this->state, self::PAID_STATES, strict: true)) {
+        if (! $this->counts() || $this->expires_at === null || ! in_array($this->state, self::PAID_STATES, strict: true)) {
             return false;
         }
 
@@ -83,7 +84,12 @@ final class PlaySubscription extends Model
     /** Google may still charge for it, so nobody may be sold a second one. The same rule as the `live` scope. */
     public function isLive(): bool
     {
-        return $this->isEntitled() || ($this->refused_reason === null && in_array($this->state, self::WAITING_STATES, strict: true));
+        return $this->isEntitled() || ($this->counts() && in_array($this->state, self::WAITING_STATES, strict: true));
+    }
+
+    private function counts(): bool
+    {
+        return $this->refused_reason === null && $this->replaced_at === null;
     }
 
     /**
@@ -101,6 +107,7 @@ final class PlaySubscription extends Model
     protected function entitled(EloquentQueryBuilder $query): void
     {
         $query->whereNull('refused_reason')
+            ->whereNull('replaced_at')
             ->whereIn('state', self::PAID_STATES)
             ->where(static fn (EloquentQueryBuilder $dates): EloquentQueryBuilder => $dates
                 ->where('expires_at', '>', now())
@@ -119,6 +126,7 @@ final class PlaySubscription extends Model
             ->where(static fn (EloquentQueryBuilder $paid): EloquentQueryBuilder => $paid->entitled())
             ->orWhere(static fn (EloquentQueryBuilder $waiting): EloquentQueryBuilder => $waiting
                 ->whereNull('refused_reason')
+                ->whereNull('replaced_at')
                 ->whereIn('state', self::WAITING_STATES)));
     }
 
@@ -139,6 +147,7 @@ final class PlaySubscription extends Model
             'refused_reason' => PlayRefusal::class,
             'refusal_told_at' => 'datetime',
             'synced_at' => 'datetime',
+            'replaced_at' => 'datetime',
         ];
     }
 }

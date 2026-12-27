@@ -1,7 +1,10 @@
 <?php declare(strict_types=1);
 
+use App\Actions\Billing\ConfirmPlayPurchase;
 use App\Billing\GooglePlay\PlayBillingGate;
+use App\Billing\GooglePlay\PlayConfirmation;
 use App\Billing\GooglePlay\PlayRefusal;
+use App\Billing\ProUsers;
 use App\Jobs\HandlePlayPurchase;
 use App\Models\PlaySubscription;
 use App\Models\User;
@@ -372,4 +375,76 @@ test('the sale is open to everyone, to testers only, or to nobody', function (bo
     'closed' => [false, true, false, false],
     'closed, for a tester' => [false, true, true, true],
     'DipCatch sells nothing' => [true, false, true, false],
+]);
+
+test('a purchase that another account replaced gives nothing any more, also after Google calls it paid', function (): void {
+    $before = User::factory()->create();
+    PlaySubscription::factory()->for($before)->canceled()->create(['purchase_token' => 'first', 'expires_at' => now()->addDays(300)]);
+    $me = mobileUser(User::factory()->create(['play_account_id' => 'b7f3c1de-0000-4000-8000-000000000001']));
+    fakePlay([
+        'first' => playPurchase('CANCELED', ['expiryTime' => now()->addDays(300)->toIso8601ZuluString(), 'autoRenewingPlan' => ['autoRenewEnabled' => false]]),
+        'token-1' => playPurchase(purchase: [
+            'linkedPurchaseToken' => 'first',
+            'externalAccountIdentifiers' => ['obfuscatedExternalAccountId' => 'b7f3c1de-0000-4000-8000-000000000001'],
+        ]),
+    ]);
+    expect($before->isPro())->toBeTrue();
+
+    confirmPlay()->assertOk()->assertJsonPath('result', 'pro');
+    dispatch_sync(new HandlePlayPurchase('first'));
+
+    expect($before->fresh()?->isPro())->toBeFalse()
+        ->and($before->fresh()?->hasLivePlaySubscription())->toBeFalse()
+        ->and($me->fresh()?->isPro())->toBeTrue()
+        ->and(ProUsers::ids()->pluck('id')->all())->toBe([$me->id]);
+});
+
+test('a purchase that comes in after the one that replaced it gives nothing', function (): void {
+    PlaySubscription::factory()->create(['purchase_token' => 'second', 'linked_purchase_token' => 'token-1']);
+    $me = mobileUser();
+    fakePlay(['token-1' => playPurchase('CANCELED')]);
+
+    confirmPlay()->assertOk()->assertJsonPath('result', 'none');
+
+    expect($me->fresh()?->isPro())->toBeFalse();
+});
+
+test('a replacement that is not paid yet leaves the purchase before it alone', function (): void {
+    $me = mobileUser();
+    PlaySubscription::factory()->for($me)->create(['purchase_token' => 'first']);
+    fakePlay(['token-1' => playPurchase('PENDING', ['expiryTime' => null], ['linkedPurchaseToken' => 'first'])]);
+
+    confirmPlay()->assertOk()->assertJsonPath('result', 'pending');
+
+    expect($me->fresh()?->isPro())->toBeTrue();
+});
+
+test('one account cannot send in purchases without end', function (): void {
+    mobileUser();
+    fakePlay([]);
+
+    foreach (range(1, 10) as $_) {
+        confirmPlay()->assertUnprocessable();
+    }
+
+    confirmPlay()->assertTooManyRequests()->assertJsonPath('error.code', 'rate_limited');
+    $this->postJson('/api/mobile/v1/billing/trial')->assertTooManyRequests();
+    $this->getJson('/api/mobile/v1/me')->assertOk();
+    Http::assertSentCount(11);
+});
+
+test('a Stripe checkout that opened while the purchase waited its turn is ended', function (Closure $confirm): void {
+    $me = User::factory()->create(['play_account_id' => 'b7f3c1de-0000-4000-8000-000000000001']);
+    // The request read the account before the checkout was stored.
+    User::query()->whereKey($me->id)->update(['stripe_checkout_session_id' => 'cs_1']);
+    $sessions = fakeCheckoutSession('open');
+    fakePlay(['token-1' => playPurchase()]);
+
+    $confirm(resolve(ConfirmPlayPurchase::class), $me);
+
+    expect($sessions)->toHaveProperty('expired', ['cs_1'])
+        ->and($me->fresh()?->isPro())->toBeTrue();
+})->with([
+    'sent in by the app' => [fn (ConfirmPlayPurchase $confirm, User $me): PlayConfirmation => $confirm($me, 'token-1')],
+    'told by Google' => [fn (ConfirmPlayPurchase $confirm, User $me) => $confirm->adopt($me, 'token-1')],
 ]);

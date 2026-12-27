@@ -195,6 +195,11 @@ final class AppServiceProvider extends ServiceProvider
         RateLimiter::for('mobile', fn (Request $request): Limit => Limit::perMinute(120)
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
 
+        // Each of these can call Google or Stripe, and wait for the lock on
+        // the account's billing. The app sends in its purchases at a start.
+        RateLimiter::for('mobile-billing', fn (Request $request): Limit => Limit::perMinute(10)
+            ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+
         Passport::useClientModel(OAuthClient::class);
 
         // The scopes of the browser extension and the app. Merged, never set:

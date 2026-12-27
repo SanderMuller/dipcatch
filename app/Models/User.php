@@ -44,6 +44,7 @@ use NotificationChannels\WebPush\PushSubscription;
  * @property CarbonImmutable|null $comped_until
  * @property string|null $comped_reason
  * @property CarbonImmutable|null $trial_ends_at
+ * @property CarbonImmutable|null $trial_used_at Set once the account had its own trial. Cashier clears `trial_ends_at`, and not this.
  * @property string|null $stripe_checkout_session_id
  * @property string|null $play_account_id What Google Play knows this account as. Random, no personal data.
  * @property string $default_currency
@@ -106,6 +107,7 @@ final class User extends Authenticatable implements FilamentUser, MustVerifyEmai
             // Cashier reads this one directly (`onGenericTrial()` calls `isFuture()`
             // on it), and it is not in the model's own casts by default.
             'trial_ends_at' => 'datetime',
+            'trial_used_at' => 'datetime',
             'notify_via_email' => 'boolean',
             'notify_via_filament' => 'boolean',
             'notify_via_push' => 'boolean',

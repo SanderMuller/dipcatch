@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  * clients without an owner are deleted: what registration creates.
  *
  * It reads the tokens and codes that exist now. "Sign out everywhere", a
- * password change and a deleted account delete them, so a client used
+ * password reset and a deleted account delete them, so a client used
  * before that goes too, and its assistant registers again.
  */
 #[Signature('dipcatch:prune-unused-oauth-clients')]

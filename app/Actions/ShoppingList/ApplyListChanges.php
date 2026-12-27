@@ -21,6 +21,9 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class ApplyListChanges
 {
+    /** Applied changes to remember per account, so an app that never stops sending cannot fill the table. */
+    public const int REMEMBERED = 5000;
+
     /**
      * @param  list<ListChange>  $changes
      * @return list<string>  The ids of the changes that did not apply.
@@ -62,10 +65,26 @@ final readonly class ApplyListChanges
                 }
             }
 
-            AppliedListChange::query()->insert(array_values($applied));
+            if ($applied !== []) {
+                AppliedListChange::query()->insert(array_values($applied));
+                self::forgetOldest($user);
+            }
 
             return $skipped;
         });
+    }
+
+    private static function forgetOldest(User $user): void
+    {
+        $newestToForget = AppliedListChange::query()
+            ->where('user_id', $user->id)
+            ->latest('id')
+            ->skip(self::REMEMBERED)
+            ->value('id');
+
+        if ($newestToForget !== null) {
+            AppliedListChange::query()->where('user_id', $user->id)->where('id', '<=', $newestToForget)->delete();
+        }
     }
 
     /** The product is part of it, for an app that would use an id twice. */

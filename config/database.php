@@ -102,6 +102,9 @@ return [
             // timestamptz columns are written as naive app-timezone strings;
             // pin the session so Postgres interprets and returns them alike.
             'timezone' => env('APP_TIMEZONE', 'UTC'),
+            // A failed query would put its values, such as a push token, in
+            // the log and in Sentry.
+            'mask_bindings_in_exception_messages' => true,
         ],
 
         'sqlsrv' => [

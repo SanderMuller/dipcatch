@@ -6,6 +6,12 @@
 /public/fonts
 /public/css
 /storage/*.key
+*.p12
+*.pem
+*.jks
+*.keystore
+*service-account*.json
+*firebase-adminsdk*.json
 /storage/pail
 /vendor
 .env

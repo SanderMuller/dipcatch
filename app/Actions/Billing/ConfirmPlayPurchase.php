@@ -37,7 +37,8 @@ final readonly class ConfirmPlayPurchase
     public function __invoke(User $user, #[SensitiveParameter] string $token, bool $recovery = false): PlayConfirmation
     {
         $confirmation = PlayBillingLock::hold($user->id, function () use ($user, $token): PlayConfirmation {
-            $confirmation = $this->confirm($user, $token);
+            // A Stripe checkout can have started while this waited for the lock.
+            $confirmation = $this->confirm($user->refresh(), $token);
 
             if ($confirmation->isRefused()) {
                 PlaySubscription::query()
@@ -61,7 +62,7 @@ final readonly class ConfirmPlayPurchase
      */
     public function adopt(User $owner, #[SensitiveParameter] string $token): void
     {
-        PlayBillingLock::hold($owner->id, fn (): PlayConfirmation => $this->confirm($owner, $token));
+        PlayBillingLock::hold($owner->id, fn (): PlayConfirmation => $this->confirm($owner->refresh(), $token));
     }
 
     /**
@@ -102,6 +103,8 @@ final readonly class ConfirmPlayPurchase
             'product_id' => $purchase->productId,
             'refused_reason' => $this->refusal($user, $purchase),
             'synced_at' => now(),
+            // The purchase that took its place can have come in first.
+            'replaced_at' => PlaySubscription::query()->where('linked_purchase_token', $token)->entitled()->exists() ? now() : null,
         ]);
 
         // Another account sent the same purchase in at the same moment.

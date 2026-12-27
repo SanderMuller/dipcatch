@@ -96,6 +96,8 @@ test('which states give Pro, and which can still charge', function (Closure $mak
     'a renewal that never came' => [fn () => PlaySubscription::factory()->active()->create(['expires_at' => now()->subMinutes(121)]), false, false],
     'on hold' => [fn () => PlaySubscription::factory()->onHold()->create(), false, true],
     'paused' => [fn () => PlaySubscription::factory()->onHold()->create(['state' => PlaySubscription::STATE_PAUSED]), false, true],
+    'replaced' => [fn () => PlaySubscription::factory()->canceled()->create(['replaced_at' => now()]), false, false],
+    'replaced, on hold' => [fn () => PlaySubscription::factory()->onHold()->create(['replaced_at' => now()]), false, false],
     'expired' => [fn () => PlaySubscription::factory()->expired()->create(), false, false],
     'pending' => [fn () => PlaySubscription::factory()->pending()->create(), false, false],
     'refused' => [fn () => PlaySubscription::factory()->refused()->create(), false, false],

@@ -1,5 +1,6 @@
 <?php declare(strict_types=1);
 
+use App\Actions\ShoppingList\ApplyListChanges;
 use App\Http\Requests\Mobile\ListChangesRequest;
 use App\Models\AppliedListChange;
 use App\Models\Product;
@@ -281,4 +282,26 @@ test('reading the list takes as many queries for six products as for one', funct
     }
 
     expect($count())->toBe($one);
+});
+
+test('only the newest applied changes of an account are remembered', function (): void {
+    $me = mobileUser();
+    $product = mobileListProduct($me, 'Coffee');
+    $other = User::factory()->create();
+    $rows = static fn (User $user, int $count): array => array_map(
+        static fn (int $number): array => ['user_id' => $user->id, 'change_hash' => hash('sha256', "{$user->id}-{$number}"), 'applied_at' => now()],
+        range(1, $count),
+    );
+    AppliedListChange::query()->insert([...$rows($other, 1), ...$rows($me, ApplyListChanges::REMEMBERED)]);
+    $crossOff = ['changes' => [mobileListChange($product, 'cross_off', id: 'newest')]];
+
+    $this->postJson('/api/mobile/v1/shopping-list/changes', $crossOff)->assertOk()->assertJsonPath('skipped', []);
+
+    expect(AppliedListChange::query()->where('user_id', $me->id)->count())->toBe(ApplyListChanges::REMEMBERED)
+        ->and(AppliedListChange::query()->where('change_hash', hash('sha256', "{$me->id}-1"))->exists())->toBeFalse()
+        ->and(AppliedListChange::query()->where('user_id', $other->id)->count())->toBe(1);
+
+    $product->refresh()->setCrossedOff(crossedOff: false);
+    $this->postJson('/api/mobile/v1/shopping-list/changes', $crossOff)->assertOk();
+    expect($product->refresh()->isCrossedOff())->toBeFalse();
 });

@@ -29,7 +29,10 @@ final readonly class StartAccountTrial
                 return false;
             }
 
-            return $user->forceFill(['trial_ends_at' => now()->addDays(ProPrice::trialDays())])->save();
+            return $user->forceFill([
+                'trial_ends_at' => now()->addDays(ProPrice::trialDays()),
+                'trial_used_at' => now(),
+            ])->save();
         });
     }
 

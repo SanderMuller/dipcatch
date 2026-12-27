@@ -14,6 +14,20 @@ use Sentry\Event;
  */
 final class SentryPurchaseTokens
 {
+    /** The arguments of each call in the stack trace go too: a query's values are among them. */
+    public static function fromError(Event $event): Event
+    {
+        foreach ($event->getExceptions() as $exception) {
+            $exception->setValue(self::redact($exception->getValue()));
+
+            foreach ($exception->getStacktrace()?->getFrames() ?? [] as $frame) {
+                $frame->setVars([]);
+            }
+        }
+
+        return $event;
+    }
+
     public static function fromBreadcrumb(Breadcrumb $breadcrumb): Breadcrumb
     {
         foreach (self::redacted($breadcrumb->getMetadata()) as $key => $value) {

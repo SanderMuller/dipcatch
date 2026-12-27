@@ -5,6 +5,7 @@ use App\Actions\Users\RevokeOAuthAccess;
 use App\Livewire\Connections\ConnectionsPage;
 use App\Models\MobileDevice;
 use App\Models\User;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -127,6 +128,17 @@ test('a database error while registering is reported without the push token', fu
     $this->putJson('/api/mobile/v1/devices/' . Str::uuid(), mobileDevicePayload('secret-token'))
         ->assertServiceUnavailable()
         ->assertJsonPath('error.code', 'try_again_later');
+
+    Exceptions::assertReportedCount(1);
+    Exceptions::assertReported(static fn (RuntimeException $exception): bool => ! str_contains((string) $exception, 'secret-token'));
+});
+
+test('a deadlock while registering is reported without the push token too', function (): void {
+    Exceptions::fake();
+    mobileUser();
+    MobileDevice::creating(static fn (): never => throw new DeadlockException('SQLSTATE[40P01] secret-token'));
+
+    $this->putJson('/api/mobile/v1/devices/' . Str::uuid(), mobileDevicePayload('secret-token'))->assertServiceUnavailable();
 
     Exceptions::assertReportedCount(1);
     Exceptions::assertReported(static fn (RuntimeException $exception): bool => ! str_contains((string) $exception, 'secret-token'));

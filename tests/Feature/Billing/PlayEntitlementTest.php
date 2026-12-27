@@ -233,3 +233,29 @@ test('an account stays, with Stripe untouched, when Google cannot end the renewa
     'no answer' => [fn () => fakePlay([], unknownStatus: 503)],
     'the cancel fails' => [fn () => fakePlay(['running' => playPurchase()], cancelStatus: 500)],
 ]);
+
+test('a checkout that started while the deletion waited its turn is closed too', function (): void {
+    $user = User::factory()->create();
+    // The deletion read the account before the checkout was stored.
+    User::query()->whereKey($user->id)->update(['stripe_id' => 'cus_robin', 'stripe_checkout_session_id' => 'cs_1']);
+    $sessions = fakeCheckoutSession('open');
+    $this->mock(StripeCustomers::class)->shouldReceive('delete')->once()->with('cus_robin');
+
+    resolve(DeleteUser::class)($user, $user);
+
+    expect($sessions)->toHaveProperty('expired', ['cs_1'])
+        ->and(User::query()->whereKey($user->id)->exists())->toBeFalse();
+});
+
+test('a deletion that was sent twice finds the account gone and does nothing', function (): void {
+    $user = User::factory()->create(['stripe_id' => 'cus_robin']);
+    $sameUser = $user->fresh();
+    assert($sameUser instanceof User);
+    $this->mock(StripeCustomers::class)->shouldReceive('delete')->once()->with('cus_robin');
+
+    resolve(DeleteUser::class)($user, $user);
+    resolve(DeleteUser::class)($sameUser, $sameUser);
+
+    expect(User::query()->whereKey($user->id)->exists())->toBeFalse()
+        ->and($sameUser->getRememberToken())->toBe('');
+});
