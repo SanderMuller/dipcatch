@@ -28,7 +28,7 @@
     "devDependencies": {
         "@stylistic/eslint-plugin": "^6.1.0",
         "@types/node": "^26.6.12",
-        "oxlint": "^1.83.0",
+        "oxlint": "^1.98.0",
         "oxlint-tsgolint": "^7.0.2009",
         "playwright": "^1.66.0",
         "typescript": "^7.0.2"
