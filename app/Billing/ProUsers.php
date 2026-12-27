@@ -2,6 +2,7 @@
 
 namespace App\Billing;
 
+use App\Models\PlaySubscription;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Laravel\Cashier\Subscription;
@@ -22,9 +23,9 @@ final class ProUsers
             ->select('users.id')
             ->whereNull('billing_blocked_at')
             ->where(function (QueryBuilder $query): void {
-                // The same three ways `Subscribes::plan()` grants Pro: a
-                // live subscription, a trial granted on the account itself,
-                // or a comp. If these disagree, the scheduler and the admin
+                // The same four ways `Subscribes::plan()` grants Pro: a
+                // live subscription at Stripe or in Google Play, a trial
+                // granted on the account itself, or a comp. If these disagree, the scheduler and the admin
                 // count stop matching what the customer is told.
                 $query
                     ->whereIn('id', Subscription::query()
@@ -32,6 +33,7 @@ final class ProUsers
                         ->where('type', Plan::SUBSCRIPTION_TYPE)
                         ->active()
                         ->toBase())
+                    ->orWhereIn('id', PlaySubscription::query()->select('user_id')->entitled()->toBase())
                     ->orWhere('trial_ends_at', '>', now())
                     ->orWhere('comped_until', '>', now());
             });

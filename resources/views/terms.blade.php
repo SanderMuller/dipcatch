@@ -4,6 +4,9 @@
     $requestedLang = \App\Http\Middleware\MarketingLocale::requested(request());
     $langQuery = $requestedLang === null ? [] : ['lang' => $requestedLang];
     $canonical = $locale === 'nl' ? route('terms', ['lang' => 'nl']) : route('terms');
+    // The Android app shows this page without the menu and the footer: Google
+    // Play does not allow a link from the app to our own prices.
+    $inApp = request()->query('view') === 'app';
     $contactEmail = config('site.contact_email');
     $operator = config('site.operator');
     $updated = config('site.terms_updated_at');
@@ -25,7 +28,9 @@
     </head>
     <body class="min-h-dvh bg-linear-to-br from-canvas via-canvas to-soft-blush bg-fixed text-ink antialiased">
         <div class="flex min-h-dvh flex-col">
-            <x-marketing-header />
+            @unless ($inApp)
+                <x-marketing-header />
+            @endunless
 
             <main class="mx-auto w-full max-w-app flex-1 px-6 pt-8 pb-20 lg:px-8">
                 <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">{{ __('Terms of service') }}</h1>
@@ -62,11 +67,12 @@
                         <h2>{{ __('Paying for Pro') }}</h2>
                         <ul class="mt-2">
                             <li>{{ __('Free costs nothing and needs no card. Pro is a subscription paid per month, or per year where the pricing page offers it, and the price there includes VAT.') }}</li>
-                            <li>{{ __('Payments are handled by Stripe. DipCatch never receives your card details.') }}</li>
+                            <li>{{ __('Stripe handles payments on the website. Google Play handles a subscription you take out in the Android app, under Google’s own terms. DipCatch never receives your card details.') }}</li>
                             @if ($trialDays > 0)
                                 <li>{{ __('A :days-day trial is available once per account. Cancel before it ends and nothing is charged.', ['days' => $trialDays]) }}</li>
                             @endif
                             <li>{{ __('Cancel whenever you like. Cancelling stops the next payment, and Pro keeps working until the end of the period you already paid for. Apart from the right to withdraw below, we do not refund part of a month or a year.') }}</li>
+                            <li>{{ __('You cancel a Google Play subscription in Google Play. Removing the app from your phone does not cancel it.') }}</li>
                             <li>{{ __('Your statutory rights as a consumer in the EU are not affected by anything on this page.') }}</li>
                             <li>{{ __('If the price changes, you hear about it before it applies to you, and you can cancel.') }}</li>
                         </ul>
@@ -123,9 +129,11 @@
                         <h2>{{ __('Data, questions and complaints') }}</h2>
                         <p class="mt-2">
                             {{ __('What we store about you is on the privacy page, and how to reach us is on the support page.') }}
-                            <a href="{{ route('privacy', $langQuery) }}" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Privacy') }}</a>
-                            ·
-                            <a href="{{ route('support', $langQuery) }}" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Support') }}</a>
+                            @unless ($inApp)
+                                <a href="{{ route('privacy', $langQuery) }}" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Privacy') }}</a>
+                                ·
+                                <a href="{{ route('support', $langQuery) }}" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Support') }}</a>
+                            @endunless
                         </p>
                         <p class="mt-2">
                             {{ __('Send a complaint through the contact form on the support page.') }}
@@ -138,9 +146,11 @@
                 </div>
             </main>
 
-            <footer class="mx-auto w-full max-w-app px-6 pb-10 lg:px-8">
-                <x-marketing-footer-links :lang-query="$langQuery" :contact-email="$contactEmail" :home="true" />
-            </footer>
+            @unless ($inApp)
+                <footer class="mx-auto w-full max-w-app px-6 pb-10 lg:px-8">
+                    <x-marketing-footer-links :lang-query="$langQuery" :contact-email="$contactEmail" :home="true" />
+                </footer>
+            @endunless
         </div>
 
         @fluxScripts

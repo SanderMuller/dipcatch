@@ -7,6 +7,7 @@ use App\Enums\ExtensionErrorCode;
 use App\Enums\ProbeFailure;
 use App\PriceAdapters\VariantCandidate;
 use App\Support\Drafts\DraftFailure;
+use App\Support\MoneyFormatter;
 use Illuminate\Contracts\Debug\ShouldntReport;
 use Illuminate\Contracts\Support\Responsable;
 use Illuminate\Http\JsonResponse;
@@ -14,11 +15,11 @@ use Illuminate\Http\Request;
 use RuntimeException;
 
 /**
- * A refusal in the extension API's one error shape:
+ * A refusal in the one error shape of the extension's and the app's API:
  * `{ "error": { "code", "message", "actions", "details" } }`.
  *
- * Not reported: every code is an answer the extension shows its user, such as
- * a page that is not a shop, and not a defect.
+ * Not reported: a code is an answer they show their user, such as a page that
+ * is not a shop. `TryAgainLater` is the exception: report its cause first.
  */
 final class ExtensionError extends RuntimeException implements Responsable, ShouldntReport
 {
@@ -60,6 +61,7 @@ final class ExtensionError extends RuntimeException implements Responsable, Shou
                     'key' => $variant->key,
                     'title' => $variant->title,
                     'price' => $variant->price,
+                    'price_text' => MoneyFormatter::format($variant->price, $variant->currency),
                 ], array_values($outcome->variants))],
             );
         }
@@ -103,11 +105,11 @@ final class ExtensionError extends RuntimeException implements Responsable, Shou
     }
 
     /**
-     * Whether a request belongs to the extension API, so a framework
+     * Whether a request belongs to the extension's or the app's API, so a framework
      * exception is rendered in this shape and `/mcp` keeps its own.
      */
     public static function appliesTo(Request $request): bool
     {
-        return $request->is('api/extension/*');
+        return $request->is('api/extension/*', 'api/mobile/*');
     }
 }

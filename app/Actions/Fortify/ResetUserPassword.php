@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Actions\Users\ClaimUnverifiedAccount;
+use App\Actions\Users\RevokeOAuthAccess;
 use App\Concerns\PasswordValidationRules;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,7 @@ final readonly class ResetUserPassword implements ResetsUserPasswords
 {
     use PasswordValidationRules;
 
-    public function __construct(private ClaimUnverifiedAccount $claimUnverifiedAccount) {}
+    public function __construct(private ClaimUnverifiedAccount $claimUnverifiedAccount, private RevokeOAuthAccess $revokeOAuthAccess) {}
 
     /**
      * Validate and reset the user's forgotten password.
@@ -29,10 +30,15 @@ final readonly class ResetUserPassword implements ResetsUserPasswords
         if ($user->hasVerifiedEmail()) {
             // A verified account keeps its passkeys and two-factor: removing
             // them on reset would let anyone who reads the mailbox past the
-            // second factor.
-            $user->forceFill([
-                'password' => $input['password'],
-            ])->save();
+            // second factor. The apps and connections do sign out: a reset is
+            // also what someone does after another person got in.
+            DB::transaction(function () use ($user, $input): void {
+                $user->forceFill([
+                    'password' => $input['password'],
+                ])->save();
+
+                ($this->revokeOAuthAccess)($user);
+            });
 
             return;
         }

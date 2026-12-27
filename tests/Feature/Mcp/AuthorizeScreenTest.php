@@ -1,9 +1,9 @@
 <?php declare(strict_types=1);
 
+use App\Models\OAuthClient;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Laravel\Passport\Client;
 
 /**
  * The OAuth consent screen. It renders during a redirect from a client we do
@@ -12,7 +12,7 @@ use Laravel\Passport\Client;
  */
 function renderConsent(?string $state = 'the-client-state'): string
 {
-    $client = new Client();
+    $client = new OAuthClient();
     $client->id = (string) Str::uuid();
     $client->name = 'Claude';
     $client->redirect_uris = ['https://claude.ai/api/mcp/auth_callback'];

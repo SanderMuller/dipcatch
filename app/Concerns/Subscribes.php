@@ -5,6 +5,7 @@ namespace App\Concerns;
 use App\Billing\Entitlements;
 use App\Billing\Plan;
 use App\Billing\PlanSource;
+use App\Models\PlaySubscription;
 use App\Models\StripeDispute;
 use App\Models\StripePayment;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,8 +13,8 @@ use Illuminate\Support\Collection;
 use Laravel\Cashier\Subscription;
 
 /**
- * Billing state for a user. `plan()` is the only place that turns Stripe
- * subscription state into an entitlement, so trial, grace period and a lost
+ * Billing state for a user. `plan()` is the only place that turns
+ * subscription state, at Stripe or in Google Play, into an entitlement, so trial, grace period and a lost
  * chargeback are all decided once.
  */
 trait Subscribes
@@ -64,6 +65,10 @@ trait Subscribes
             return PlanSource::Subscription;
         }
 
+        if ($this->playSubscriptions->contains(static fn (PlaySubscription $subscription): bool => $subscription->isEntitled())) {
+            return PlanSource::PlaySubscription;
+        }
+
         // A trial granted on the account itself, whatever rows it holds: a
         // lapsed subscription does not cancel a trial granted to win the
         // customer back. `ProUsers` selects it the same way.
@@ -103,6 +108,28 @@ trait Subscribes
             ?? $rows->first();
     }
 
+    /**
+     * The Google Play purchase to tell the customer about: the one that
+     * grants Pro, else one that Google may charge for again.
+     */
+    public function currentPlaySubscription(): ?PlaySubscription
+    {
+        return $this->playSubscriptions->first(static fn (PlaySubscription $subscription): bool => $subscription->isEntitled())
+            ?? $this->playSubscriptions->first(static fn (PlaySubscription $subscription): bool => $subscription->isLive());
+    }
+
+    /** Google charges for it, or may again. Not the same as Pro: a payment on hold gives nothing. */
+    public function hasLivePlaySubscription(): bool
+    {
+        return $this->currentPlaySubscription() instanceof PlaySubscription;
+    }
+
+    /** Stripe or Google bills this account, so nobody may sell it a second subscription. */
+    public function hasRunningSubscription(): bool
+    {
+        return $this->payingSubscription()?->valid() === true || $this->hasLivePlaySubscription();
+    }
+
     public function isPro(): bool
     {
         return $this->plan()->isPro();
@@ -114,19 +141,28 @@ trait Subscribes
     }
 
     /**
-     * A trial is for people who have never had this subscription. Cancelling
-     * and re-subscribing must not hand out a second free fortnight.
+     * A trial is for people who have never had Pro, here or in the app.
+     * Cancelling and re-subscribing must not hand out a second free fortnight.
      */
     public function qualifiesForTrial(): bool
     {
-        return $this->subscriptions()
-            ->where('type', Plan::SUBSCRIPTION_TYPE)
-            ->doesntExist();
+        return $this->trial_used_at === null
+            && $this->trial_ends_at === null
+            && $this->subscriptions()->where('type', Plan::SUBSCRIPTION_TYPE)->doesntExist()
+            && $this->playSubscriptions()->doesntExist();
     }
 
     public function isPastDue(): bool
     {
         return $this->payingSubscription()?->pastDue() === true;
+    }
+
+    /**
+     * @return HasMany<PlaySubscription, $this>
+     */
+    public function playSubscriptions(): HasMany
+    {
+        return $this->hasMany(PlaySubscription::class)->latest('id');
     }
 
     /**

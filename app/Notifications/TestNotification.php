@@ -3,11 +3,11 @@
 namespace App\Notifications;
 
 use App\Models\User;
+use App\Notifications\Channels\PushChannels;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\WebPush\WebPushChannel;
 use NotificationChannels\WebPush\WebPushMessage;
 
 /**
@@ -15,7 +15,7 @@ use NotificationChannels\WebPush\WebPushMessage;
  * can verify each enabled channel works end-to-end without waiting for a real
  * price drop. Honours the same toggles as `PriceDropNotification`.
  */
-final class TestNotification extends Notification implements ShouldQueue
+final class TestNotification extends Notification implements PushesAlerts, ShouldQueue
 {
     use Queueable;
 
@@ -32,11 +32,8 @@ final class TestNotification extends Notification implements ShouldQueue
         if ($notifiable->notify_via_filament) {
             $channels[] = 'database';
         }
-        if ($notifiable->notify_via_push && $notifiable->pushSubscriptions()->exists()) {
-            $channels[] = WebPushChannel::class;
-        }
 
-        return $channels;
+        return [...$channels, ...PushChannels::for($notifiable)];
     }
 
     public function toMail(User $notifiable): MailMessage
@@ -67,7 +64,7 @@ final class TestNotification extends Notification implements ShouldQueue
     {
         return new WebPushMessage()
             ->title('DipCatch test')
-            ->body('Web push notifications are working.')
+            ->body('Push notifications are working.')
             ->icon('/favicon.svg');
     }
 }

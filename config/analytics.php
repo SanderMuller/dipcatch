@@ -52,5 +52,5 @@ return [
 
     /** Where the objection form returns to, and the query values it keeps. */
     'objection_return_route' => 'privacy',
-    'objection_keep_query' => ['lang'],
+    'objection_keep_query' => ['lang', 'view'],
 ];

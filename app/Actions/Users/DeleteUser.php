@@ -2,9 +2,14 @@
 
 namespace App\Actions\Users;
 
+use App\Actions\Billing\SyncPlaySubscription;
 use App\Billing\CheckoutSessions;
+use App\Billing\GooglePlay\PlayBillingLock;
+use App\Billing\GooglePlay\PlayDeveloperApi;
 use App\Billing\StripeCustomers;
+use App\Models\PlaySubscription;
 use App\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -22,12 +27,49 @@ final readonly class DeleteUser
         private CheckoutSessions $sessions,
         private StripeCustomers $customers,
         private RevokeCredentials $revokeCredentials,
+        private SyncPlaySubscription $syncPlaySubscription,
+        private PlayDeveloperApi $googlePlay,
     ) {}
 
     public function __invoke(User $user, User $actor): void
     {
-        $this->stopBilling($user);
+        // Until the row is gone: a purchase confirmed in between would keep renewing.
+        $deleted = PlayBillingLock::hold($user->id, function () use ($user): bool {
+            try {
+                // A checkout can have made a Stripe customer while this waited for the lock.
+                $user->refresh();
+            } catch (ModelNotFoundException) {
+                // The same request, sent twice.
+                return false;
+            }
 
+            $this->stopGooglePlay($user);
+            $this->stopStripe($user);
+            $this->remove($user);
+
+            return true;
+        });
+
+        // The row is gone, so the remember token is too. Without this a
+        // later logout on the same instance cycles the token and saves the
+        // model, which re-inserts the account Laravel just deleted.
+        $user->setRememberToken('');
+
+        if (! $deleted) {
+            return;
+        }
+
+        // A delete leaves no row behind to read afterwards, so the email is
+        // logged with the id.
+        Log::info('User deleted', [
+            'user_id' => $user->getKey(),
+            'email' => $user->email,
+            'by' => $actor->getKey(),
+        ]);
+    }
+
+    private function remove(User $user): void
+    {
         DB::transaction(function () use ($user): void {
             DB::table('subscription_items')
                 ->whereIn('subscription_id', $user->subscriptions()->pluck('id'))
@@ -42,19 +84,31 @@ final readonly class DeleteUser
 
             $user->delete();
         });
+    }
 
-        // The row is gone, so the remember token is too. Without this a
-        // later logout on the same instance cycles the token and saves the
-        // model, which re-inserts the account Laravel just deleted.
-        $user->setRememberToken('');
+    /**
+     * Ends the renewals; the paid period is not refunded. For the same reason
+     * as at Stripe, a failure stops the delete.
+     *
+     * Google is asked first how each one stands. One that ended or no longer
+     * renews needs no cancel, and an error on it would keep the account.
+     * A purchase that is pending or refused needs nothing, because Google
+     * refunds what nobody acknowledges.
+     */
+    private function stopGooglePlay(User $user): void
+    {
+        $subscriptions = $user->playSubscriptions()
+            ->whereNull('refused_reason')
+            ->whereNotIn('state', [...PlaySubscription::ENDED_STATES, PlaySubscription::STATE_PENDING])
+            ->get();
 
-        // A delete leaves no row behind to read afterwards, so the email is
-        // logged with the id.
-        Log::info('User deleted', [
-            'user_id' => $user->getKey(),
-            'email' => $user->email,
-            'by' => $actor->getKey(),
-        ]);
+        foreach ($subscriptions as $subscription) {
+            $current = ($this->syncPlaySubscription)($subscription);
+
+            if ($current->isLive() && $current->auto_renewing) {
+                $this->googlePlay->cancel($current->purchase_token);
+            }
+        }
     }
 
     /**
@@ -68,7 +122,7 @@ final readonly class DeleteUser
      * session that completes after the customer is gone is the same charge
      * by another route.
      */
-    private function stopBilling(User $user): void
+    private function stopStripe(User $user): void
     {
         if ($user->stripe_id === null) {
             return;

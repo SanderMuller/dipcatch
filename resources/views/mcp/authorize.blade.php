@@ -23,7 +23,11 @@
                 </h1>
 
                 <p class="mt-3 text-sm text-zinc-600 dark:text-zinc-300">
-                    {{ __('It will be able to read the products you track and add new ones, as :email. It cannot see your password or your payment details.', ['email' => $user->email]) }}
+                    @if ($client->isMobileApp())
+                        {{ __('It will be able to see and change everything you track, manage your plan and delete your account, as :email. It cannot see your password or your payment details.', ['email' => $user->email]) }}
+                    @else
+                        {{ __('It will be able to read the products you track and add new ones, as :email. It cannot see your password or your payment details.', ['email' => $user->email]) }}
+                    @endif
                 </p>
 
                 @if (count($scopes) > 0)
@@ -42,7 +46,11 @@
                 @php($redirectUri = $request->query('redirect_uri', $client->redirect_uris[0] ?? ''))
                 @php($redirectHost = is_string($redirectUri) ? parse_url($redirectUri, PHP_URL_HOST) : null)
 
-                @if (is_string($redirectHost))
+                @if ($client->isMobileApp())
+                    <p class="mt-4 text-sm text-zinc-600 dark:text-zinc-300">
+                        {{ __('It will send you back to the DipCatch app. Only continue if you just started signing in there.') }}
+                    </p>
+                @elseif (is_string($redirectHost))
                     <p class="mt-4 text-sm text-zinc-600 dark:text-zinc-300">
                         {{ __('It will send you back to :host. Only continue if you recognise that.', ['host' => $redirectHost]) }}
                     </p>

@@ -23,7 +23,7 @@ final class ProPage extends Component
         /** @var User $user */
         $user = auth()->user();
 
-        if ($user->isPro() || $user->billing_blocked_at !== null || $user->payingSubscription()?->valid() === true) {
+        if ($user->isPro() || $user->billing_blocked_at !== null || $user->hasRunningSubscription()) {
             $this->redirectRoute('app.billing', navigate: true);
         }
     }

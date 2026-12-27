@@ -27,11 +27,11 @@ final readonly class ProPitch
             return null;
         }
 
-        // Checkout refuses a blocked account and one Stripe already bills, so
+        // Checkout refuses a blocked account and one that is billed already, so
         // neither is offered a button that only ends in a refusal.
         $canBuy = BillingGate::isOpen()
             && $user->billing_blocked_at === null
-            && $user->payingSubscription()?->valid() !== true;
+            && ! $user->hasRunningSubscription();
 
         return new self($canBuy, $canBuy && ProPrice::trialDays() > 0 && $user->qualifiesForTrial());
     }

@@ -3,6 +3,7 @@
 use App\Analytics\Console\RollupCommand;
 use App\Analytics\Http\RecordPageView;
 use App\Analytics\Models\PageView;
+use App\Billing\GooglePlay\PlayBillingGate;
 use App\Console\Commands\CategoriseProductsCommand;
 use App\Console\Commands\CheckCatalogueLinksCommand;
 use App\Console\Commands\DiscoverWebShopsCommand;
@@ -17,10 +18,13 @@ use App\Console\Commands\RefreshBolOffersCommand;
 use App\Console\Commands\RefreshCheckjebonDatasetCommand;
 use App\Console\Commands\RetryReferenceShopsCommand;
 use App\Console\Commands\RunAdapterCanaryCommand;
+use App\Console\Commands\SyncPlaySubscriptionsCommand;
 use App\Enums\ExtensionErrorCode;
 use App\Http\Extension\ExtensionError;
+use App\Http\Middleware\MobileLocale;
 use App\Http\Middleware\RequireVerifiedEmailToAddCredentials;
 use App\Http\Middleware\SecurityHeaders;
+use App\Models\AppliedListChange;
 use App\Models\EmptySearch;
 use App\Models\FailedShopPage;
 use App\Services\BolApi\BolCatalogClient;
@@ -54,6 +58,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function (): void {
             Route::middleware('api')->group(__DIR__ . '/../routes/extension.php');
+            // MobileLocale first, or `auth:api` and the throttle run outside it
+            // and refuse in English.
+            Route::middleware([MobileLocale::class, 'api'])->group(__DIR__ . '/../routes/mobile.php');
         },
     )
     ->withCommands([
@@ -110,8 +117,9 @@ return Application::configure(basePath: dirname(__DIR__))
             ->onOneServer();
 
         // Searches without results and pages we could not read are kept six
-        // months after the last one. Page views: see `analytics.retention`.
-        $schedule->command(PruneCommand::class, ['--model' => [EmptySearch::class, FailedShopPage::class, PageView::class]])
+        // months after the last one, applied list changes six months. Page
+        // views: see `analytics.retention`.
+        $schedule->command(PruneCommand::class, ['--model' => [AppliedListChange::class, EmptySearch::class, FailedShopPage::class, PageView::class]])
             ->dailyAt('01:50')
             ->onOneServer();
 
@@ -174,6 +182,18 @@ return Application::configure(basePath: dirname(__DIR__))
             ->hourly()
             ->withoutOverlapping(15)
             ->onOneServer();
+
+        $schedule->command(SyncPlaySubscriptionsCommand::class)
+            ->hourly()
+            ->when(PlayBillingGate::isConfigured(...))
+            ->withoutOverlapping(15)
+            ->onOneServer();
+
+        $schedule->command(SyncPlaySubscriptionsCommand::class, ['--all'])
+            ->dailyAt('03:00')
+            ->when(PlayBillingGate::isConfigured(...))
+            ->withoutOverlapping(60)
+            ->onOneServer();
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // `append()`, not `web()`: the security headers must land on API,
@@ -206,7 +226,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);
 
-        // The browser extension reads one error shape. On its routes, an
+        // The browser extension and the app read one error shape. On their routes, an
         // authentication, throttle, validation or 403 refusal is re-rendered
         // into it; /mcp and the web keep theirs.
         $exceptions->render(function (AuthenticationException $e, Request $request): ?JsonResponse {

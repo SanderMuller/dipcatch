@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+expo-env.d.ts
+android/
+ios/
+.env
+.env.local
+google-services.json
+*.jks
+*.keystore
+*.p12
+*.pem
+*service-account*.json
+*firebase-adminsdk*.json
+*.aab
+*.apk
+dist/

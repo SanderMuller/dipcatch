@@ -2,19 +2,17 @@
 
 namespace App\Mcp\Tools;
 
+use App\Actions\Products\AlertTargetRefusal;
+use App\Actions\Products\SetAlertTarget;
 use App\Enums\PackExclusion;
 use App\Enums\PackProvenance;
 use App\Mcp\Concerns\InteractsWithOwner;
 use App\Mcp\Support\ProductPresenter;
 use App\Models\Product;
 use App\Models\Shop;
-use App\Support\ComparablePacks;
-use App\Support\Numeric;
 use App\Support\UnitTargetConversion;
-use App\Support\UnitTargetMath;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
-use Illuminate\Support\Facades\DB;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -36,7 +34,10 @@ final class SetThresholdTool extends Tool
 {
     use InteractsWithOwner;
 
-    public function __construct(private readonly ProductPresenter $presenter) {}
+    public function __construct(
+        private readonly ProductPresenter $presenter,
+        private readonly SetAlertTarget $setTarget,
+    ) {}
 
     public function handle(Request $request): Response|ResponseFactory
     {
@@ -81,29 +82,19 @@ final class SetThresholdTool extends Tool
             return Response::error('No such shop on this product.');
         }
 
-        // Under the lock a price check takes: the unit a target is stored in
-        // is read here, and a check moving the product to another unit in
-        // between would store the number in a unit nobody chose.
-        $result = DB::transaction(function () use ($product, $validated, $shopId): Product|string {
-            $locked = Product::query()->with('shops')->lockForUpdate()->findOrFail($product->id);
-            $target = self::target($locked, $validated, $shopId);
+        $unitTarget = $validated['unit_price_target'] ?? null;
+        $percent = $validated['percent_under_best'] ?? null;
+        $packPrice = $validated['pack_price'] ?? null;
 
-            if (is_string($target)) {
-                return $target;
-            }
+        $result = match (true) {
+            is_numeric($unitTarget) => $this->setTarget->perUnit($product, $unitTarget),
+            is_numeric($percent) => $this->setTarget->percentUnderBest($product, (string) $percent, $shopId),
+            is_numeric($packPrice) => $this->setTarget->packPrice($product, (string) $packPrice, $shopId),
+            default => null,
+        };
 
-            $locked->forceFill([
-                'unit_price_target' => $target['target'],
-                'unit_price_target_unit' => $target['unit'],
-                'unit_price_target_shop_id' => $target['shop'],
-                'unit_price_target_effective' => UnitTargetConversion::effective($target['target'], $target['unit'], $locked->comparablePacks()),
-            ])->save();
-
-            return $locked;
-        });
-
-        if (is_string($result)) {
-            return Response::error($result);
+        if (! $result instanceof Product) {
+            return Response::error($result === null ? 'Give exactly one of unit_price_target, percent_under_best or pack_price.' : self::reason($result));
         }
 
         $summary = $this->presenter->summary($result);
@@ -118,107 +109,16 @@ final class SetThresholdTool extends Tool
         return Response::structured($summary);
     }
 
-    /**
-     * The target to store, or the reason it cannot be set.
-     *
-     * @param  array<string, mixed>  $validated
-     * @return array{target: string, unit: string, shop: ?string}|string
-     */
-    private static function target(Product $product, array $validated, ?string $shopId): array|string
+    private static function reason(AlertTargetRefusal $refusal): string
     {
-        $packs = $product->comparablePacks();
-        $unitTarget = $validated['unit_price_target'] ?? null;
-        $percent = $validated['percent_under_best'] ?? null;
-        $packPrice = $validated['pack_price'] ?? null;
-
-        if (is_numeric($unitTarget)) {
-            return self::unitTarget($packs, $unitTarget);
-        }
-
-        // Only a shop a shopper can buy from: a target pinned to any other
-        // would be paused the moment it is set.
-        $shop = $shopId === null ? $product->bestValueShop() : $product->eligibleShops()->first(fn (Shop $candidate): bool => $candidate->id === $shopId);
-
-        if ($shopId !== null && $shop === null) {
-            return 'That shop is sold out, no longer tracked, or not a price a shopper pays. Pick another shop_id from get_product.';
-        }
-
-        if (is_numeric($percent)) {
-            return self::percentTarget($product, $packs, $shop, (string) $percent);
-        }
-
-        return is_numeric($packPrice)
-            ? self::packPriceTarget($packs, $shop, (string) $packPrice)
-            : 'Give exactly one of unit_price_target, percent_under_best or pack_price.';
-    }
-
-    /**
-     * @param  int|float|numeric-string  $value
-     * @return array{target: string, unit: string, shop: ?string}|string
-     */
-    private static function unitTarget(ComparablePacks $packs, int|float|string $value): array|string
-    {
-        $unit = $packs->unit();
-
-        if ($unit === null) {
-            return 'No shop on this product has a pack size yet, so it has no price per unit. Use pack_price with shop_id: the price for the pack you buy at that shop.';
-        }
-
-        return ['target' => self::fourDecimalsDown($value), 'unit' => $unit, 'shop' => null];
-    }
-
-    /**
-     * Under today's best per unit, off the winner's pack price; while nobody
-     * wins, off the price of `$shop`'s pack.
-     *
-     * @return array{target: string, unit: string, shop: ?string}|string
-     */
-    private static function percentTarget(Product $product, ComparablePacks $packs, ?Shop $shop, string $percent): array|string
-    {
-        $winner = $product->bestValueShop();
-        $winnerSize = $winner === null ? null : $packs->for($winner)?->size;
-        $unit = $packs->unit();
-
-        if ($winner?->current_price !== null && $winnerSize !== null && $unit !== null) {
-            return self::stored(UnitTargetMath::percentUnderPack((string) $winner->current_price, $percent, UnitTargetMath::perPack($winnerSize)), $unit, shopId: null, refusal: 'That percentage leaves no target.');
-        }
-
-        if ($shop?->current_price === null) {
-            return 'No shop can be compared per unit yet. Give shop_id: the shop whose pack price the percentage comes off.';
-        }
-
-        return self::stored(UnitTargetMath::percentUnderPack((string) $shop->current_price, $percent, '1'), UnitTargetConversion::PACK, (string) $shop->id, 'That percentage leaves no target.');
-    }
-
-    /**
-     * A pack whose size the shop or the owner states sets a price per
-     * unit. A size borrowed from the other shops can be another pack, so any
-     * other pack is compared with its own shop's price only.
-     *
-     * @return array{target: string, unit: string, shop: ?string}|string
-     */
-    private static function packPriceTarget(ComparablePacks $packs, ?Shop $shop, string $packPrice): array|string
-    {
-        if ($shop === null) {
-            return 'No shop can be compared per unit yet. Give shop_id: the shop whose pack this price is for.';
-        }
-
-        $unit = $packs->unit();
-        $pack = $packs->for($shop);
-
-        if ($unit !== null && $pack?->size !== null && $pack->isOwnSize()) {
-            return self::stored(UnitTargetMath::fromPackPrice($packPrice, UnitTargetMath::perPack($pack->size)), $unit, shopId: null, refusal: 'That price leaves no target.');
-        }
-
-        return self::stored(UnitTargetMath::fromPackPrice($packPrice, '1'), UnitTargetConversion::PACK, (string) $shop->id, 'That price leaves no target.');
-    }
-
-    /**
-     * @return array{target: string, unit: string, shop: ?string}|string
-     */
-    private static function stored(?string $target, string $unit, ?string $shopId, string $refusal): array|string
-    {
-        return $target === null ? $refusal : ['target' => $target, 'unit' => $unit, 'shop' => $shopId];
+        return match ($refusal) {
+            AlertTargetRefusal::NoUnit, AlertTargetRefusal::UnitChanged => 'No shop on this product has a pack size yet, so it has no price per unit. Use pack_price with shop_id: the price for the pack you buy at that shop.',
+            AlertTargetRefusal::ShopNotBuyable => 'That shop is sold out, no longer tracked, or not a price a shopper pays. Pick another shop_id from get_product.',
+            AlertTargetRefusal::PercentageNeedsShop => 'No shop can be compared per unit yet. Give shop_id: the shop whose pack price the percentage comes off.',
+            AlertTargetRefusal::PackPriceNeedsShop => 'No shop can be compared per unit yet. Give shop_id: the shop whose pack this price is for.',
+            AlertTargetRefusal::PercentageTooHigh => 'That percentage leaves no target.',
+            AlertTargetRefusal::PackPriceTooLow => 'That price leaves no target.',
+        };
     }
 
     private static function packNote(Product $product): string
@@ -277,25 +177,6 @@ final class SetThresholdTool extends Tool
             self::unitNoun((string) $outside->first()->ownOrOwnerPackSize()?->unit),
             $outside->count() === 1 ? 'it' : 'them',
         );
-    }
-
-    /**
-     * Cut to four decimals, never rounded up, so a stored target is never
-     * above the figure the caller asked for — the same as the web forms.
-     *
-     * @param  int|float|numeric-string  $value
-     */
-    private static function fourDecimalsDown(int|float|string $value): string
-    {
-        // PHP writes a float as its shortest exact form, so 0.012599999999
-        // stays itself; a formatted float would round it to 0.0126 first.
-        $decimal = is_string($value) ? $value : (string) $value;
-
-        if (stripos($decimal, 'e') !== false) {
-            $decimal = sprintf('%.20F', (float) $value);
-        }
-
-        return bcadd(Numeric::str($decimal), '0', 4);
     }
 
     private static function unitPhrase(string $unit): string

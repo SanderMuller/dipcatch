@@ -2,8 +2,10 @@
 
 use App\Analytics\Http\ObjectionController;
 use App\Enums\SocialProvider;
+use App\Http\Controllers\AssetLinksController;
 use App\Http\Controllers\AutoDetectTimezoneController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\GooglePlayNotificationController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LlmsTxtController;
 use App\Http\Controllers\NameSearchPhotoController;
@@ -61,6 +63,17 @@ Route::prefix(Config::string('cashier.path', 'stripe'))->name('cashier.')->group
 
     Route::get('payment/{id}', [CashierPaymentController::class, 'show'])->name('payment');
 });
+
+// Google Pub/Sub, server to server. The controller checks the token Google
+// signs each call with.
+Route::post('webhooks/google-play', GooglePlayNotificationController::class)
+    ->withoutMiddleware([
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+    ])
+    ->name('webhooks.google-play');
 
 Route::view('/', 'welcome')->middleware(MarketingLocale::class)->name('home');
 Route::view('privacy', 'privacy')->middleware(MarketingLocale::class)->name('privacy');
@@ -148,6 +161,15 @@ Route::get('.well-known/openai-apps-challenge', OpenaiAppsChallengeController::c
         PreventRequestForgery::class,
     ])
     ->name('openai-apps-challenge');
+
+Route::get('.well-known/assetlinks.json', AssetLinksController::class)
+    ->withoutMiddleware([
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+    ])
+    ->name('asset-links');
 
 // Advertised in the scraper's own user agent, so shop operators who look it
 // up land on a page that explains the crawler. English only, no locale

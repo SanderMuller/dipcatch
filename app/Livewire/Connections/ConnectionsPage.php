@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Connections;
 
+use App\Models\OAuthClient;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
@@ -99,6 +100,12 @@ final class ConnectionsPage extends Component
         // mint a fresh one, so the connection would come straight back.
         $token->refreshToken?->revoke();
         $token->revoke();
+
+        // A token does not name its phone. One that is still signed in
+        // registers again the next time the app starts.
+        if ($token->client instanceof OAuthClient && $token->client->isMobileApp()) {
+            $this->user()->mobileDevices()->delete();
+        }
 
         $this->dispatch('disconnected');
     }

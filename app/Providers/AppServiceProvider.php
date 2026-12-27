@@ -13,6 +13,7 @@ use App\Health\LastSuccessfulScrapeCheck;
 use App\Health\SessionDriverCheck;
 use App\Health\StripeWebhookSecretCheck;
 use App\Http\Extension\ExtensionScope;
+use App\Http\Mobile\MobileScope;
 use App\Models\OAuthClient;
 use App\PriceAdapters\AdapterResolver;
 use App\PriceAdapters\ShopAdapter;
@@ -189,12 +190,24 @@ final class AppServiceProvider extends ServiceProvider
         RateLimiter::for('extension', fn (Request $request): Limit => Limit::perMinute(60)
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
 
+        // The DipCatch app, per signed-in user. Wider than the extension: one
+        // screen makes several calls, and a phone catches up after a gap.
+        RateLimiter::for('mobile', fn (Request $request): Limit => Limit::perMinute(120)
+            ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+
+        // Each of these can call Google or Stripe, and wait for the lock on
+        // the account's billing. The app sends in its purchases at a start.
+        RateLimiter::for('mobile-billing', fn (Request $request): Limit => Limit::perMinute(10)
+            ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+
         Passport::useClientModel(OAuthClient::class);
 
-        // The browser extension's scope. Merged, never set: `tokensCan`
-        // replaces the whole list, and laravel/mcp has put `mcp:use` there.
+        // The scopes of the browser extension and the app. Merged, never set:
+        // `tokensCan` replaces the whole list, and laravel/mcp has put
+        // `mcp:use` there.
         Passport::tokensCan(Registrar::ensureMcpScope() + [
             ExtensionScope::NAME => ExtensionScope::DESCRIPTION,
+            MobileScope::NAME => MobileScope::DESCRIPTION,
         ]);
 
         // The screen a user sees when an assistant asks for access to their

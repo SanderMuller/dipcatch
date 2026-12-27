@@ -1,0 +1,70 @@
+name: mobile
+
+on:
+  # Pull requests run on `pull_request`. A push to any branch would run them twice.
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile.yml'
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: mobile/yarn.lock
+
+      - name: Install node dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Type check
+        run: yarn compile
+
+      - name: Test
+        run: yarn test
+
+      - name: Bundle
+        run: npx expo export --platform android
+        # `app.config.ts` checks these. This bundle is thrown away.
+        env:
+          EXPO_PUBLIC_DIPCATCH_URL: https://dipcatch.eu
+          EXPO_PUBLIC_DIPCATCH_CLIENT_ID: ci
+          EXPO_PUBLIC_SENTRY_DSN: ci
+          GOOGLE_SERVICES_FILE: ci
+          EXPO_NO_TELEMETRY: 1
+
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+        env:
+          EXPO_NO_TELEMETRY: 1

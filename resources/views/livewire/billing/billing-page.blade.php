@@ -45,6 +45,13 @@
         </flux:callout>
     @endif
 
+    @if (! $isPro && ! $isBlocked && $playManageUrl !== null)
+        <flux:callout variant="warning" class="mt-6" icon="exclamation-triangle" data-test="play-on-hold">
+            <flux:callout.heading>{{ $playState === \App\Models\PlaySubscription::STATE_PAUSED ? __('Your Google Play subscription is paused') : __('Your Google Play payment failed') }}</flux:callout.heading>
+            <flux:callout.text>{{ $playState === \App\Models\PlaySubscription::STATE_PAUSED ? __('Resume it in Google Play to get Pro back.') : __('Fix it in Google Play to get Pro back.') }}</flux:callout.text>
+        </flux:callout>
+    @endif
+
     @php
         $maxProducts = $entitlements->maxProducts();
         $usedPercent = $maxProducts ? min(100, (int) round($productCount / $maxProducts * 100)) : null;
@@ -64,6 +71,9 @@
             <div class="flex shrink-0 flex-wrap items-center gap-2">
                 @if ($canManageBilling)
                     <flux:button :href="route('billing.portal')" variant="filled" icon-trailing="arrow-top-right-on-square">{{ __('Manage subscription') }}</flux:button>
+                @endif
+                @if ($playManageUrl !== null)
+                    <flux:button :href="$playManageUrl" variant="filled" icon-trailing="arrow-top-right-on-square" target="_blank" rel="noopener">{{ __('Manage in Google Play') }}</flux:button>
                 @endif
                 @if ($isPro)
                     <flux:button :href="route('pricing')" variant="ghost">{{ __('Compare plans') }}</flux:button>
@@ -135,7 +145,7 @@
                 :yearly-cta="$yearlyLabel === null ? null : ['href' => route('billing.checkout', ['interval' => 'yearly']), 'post' => true, 'label' => $offersTrial ? __('Or :price a year after the trial', ['price' => $yearlyLabel]) : __('Or :price a year', ['price' => $yearlyLabel])]"
             />
         </section>
-    @elseif (! $isPro && ! $isBlocked)
+    @elseif (! $isPro && ! $isBlocked && $playManageUrl === null)
         <flux:text class="mt-6 text-zinc-500 dark:text-zinc-400">{{ __('Pro is not on sale yet.') }}</flux:text>
     @elseif ($isPro && $aiAvailable)
         <section class="mt-8" aria-labelledby="ai-help">

@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
+use App\Notifications\Channels\PushChannels;
 use App\PriceAdapters\BundleOffer;
 use App\Support\AlsoWorthChecking;
 use App\Support\BundlePriceLabel;
@@ -17,14 +18,13 @@ use App\Support\UnitWord;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
-use NotificationChannels\WebPush\WebPushChannel;
 use NotificationChannels\WebPush\WebPushMessage;
 
 /**
  * "Sanimed Skin Sensitive is €17.05 at dierenapotheek.nl" — the product
  * reached the price the shopper asked about.
  */
-final class TargetPriceNotification extends Notification implements ShouldQueue
+final class TargetPriceNotification extends Notification implements PushesAlerts, ShouldQueue
 {
     use Queueable;
     use RestoresQueuedBundleSnapshot;
@@ -105,11 +105,7 @@ final class TargetPriceNotification extends Notification implements ShouldQueue
             $channels[] = 'database';
         }
 
-        if ($notifiable->notify_via_push && $notifiable->pushSubscriptions()->exists()) {
-            $channels[] = WebPushChannel::class;
-        }
-
-        return $channels;
+        return [...$channels, ...PushChannels::for($notifiable)];
     }
 
     public function toWebPush(User $notifiable): WebPushMessage

@@ -48,7 +48,7 @@ Implementation-ready specs. Build order = file order below. Each spec ends with 
 
 - **[category-expansion.md](category-expansion.md)** — electronics, DIY and toys: four JSON-LD reader fixes (`isOfferType`, Product inside an Action, full-URL `@type`, strikethrough specs), comparison sites refused at paste (bcc.nl, maxict.nl), the shop's claimed "was" price, a discount check against our own 30-day low, three landing pages with seven thin host adapters, and a decision per blocked shop. Spec'd 2026-09-30.
 
-- **[android-app.md](android-app.md)** — an Android app in Google Play: a Trusted Web Activity built with Bubblewrap, with a share target, app links and push under the app's name. Pro sells through Google Play Billing in the app and through Stripe on the website; a no-card account trial in the app. Spec'd 2026-12-14.
+- **[android-app.md](android-app.md)** — an Android app in Google Play with native screens, built with Expo in `mobile/` on a new `/api/mobile/v1`: products, price history, add by share or name, an offline shopping list, push, and Pro through Google Play Billing while the website keeps Stripe. Barcode scan and a widget follow. Rewritten 2026-12-26; it replaces the Trusted Web Activity plan of 2026-12-14.
 
 - **[chatgpt-plugin-directory.md](chatgpt-plugin-directory.md)** — list DipCatch in the ChatGPT Plugins Directory: MCP tool annotations, OpenAI domain-challenge endpoint, Connections Connect/Install buttons and copy, privacy text for connected assistants. Claude gets an install link; ChatGPT Free cannot paste `/mcp`.
 

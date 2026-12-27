@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Support\SentryPurchaseTokens;
+
 /**
  * Sentry Laravel SDK configuration file.
  *
@@ -54,6 +56,15 @@ return [
 
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#send_default_pii
     'send_default_pii' => env('SENTRY_SEND_DEFAULT_PII', false),
+
+    // A body can hold a password, a push token or a purchase token, and the SDK
+    // sends it whatever `send_default_pii` says.
+    // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#max_request_body_size
+    'max_request_body_size' => 'none',
+
+    'before_send' => [SentryPurchaseTokens::class, 'fromError'],
+    'before_breadcrumb' => [SentryPurchaseTokens::class, 'fromBreadcrumb'],
+    'before_send_transaction' => [SentryPurchaseTokens::class, 'fromTransaction'],
 
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#ignore_exceptions
     // 'ignore_exceptions' => [],

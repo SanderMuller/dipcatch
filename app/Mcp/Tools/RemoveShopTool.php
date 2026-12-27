@@ -2,11 +2,11 @@
 
 namespace App\Mcp\Tools;
 
+use App\Actions\Shops\RemoveTrackedShop;
 use App\Mcp\Concerns\InteractsWithOwner;
 use App\Mcp\Support\ProductPresenter;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
-use Illuminate\Support\Facades\DB;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -28,7 +28,10 @@ final class RemoveShopTool extends Tool
 {
     use InteractsWithOwner;
 
-    public function __construct(private readonly ProductPresenter $presenter) {}
+    public function __construct(
+        private readonly ProductPresenter $presenter,
+        private readonly RemoveTrackedShop $removeShop,
+    ) {}
 
     public function handle(Request $request): Response|ResponseFactory
     {
@@ -47,14 +50,7 @@ final class RemoveShopTool extends Tool
             return Response::error('No such shop.');
         }
 
-        // One transaction: `Shop::booted()` has no deleted hook, so the
-        // recompute is this tool's job, and a failure between the two would
-        // leave `cheapest_shop_id` pointing at a row that no longer exists.
-        DB::transaction(function () use ($shop, $product): void {
-            $shop->delete();
-            $product->recomputeCheapestShop();
-        });
-        $product->refresh()->load('shops');
+        ($this->removeShop)($product, $shop);
 
         return Response::structured($this->presenter->detail($product));
     }

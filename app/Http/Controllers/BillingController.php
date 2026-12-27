@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Billing\BillingGate;
 use App\Billing\BillingInterval;
 use App\Billing\CheckoutSessions;
+use App\Billing\GooglePlay\PlayBillingLock;
 use App\Billing\Plan;
 use App\Billing\ProPrice;
 use App\Billing\StripeTax;
@@ -60,9 +61,10 @@ final class BillingController extends Controller
         $priceId = ProPrice::priceIdFor($billingInterval);
 
         // Not `isPro()`: a lost chargeback deliberately makes that false
-        // while Stripe still bills an active subscription. Selling a second
-        // one would charge the customer twice.
-        if ($user->payingSubscription()?->valid() === true) {
+        // while Stripe still bills an active subscription, and a Google Play
+        // payment on hold does too. Selling a second one would charge the
+        // customer twice.
+        if ($user->hasRunningSubscription()) {
             return redirect('/app/billing');
         }
 
@@ -80,13 +82,16 @@ final class BillingController extends Controller
         }
 
         try {
-            $pending = $this->pendingSession($user, $billingInterval);
+            // Until the session is stored, so a Google Play purchase confirmed
+            // at the same moment sees this checkout, or this sees the purchase.
+            return PlayBillingLock::hold($user->id, function () use ($user, $priceId, $billingInterval): Checkout|RedirectResponse {
+                if ($user->refresh()->hasRunningSubscription()) {
+                    return redirect('/app/billing');
+                }
 
-            if ($pending instanceof RedirectResponse) {
-                return $pending;
-            }
-
-            return $this->startCheckout($user, $priceId, $billingInterval);
+                return $this->pendingSession($user, $billingInterval)
+                    ?? $this->startCheckout($user, $priceId, $billingInterval);
+            });
         } catch (Throwable $e) {
             // Stripe down, wrong key, deleted price: the customer gets a
             // way forward instead of a 500.

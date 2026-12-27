@@ -1,3 +1,5 @@
+@use('App\Http\Mobile\AppSignIn')
+@use('App\Http\Mobile\LogoutResponse')
 <x-layouts::auth :title="__('Confirm your email address')" robots="noindex">
     <div class="mt-4 flex flex-col gap-6">
         <flux:text class="text-center">
@@ -20,6 +22,10 @@
 
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
+                {{-- Logging out drops the session, and with it the way back to a sign-in from the app. --}}
+                @if (($appSignIn = AppSignIn::pendingUrl()) !== null)
+                    <input type="hidden" name="{{ LogoutResponse::FIELD }}" value="{{ $appSignIn }}">
+                @endif
                 <flux:button variant="ghost" type="submit" class="text-sm cursor-pointer" data-test="logout-button">
                     {{ __('Log out') }}
                 </flux:button>

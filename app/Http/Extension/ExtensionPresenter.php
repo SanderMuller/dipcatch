@@ -6,10 +6,14 @@ use App\Actions\Shops\ProbeOutcome;
 use App\Actions\Tracking\MatchResult;
 use App\Actions\Tracking\ShopPreview;
 use App\Models\Product;
+use App\Support\HeadlinePrice;
+use App\Support\MoneyFormatter;
 use App\Support\PackSize;
 
 /**
- * The JSON shapes of the browser-extension API.
+ * The JSON shapes of the browser-extension API, which the app's API answers
+ * with too for previews and adding. Installed versions keep reading them: add
+ * a field, never rename or remove one.
  *
  * Plain values only, and no text meant for an AI client: the popup words
  * everything itself from its own translations, or from `error.message`.
@@ -26,6 +30,8 @@ final readonly class ExtensionPresenter
             'title' => $product->title,
             'image_url' => $product->safeImageUrl(),
             'currency' => $product->currency,
+            // As the app and the website show it: per unit where that leads.
+            'price_text' => HeadlinePrice::of($product)->text(),
             'cheapest_price' => $product->cheapest_price === null ? null : (string) $product->cheapest_price,
             'shop_count' => $product->shops()->count(),
             'url' => route('app.products.show', $product),
@@ -45,6 +51,7 @@ final readonly class ExtensionPresenter
             'title' => $snapshot['title'] ?? null,
             'image_url' => $snapshot['image_url'] ?? null,
             'price' => $snapshot['price'] ?? null,
+            'price_text' => self::priceText($snapshot),
             'currency' => $snapshot['currency'] ?? null,
             'variant_key' => $variantKey,
         ];
@@ -75,6 +82,17 @@ final readonly class ExtensionPresenter
             'doubts_same_product' => $preview->doubtsSameProduct,
             'tracked_elsewhere' => $preview->trackedElsewhere,
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     */
+    private static function priceText(array $snapshot): ?string
+    {
+        $price = $snapshot['price'] ?? null;
+        $currency = $snapshot['currency'] ?? null;
+
+        return is_numeric($price) && is_string($currency) ? MoneyFormatter::format((string) $price, $currency) : null;
     }
 
     /**

@@ -1,5 +1,6 @@
 <?php declare(strict_types=1);
 
+use App\Models\MobileDevice;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -110,6 +111,29 @@ test('a reset on an unverified account takes it from whoever squatted it', funct
         // Unpublished, not deleted: the row alone does not say whose it is.
         ->and($published->fresh()?->share_slug)->toBeNull()
         ->and(DB::table('oauth_access_tokens')->where('user_id', $squatted->id)->exists())->toBeFalse();
+});
+
+test('a reset on a verified account signs its apps and connections out', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    foreach ([$user, $other] as $owner) {
+        DB::table('oauth_access_tokens')->insert([
+            'id' => "token-{$owner->id}",
+            'user_id' => $owner->id,
+            'client_id' => (string) Str::uuid(),
+            'scopes' => '["mobile:use"]',
+            'revoked' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+            'expires_at' => now()->addDay(),
+        ]);
+        MobileDevice::factory()->for($owner)->create();
+    }
+
+    resetPasswordTo($user, 'a-new-password')->assertSessionHasNoErrors();
+
+    expect(DB::table('oauth_access_tokens')->pluck('user_id')->all())->toBe([$other->id])
+        ->and(MobileDevice::query()->pluck('user_id')->all())->toBe([$other->id]);
 });
 
 test('a reset on a verified account keeps its passkeys and two factor', function (): void {
