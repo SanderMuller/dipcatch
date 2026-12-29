@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "dipcatch": {
+      "type": "streamable-http",
+      "url": "https://dipcatch.eu/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://dipcatch.eu/oauth/authorize",
+            "tokenUrl": "https://dipcatch.eu/oauth/token",
+            "registrationUrl": "https://dipcatch.eu/oauth/register",
+            "client": {
+              "mode": "dcr"
+            },
+            "baseScopes": [
+              "mcp:use"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

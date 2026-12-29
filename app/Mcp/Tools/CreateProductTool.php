@@ -29,7 +29,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Description('Starts tracking a product from a shop URL. A call without `draft` returns what the page says and stores nothing, so the user can check it; a second call with the returned `draft` and confirm: true creates the product.')]
 #[IsReadOnly(false)]
 #[IsDestructive(false)]
-#[IsOpenWorld(false)]
+#[IsOpenWorld]
 final class CreateProductTool extends Tool
 {
     use InteractsWithOwner;
@@ -78,7 +78,7 @@ final class CreateProductTool extends Tool
                     is_string($validated['category'] ?? null) ? ProductCategory::from($validated['category']) : null,
                 );
             } catch (PlanLimitReached $e) {
-                return Response::error($e->getMessage());
+                return Response::error($e->forAssistant);
             }
 
             if ($product instanceof DraftFailure) {

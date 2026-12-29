@@ -1,0 +1,110 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dipcatch",
+  "version": "1.0.0",
+  "description": "Buy your regular products when the price drops, without checking prices yourself.",
+  "author": {
+    "name": "Scode",
+    "url": "https://scode.nl"
+  },
+  "homepage": "https://dipcatch.eu/price-alerts/ask-your-assistant",
+  "repository": "https://github.com/SanderMuller/dipcatch",
+  "keywords": [
+    "price alerts",
+    "price tracker",
+    "price history",
+    "shopping list",
+    "price drop"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "DipCatch",
+        "shortDescription": "Buy when the price drops",
+        "longDescription": "Buy the products you need again and again when their price drops, without checking prices yourself. Give ChatGPT a product link, check the name, price and pack size DipCatch read, and confirm to start tracking.\n\nYou can add more shops that sell the same product, see which one is cheapest, compare the price per kilo, litre or piece, and see how a price has moved. Set the price you want to pay, and DipCatch alerts you by email, in the app or in your browser. You can also keep a shopping list, grouped by the shop where each product is the best buy.\n\nDipCatch reads the product pages you give it. Some shops cannot be read, and you see that before anything is saved. You need a DipCatch account, and ChatGPT only sees and changes the data in that account.",
+        "developerName": "Scode",
+        "category": "Shopping",
+        "capabilities": [
+          "Track a product from a shop link",
+          "Compare shops by price and by price per kilo, litre or piece",
+          "Show how a price has moved",
+          "Set a price alert",
+          "Keep a shopping list"
+        ],
+        "websiteURL": "https://dipcatch.eu",
+        "supportURL": "https://dipcatch.eu/support",
+        "privacyPolicyURL": "https://dipcatch.eu/privacy",
+        "termsOfServiceURL": "https://dipcatch.eu/terms-of-service",
+        "defaultPrompt": [
+          "Which shop has the best price for each product I track?",
+          "How have the prices of my products moved over the last months?",
+          "Show my shopping list and where to buy each product."
+        ],
+        "brandColor": "#3554FF",
+        "composerIcon": "./assets/logo.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "List the tracked products and name the cheapest shop for each one.",
+              "prompt": "Which products do I track in DipCatch, and which shop is cheapest for each one?",
+              "tools_triggered": "list_products, get_product",
+              "expected_behavior": "Lists the products in the test account with the current lowest price and the shop that has it. Nothing changes."
+            },
+            {
+              "description": "Show how the price of one product has moved.",
+              "prompt": "How has the price of my pizza moved in DipCatch?",
+              "tools_triggered": "list_products, price_history",
+              "expected_behavior": "Finds the Dr. Oetker pizza and describes its price over time with dates. A product that was added recently has a short history."
+            },
+            {
+              "description": "Preview a new product from a shop link without saving it.",
+              "prompt": "Track this product in DipCatch: https://www.spar.nl/fanta-fanta-cassis-pet-1.5l-9256413/. Show me what you found before you save it.",
+              "tools_triggered": "create_product",
+              "expected_behavior": "Shows the name, price, shop and pack size read from the page and asks whether to save it. Nothing is stored until the user agrees."
+            },
+            {
+              "description": "Set a price alert on a tracked product.",
+              "prompt": "Alert me in DipCatch when my pizza is 10 percent cheaper than today's best price.",
+              "tools_triggered": "list_products, set_threshold",
+              "expected_behavior": "Sets the target 10 percent under the best price per kilo of the Dr. Oetker pizza and confirms the new target."
+            },
+            {
+              "description": "Put two tracked products on the shopping list.",
+              "prompt": "Put my pizza and my toothpaste on my DipCatch shopping list, and show me where to buy each one.",
+              "tools_triggered": "list_products, add_to_shopping_list",
+              "expected_behavior": "Adds both products and shows the list, grouped by the shop where each one is the best buy now."
+            }
+          ],
+          "negative": [
+            {
+              "description": "A general shopping recommendation. DipCatch only knows the products the user tracks, so ChatGPT should answer without it.",
+              "prompt": "What are the best coffee beans to buy this month?"
+            },
+            {
+              "description": "Buying a product. DipCatch cannot order or pay, so ChatGPT should say so and can offer to show the shop instead.",
+              "prompt": "Order my pizza at the cheapest shop and pay for it."
+            },
+            {
+              "description": "Publishing to social media. DipCatch cannot post anything, so it should not be used.",
+              "prompt": "Post the current price of my toothpaste on my social media account."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "DipCatch does not sell products or process payments in ChatGPT. It shows prices at shops and sends alerts."
+      },
+      "publication": {
+        "release_notes": "First release: track products from a shop link, compare shops, see price history, set price alerts and keep a shopping list.",
+        "translations": {
+          "nl-NL": {
+            "subtitle": "Koop als de prijs daalt",
+            "description": "Koop de producten die je steeds opnieuw nodig hebt als de prijs daalt, zonder zelf prijzen te checken. Geef ChatGPT een productlink, controleer de naam, de prijs en de verpakkingsgrootte die DipCatch heeft gelezen, en bevestig om het product te volgen.\n\nJe kunt meer winkels toevoegen die hetzelfde product verkopen, zien welke het goedkoopst is, de prijs per kilo, liter of stuk vergelijken en zien hoe een prijs is veranderd. Stel in wat je wilt betalen, en DipCatch laat het je weten per e-mail, in de app of in je browser. Je kunt ook een boodschappenlijst bijhouden, verdeeld over de winkels waar je elk product het best kunt kopen.\n\nDipCatch leest de productpagina's die je doorgeeft. Sommige winkels kunnen we niet lezen, en dat zie je voordat er iets wordt opgeslagen. Je hebt een DipCatch-account nodig, en ChatGPT ziet en wijzigt alleen de gegevens in dat account."
+          }
+        }
+      }
+    }
+  }
+}

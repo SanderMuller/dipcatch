@@ -183,9 +183,37 @@ it('refuses to create a product past the plan limit, and writes nothing', functi
 
     DipCatchServer::actingAs($me)
         ->tool(CreateProductTool::class, ['draft' => $draft, 'confirm' => true])
-        ->assertHasErrors();
+        ->assertHasErrors()
+        ->assertSee('This account has reached the product limit of its plan')
+        // OpenAI's directory does not allow a tool to promote an upgrade.
+        ->assertDontSee('Upgrade');
 
     expect($me->products()->count())->toBe($limit);
+});
+
+it('names the shop limit without promoting an upgrade', function (): void {
+    config()->set('plans.free.max_shops_per_product', 1);
+
+    $me = User::factory()->create();
+    $product = Product::factory()->for($me)->create(['currency' => 'EUR']);
+    Shop::factory()->for($product)->create();
+
+    $draft = DraftToken::issue(
+        $me,
+        ['title' => 'Coffee', 'price' => '2.00', 'currency' => 'EUR', 'in_stock' => true],
+        'https://ah.nl/p/x',
+        'ah',
+        variantKey: null,
+        productId: (string) $product->id,
+    );
+
+    DipCatchServer::actingAs($me)
+        ->tool(AddShopTool::class, ['product_id' => (string) $product->id, 'draft' => $draft, 'confirm' => true])
+        ->assertHasErrors()
+        ->assertSee('This product has reached the shop limit')
+        ->assertDontSee('Upgrade');
+
+    expect($product->shops()->count())->toBe(1);
 });
 
 it('creates the product when a valid draft is confirmed', function (): void {

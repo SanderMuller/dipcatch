@@ -324,6 +324,9 @@ None.
 
 <!-- Notes added during implementation. Do not remove this section. -->
 
+- **2026-12-29, OpenAI now takes a ZIP:** the listing fields and review pack in §6 are replaced by `chatgpt-plugin/` (`plugin.json`, `mcp.json`, `assets/`). Build it with `cd chatgpt-plugin && zip -r ../dipcatch-chatgpt-plugin.zip . -x '.*'`. `ChatgptPluginPackageTest` checks its limits and tool names. The credentials of the test account go in the dashboard, never in this repository.
+- **2026-12-29, open-world hints:** `create_product`, `add_shop` and `recheck` read public shop pages, so they are open-world again, as §2 planned. `e9e037e2` had set them to false.
+
 - **STOP 6 / 10, then overlay:** `laravel/mcp` v0.9.5 (and `main`) still advertise root `resource` = `url('/')` and omit `token_endpoint_auth_methods_supported`. No 0.9.x bump exists. Did not write a custom authorization server, did not add `config/mcp.php`, and did not move `POST /mcp`. `routes/ai.php` now registers the two root well-known routes first so the package `hasGetRoute` hook skips its copies. `McpOauthDiscoveryController` sets `resource` to `url('/mcp')` and `token_endpoint_auth_methods_supported` to `['none']` (DCR creates public clients with `token_endpoint_auth_method: none`). Nested `/mcp` metadata and `POST /oauth/register` stay the package's.
 - Challenge 404 returns an empty `text/plain` body instead of `abort(404)`, so the well-known URL does not render the HTML error page.
 - **Phase 6** is not done in this clone: no production Laravel Cloud env and no OpenAI Platform org access.

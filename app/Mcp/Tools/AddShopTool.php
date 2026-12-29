@@ -34,7 +34,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Description('Tracks the same product at another shop, even when its price is high today: tracking is for catching a later drop. What counts is whether the page sells the same product, not whether it is cheap now. A call without `draft` returns what the page says and stores nothing, so the user can check it; a second call with the returned `draft` and confirm: true adds the shop.')]
 #[IsReadOnly(false)]
 #[IsDestructive(false)]
-#[IsOpenWorld(false)]
+#[IsOpenWorld]
 final class AddShopTool extends Tool
 {
     use InteractsWithOwner;
@@ -87,8 +87,10 @@ final class AddShopTool extends Tool
         if ($confirming) {
             try {
                 $shop = app(ConfirmShop::class)($this->user($request), $product, $this->str($validated, 'draft'));
-            } catch (DuplicateShop|PlanLimitReached $e) {
+            } catch (DuplicateShop $e) {
                 return Response::error($e->getMessage());
+            } catch (PlanLimitReached $e) {
+                return Response::error($e->forAssistant);
             }
 
             if ($shop instanceof DraftFailure) {
@@ -172,7 +174,7 @@ final class AddShopTool extends Tool
                 ? 'That page is already kept as a link on this product.'
                 : 'That shop is already tracked on this product, and its price is being read.');
         } catch (PlanLimitReached $e) {
-            return Response::error($e->getMessage());
+            return Response::error($e->forAssistant);
         }
 
         $product->refresh()->load('shops');

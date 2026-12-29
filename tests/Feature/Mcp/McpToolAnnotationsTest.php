@@ -37,19 +37,19 @@ function expectedToolAnnotations(): array
             'title' => 'Create product',
             'readOnlyHint' => false,
             'destructiveHint' => false,
-            'openWorldHint' => false,
+            'openWorldHint' => true,
         ],
         'add_shop' => [
             'title' => 'Add shop',
             'readOnlyHint' => false,
             'destructiveHint' => false,
-            'openWorldHint' => false,
+            'openWorldHint' => true,
         ],
         'recheck' => [
             'title' => 'Recheck prices',
             'readOnlyHint' => false,
             'destructiveHint' => false,
-            'openWorldHint' => false,
+            'openWorldHint' => true,
         ],
         'set_threshold' => [
             'title' => 'Set threshold',
