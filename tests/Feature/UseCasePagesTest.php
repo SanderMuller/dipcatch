@@ -274,9 +274,9 @@ test('the sitemap lists every use-case page in both locales', function (): void 
             ->and($locs)->toContain($case->url('nl'));
     }
 
-    // Home, pricing, privacy, terms, support and the shops hub, plus one per
+    // Home, pricing, privacy, terms, support, the shops hub and the app comparison, plus one per
     // use case and one per shop, each in two locales.
-    expect($locs)->toHaveCount((6 + count(UseCases::all()) + count(ShopPages::all())) * 2);
+    expect($locs)->toHaveCount((7 + count(UseCases::all()) + count(ShopPages::all())) * 2);
 });
 
 test('a shop dropped from the supported hosts disappears from the page', function (): void {

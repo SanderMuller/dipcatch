@@ -32,6 +32,7 @@ it('gives every marketing page a Dutch address', function (string $page, ?string
     ['terms', null, '/nl/voorwaarden'],
     ['support', null, '/nl/support'],
     ['shops', null, '/nl/winkels'],
+    ['price-alert-apps', null, '/nl/prijsalert-apps'],
     ['shop', 'ah-nl', '/nl/winkels/ah-nl'],
     ['use-case', 'groceries', '/nl/prijsalert/boodschappen'],
     ['use-case', 'pet-food', '/nl/prijsalert/dierenvoer'],
@@ -114,6 +115,8 @@ it('links from a page only to pages in its own language', function (string $path
     ['/nl/support', true],
     ['/nl/voorwaarden', true],
     ['/nl/privacy', true],
+    ['/price-alert-apps', false],
+    ['/nl/prijsalert-apps', true],
 ]);
 
 it('marks the current menu item on a Dutch page', function (string $path): void {

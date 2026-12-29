@@ -130,6 +130,9 @@ Route::get('price-alerts/{slug}', UseCasePageController::class)
     ->middleware(MarketingLocale::class)
     ->name('use-case');
 
+// Our comparison of price alert apps, other people's included.
+Route::view('price-alert-apps', 'price-alert-apps')->middleware(MarketingLocale::class)->name('price-alert-apps');
+
 // The same pages in Dutch, each under the name of its English route behind
 // `nl.`. MarketingUrl relies on that to find one from the other, so a new
 // marketing page needs a route here too.
@@ -139,6 +142,7 @@ Route::prefix('nl')->name('nl.')->middleware(MarketingLocale::class . ':nl')->gr
     Route::view('privacy', 'privacy')->name('privacy');
     Route::view('voorwaarden', 'terms')->name('terms');
     Route::view('support', 'support')->name('support');
+    Route::view('prijsalert-apps', 'price-alert-apps')->name('price-alert-apps');
     Route::get('winkels', [ShopPageController::class, 'index'])->name('shops');
     Route::get('winkels/{slug}', [ShopPageController::class, 'show'])->where('slug', ShopPages::slugPattern())->name('shop');
     Route::get('prijsalert/{slug}', UseCasePageController::class)->where('slug', UseCases::slugPattern('nl'))->name('use-case');

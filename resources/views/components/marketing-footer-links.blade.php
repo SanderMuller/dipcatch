@@ -37,6 +37,7 @@
                 <a href="{{ MarketingUrl::to('home') }}" class="hover:text-brand">{{ __('Back to the homepage') }}</a>
             @endif
             <a href="{{ MarketingUrl::to('pricing') }}" class="hover:text-brand">{{ __('Pricing') }}</a>
+            <a href="{{ MarketingUrl::to('price-alert-apps') }}" class="hover:text-brand">{{ __('Price alert apps compared') }}</a>
             <a href="{{ MarketingUrl::to('privacy') }}" class="hover:text-brand">{{ __('Privacy') }}</a>
             <a href="{{ MarketingUrl::to('terms') }}" class="hover:text-brand">{{ __('Terms') }}</a>
             <a href="{{ MarketingUrl::to('support') }}" class="hover:text-brand">{{ __('Support') }}</a>

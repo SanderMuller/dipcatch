@@ -38,6 +38,7 @@ final class MarketingPages
             $pages[] = ['use-case', ['slug' => $slug]];
         }
 
+        $pages[] = ['price-alert-apps', []];
         $pages[] = ['shops', []];
 
         foreach (ShopPages::slugs() as $slug) {

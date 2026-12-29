@@ -22,8 +22,8 @@ return [
      * template, so a token, share slug or record id in a path is never kept.
      */
     'public_path_routes' => [
-        'home', 'privacy', 'support', 'terms', 'pricing', 'shops', 'shop', 'use-case',
-        'nl.home', 'nl.privacy', 'nl.support', 'nl.terms', 'nl.pricing', 'nl.shops', 'nl.shop', 'nl.use-case',
+        'home', 'privacy', 'support', 'terms', 'pricing', 'shops', 'shop', 'use-case', 'price-alert-apps',
+        'nl.home', 'nl.privacy', 'nl.support', 'nl.terms', 'nl.pricing', 'nl.shops', 'nl.shop', 'nl.use-case', 'nl.price-alert-apps',
     ],
 
     /** Route name patterns that are never counted. */

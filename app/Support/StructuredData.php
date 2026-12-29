@@ -6,6 +6,7 @@ use App\Billing\BillingGate;
 use App\Billing\Entitlements;
 use App\Billing\Plan;
 use App\Billing\ProPrice;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Config;
 
 /**
@@ -75,6 +76,38 @@ final class StructuredData
                 self::application($useCase->description),
                 self::faqPage($useCase->faq, $canonical),
                 self::breadcrumb($useCase->heading, $canonical),
+            ],
+        ];
+    }
+
+    /**
+     * The comparison of price alert apps: an article by us, with the date the
+     * facts in it were last checked, its questions, and a trail back.
+     *
+     * @param  list<array{q: string, a: string}>  $faq
+     * @return array<string, mixed>
+     */
+    public static function priceAlertApps(string $title, string $description, array $faq, string $canonical): array
+    {
+        return [
+            '@context' => 'https://schema.org',
+            '@graph' => [
+                self::organization(),
+                [
+                    '@type' => 'Article',
+                    '@id' => $canonical . '#article',
+                    'headline' => $title,
+                    'description' => $description,
+                    'url' => $canonical,
+                    'inLanguage' => App::getLocale(),
+                    'datePublished' => PriceAlertApps::PUBLISHED_ON,
+                    'dateModified' => PriceAlertApps::CHECKED_ON,
+                    'author' => ['@id' => self::id('#org')],
+                    'publisher' => ['@id' => self::id('#org')],
+                    'isPartOf' => ['@id' => self::id('#site')],
+                ],
+                self::faqPage($faq, $canonical),
+                self::breadcrumb($title, $canonical),
             ],
         ];
     }

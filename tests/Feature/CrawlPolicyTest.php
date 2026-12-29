@@ -78,9 +78,9 @@ test('the sitemap lists both representations of every marketing page', function 
 
     preg_match_all('#<loc>(.*?)</loc>#', $content, $matches);
 
-    // Six fixed pages (home, pricing, privacy, terms, support, the shops hub)
+    // Seven fixed pages (home, pricing, privacy, terms, support, the shops hub, the app comparison)
     // plus one per use-case page and one per shop, each in two locales.
-    expect($matches[1])->toHaveCount((6 + count(UseCases::all()) + count(ShopPages::all())) * 2)
+    expect($matches[1])->toHaveCount((7 + count(UseCases::all()) + count(ShopPages::all())) * 2)
         ->and($matches[1])->toContain(route('home'))
         ->and($matches[1])->toContain(route('nl.home'))
         ->and($matches[1])->toContain(route('pricing'))
@@ -133,7 +133,7 @@ test('the sitemap omits lastmod when no privacy date is configured', function ()
 test('only the marketing pages are offered to crawlers as sitemap entries', function (): void {
     $names = array_map(static fn (array $page): string => $page[0], MarketingPages::routes());
 
-    expect(array_values(array_unique($names)))->toBe(['home', 'pricing', 'privacy', 'terms', 'support', 'use-case', 'shops', 'shop']);
+    expect(array_values(array_unique($names)))->toBe(['home', 'pricing', 'privacy', 'terms', 'support', 'use-case', 'price-alert-apps', 'shops', 'shop']);
 });
 
 test('the sitemap ignores a locale query and always lists both representations', function (): void {

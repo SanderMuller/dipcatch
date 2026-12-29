@@ -29,6 +29,7 @@ test('the Dutch marketing pages render no untranslated string', function (): voi
         $this->get(route('nl.privacy'))->assertOk();
         $this->get(route('nl.pricing'))->assertOk();
         $this->get(route('nl.shops'))->assertOk();
+        $this->get(route('nl.price-alert-apps'))->assertOk();
         $this->get(route('nl.support'))->assertOk();
         $this->get(route('nl.terms'))->assertOk();
 
@@ -45,6 +46,7 @@ test('the Dutch marketing pages render no untranslated string', function (): voi
         $this->get(route('nl.privacy'))->assertOk();
         $this->get(route('nl.pricing'))->assertOk();
         $this->get(route('nl.shops'))->assertOk();
+        $this->get(route('nl.price-alert-apps'))->assertOk();
         $this->get(route('nl.support'))->assertOk();
         $this->get(route('nl.terms'))->assertOk();
 
@@ -83,6 +85,8 @@ test('lang/nl.json carries no key the marketing views no longer use', function (
         resource_path('views/use-case.blade.php'),
         resource_path('views/shop.blade.php'),
         resource_path('views/shops.blade.php'),
+        resource_path('views/price-alert-apps.blade.php'),
+        app_path('Support/PriceAlertApps.php'),
         resource_path('views/components/marketing-header/language.blade.php'),
         resource_path('views/components/shop-request-link.blade.php'),
         // Auth views are not locale-switchable yet (no MarketingLocale
