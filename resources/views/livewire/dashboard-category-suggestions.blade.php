@@ -1,16 +1,14 @@
 {{-- Hidden when empty, so the dashboard column keeps an even gap. --}}
 <div @class(["hidden" => $products->isEmpty()])>
     @if ($products->isNotEmpty())
-        <section class="min-w-0" data-test="category-suggestions">
+        <section x-data class="min-w-0" data-test="category-suggestions">
             <flux:heading size="lg" level="2" class="font-semibold! tracking-tight">{{ __('Give your products a category') }}</flux:heading>
             <flux:text size="sm" class="mt-0.5 text-zinc-500 dark:text-zinc-400">
                 {{ __('With a category, you can filter your product list by it.') }}
             </flux:text>
 
-            {{-- Rendered once and filled in per product: the menu holds every category, and only the id differs. --}}
-            @php
-                $categoryMenu = view('partials.category-menu', ['categoryGroups' => $categoryGroups, 'productId' => 'PRODUCT_ID'])->render();
-            @endphp
+            {{-- Every category, once: a product's own menu copies it when it first opens. --}}
+            <template x-ref="categories">{{ $categoryMenu }}</template>
             <ul role="list" class="mt-4 grid gap-3">
                 @foreach ($products as $product)
                     @php
@@ -49,7 +47,8 @@
                                 <flux:button size="sm" icon:trailing="chevron-down" data-test="uncategorised-choose">
                                     {{ $suggested === null ? __('Choose a category') : __('Something else') }}<span class="sr-only"> {{ __('for :product', ['product' => $product->title]) }}</span>
                                 </flux:button>
-                                {!! str_replace('PRODUCT_ID', $product->id, $categoryMenu) !!}
+                                {{-- wire:ignore, or an update of the component empties the menu again. --}}
+                                <flux:menu wire:ignore x-on:beforetoggle.once="$el.innerHTML = $refs.categories.innerHTML.replaceAll('PRODUCT_ID', '{{ $product->id }}')" data-test="uncategorised-menu" />
                             </flux:dropdown>
 
                             @if ($suggested === null && $canSuggest)

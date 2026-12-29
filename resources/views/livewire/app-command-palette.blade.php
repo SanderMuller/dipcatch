@@ -139,9 +139,16 @@
                     </flux:command.item>
                 </div>
 
-                {{-- Reads `results` from the component: an island sees only public
-                     properties, not the data from render(). --}}
-                @island(name: 'results', always: true)
+                {{-- Lazy: the search is on every page and rarely opened, so its
+                     products load once it opens. Reads `results` from the
+                     component: an island sees only public properties, not the
+                     data from render(). --}}
+                @island(name: 'results', always: true, lazy: true)
+                    @placeholder
+                        {{-- At the top of the dialog, so it is in view as soon as
+                             that opens, however far the list below scrolls. --}}
+                        <div class="absolute top-0 size-px" data-test="command-results-placeholder"></div>
+                    @endplaceholder
                     @php
                         ['products' => $products, 'shops' => $shops, 'categories' => $categories] = $__livewire->results;
                     @endphp

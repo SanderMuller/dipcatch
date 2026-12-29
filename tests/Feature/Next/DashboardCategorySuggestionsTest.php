@@ -82,27 +82,38 @@ it('files a product under its suggestion, a chosen category, or none, as the per
     'no category' => ['leaveUncategorised', [], null],
 ]);
 
-it('gives each product a menu that files that product, with every category in it', function (): void {
+it('sends the category menu once, with every category, and each product a menu that fills it in for that product', function (): void {
     $user = User::factory()->create();
     $products = Product::factory()->for($user)->count(3)->create();
 
     $this->actingAs($user);
 
     $html = livewire(DashboardCategorySuggestions::class)->html();
-    $rows = array_slice(explode('data-test="uncategorised-product"', $html), 1);
     $expected = array_map(static fn (ProductCategory $category): string => $category->value, array_merge(...array_values(ProductCategory::grouped())));
 
-    expect($rows)->toHaveCount(3);
+    preg_match_all("/choose\\('PRODUCT_ID', '([^']*)'\\)/", $html, $choices);
+    expect($choices[1])->toBe($expected);
 
-    foreach ($rows as $row) {
-        preg_match_all("/choose\\('([^']*)', '([^']*)'\\)/", $row, $choices);
-        $ids = array_values(array_unique($choices[1]));
+    // Row by row: the menu that leaves a product out, then the one that fills in its categories.
+    preg_match_all("/leaveUncategorised\\('([^']*)'\\)/", $html, $leaves);
+    preg_match_all("/replaceAll\\('PRODUCT_ID', '([^']*)'\\)/", $html, $fills);
 
-        expect($ids)->toHaveCount(1)
-            ->and($products->modelKeys())->toContain($ids[0])
-            ->and($row)->toContain("leaveUncategorised('{$ids[0]}')")
-            ->and($choices[2])->toBe($expected);
-    }
+    expect($fills[1])->toBe($leaves[1])->toEqualCanonicalizing($products->modelKeys());
+});
+
+it('shows the category menu in the language of the page', function (): void {
+    $user = User::factory()->create();
+    Product::factory()->for($user)->create();
+    $this->actingAs($user);
+
+    livewire(DashboardCategorySuggestions::class)->assertSeeHtml('Bread, bakery &amp; cereals');
+
+    app('translator')->addLines(['*.Bread, bakery & cereals' => 'Brood en ontbijt'], 'xx');
+    app()->setLocale('xx');
+
+    livewire(DashboardCategorySuggestions::class)
+        ->assertSeeHtml('Brood en ontbijt')
+        ->assertDontSeeHtml('Bread, bakery &amp; cereals');
 });
 
 it('ignores an unknown category', function (): void {

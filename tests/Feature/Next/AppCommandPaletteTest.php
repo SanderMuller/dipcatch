@@ -6,6 +6,7 @@ use App\Models\EmptySearch;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 use function Pest\Livewire\livewire;
 
@@ -18,8 +19,22 @@ it('lists app pages and this accounts recent products', function (): void {
 
     livewire(AppCommandPalette::class)
         ->assertSee('Dashboard')
+        ->call('$refresh')
         ->assertSee('Arabica beans')
         ->assertDontSee('Someone elses coffee');
+});
+
+it('reads no products until the search opens', function (): void {
+    $user = User::factory()->create();
+    Product::factory()->for($user)->create(['title' => 'Arabica beans']);
+    $this->actingAs($user);
+    DB::enableQueryLog();
+
+    livewire(AppCommandPalette::class)
+        ->assertDontSee('Arabica beans')
+        ->assertSeeHtml('wire:intersect.once="__lazyLoadIsland"');
+
+    expect(implode("\n", array_column(DB::getQueryLog(), 'query')))->not->toContain('from "products"');
 });
 
 it('lets a search for an assistant find Connections, and lists the shopping list and stats', function (): void {
@@ -308,6 +323,7 @@ it('shows a small copy of the product photo, where the shop can resize it', func
     $this->actingAs($user);
 
     livewire(AppCommandPalette::class)
+        ->call('$refresh')
         ->assertSeeHtml('rendition=200x200_WEBP')
         ->assertDontSeeHtml('rendition=800x800_WEBP');
 });
