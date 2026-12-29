@@ -196,6 +196,27 @@ test('the ask-your-assistant page shows the chat screenshot in both languages', 
     'Dutch' => ['nl', 'Een chat met een assistent.'],
 ]);
 
+test('the ask-your-assistant page explains how to connect, what to ask and what to do when it fails', function (?string $locale, string $connect, string $problem): void {
+    $case = UseCases::find('ask-your-assistant');
+    assert($case !== null);
+
+    // Claude's directory links here as the documentation of the connector.
+    $this->get($case->url($locale))->assertOk()
+        ->assertSee($connect)
+        ->assertSee($problem)
+        ->assertSee(url('/mcp'));
+})->with([
+    'English' => [null, 'Connect DipCatch to Claude', 'If something does not work'],
+    'Dutch' => ['nl', 'DipCatch koppelen aan Claude', 'Als iets niet werkt'],
+]);
+
+test('only the ask-your-assistant page carries the connection guide', function (): void {
+    $case = UseCases::find('coffee');
+    assert($case !== null);
+
+    $this->get($case->url())->assertOk()->assertDontSee('Connect DipCatch to Claude');
+});
+
 test('the Dutch variant is canonical to itself and reciprocal with the English one', function (): void {
     $case = UseCases::find('coffee');
     assert($case !== null);

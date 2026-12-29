@@ -44,6 +44,10 @@
                     @endif
                 </div>
 
+                @if ($useCase->slug === 'ask-your-assistant')
+                    @include('partials.assistant-guide')
+                @endif
+
                 @if ($useCase->tips !== [])
                     <section class="mt-16">
                         <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('Getting the most out of it') }}</h2>

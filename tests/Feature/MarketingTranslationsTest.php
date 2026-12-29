@@ -83,6 +83,7 @@ test('lang/nl.json carries no key the marketing views no longer use', function (
         resource_path('views/components/marketing-header.blade.php'),
         resource_path('views/components/marketing-footer-links.blade.php'),
         resource_path('views/use-case.blade.php'),
+        resource_path('views/partials/assistant-guide.blade.php'),
         resource_path('views/shop.blade.php'),
         resource_path('views/shops.blade.php'),
         resource_path('views/price-alert-apps.blade.php'),

@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('price_history')]
 #[Title('Price history')]
-#[Description('How the cheapest price of a product has moved, as dated segments. Each carries the pack size it was written under, so `unit_price` reflects what was known then rather than the shop\'s size today; a segment recorded before pack sizes existed answers null. Free plans see a shorter window than Pro.')]
+#[Description('How the cheapest price of a product has moved, as dated segments. Each carries the pack size it was written under, so `unit_price` reflects what was known then rather than the shop\'s size today; a segment recorded before pack sizes existed answers null. How far back it goes depends on the plan of the user.')]
 #[IsReadOnly]
 #[IsDestructive(false)]
 #[IsOpenWorld(false)]

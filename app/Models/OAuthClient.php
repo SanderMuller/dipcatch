@@ -30,11 +30,16 @@ final class OAuthClient extends Client
         return self::mobileClientId() === $this->getKey();
     }
 
+    public function isBrowserExtension(): bool
+    {
+        return self::extensionClientId() === $this->getKey();
+    }
+
     public function hasScope(string $scope): bool
     {
         $ownScope = match (true) {
             $this->isMobileApp() => MobileScope::NAME,
-            self::extensionClientId() === $this->getKey() => ExtensionScope::NAME,
+            $this->isBrowserExtension() => ExtensionScope::NAME,
             default => null,
         };
 

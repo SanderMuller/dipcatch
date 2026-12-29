@@ -25,8 +25,10 @@
                 <p class="mt-3 text-sm text-zinc-600 dark:text-zinc-300">
                     @if ($client->isMobileApp())
                         {{ __('It will be able to see and change everything you track, manage your plan and delete your account, as :email. It cannot see your password or your payment details.', ['email' => $user->email]) }}
-                    @else
+                    @elseif ($client->isBrowserExtension())
                         {{ __('It will be able to read the products you track and add new ones, as :email. It cannot see your password or your payment details.', ['email' => $user->email]) }}
+                    @else
+                        {{ __('It will be able to see, add, change and delete the products, shops, alert prices and shopping list in your account, as :email. It cannot see your password or your payment details.', ['email' => $user->email]) }}
                     @endif
                 </p>
 

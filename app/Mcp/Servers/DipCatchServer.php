@@ -36,10 +36,10 @@ use Laravel\Mcp\Server\Tool;
  * gets that its cached copy is stale. Two tools were added without moving it,
  * and a live session kept seeing the nine that came before them.
  */
-#[Version('1.14.0')]
+#[Version('1.15.0')]
 #[Instructions(<<<'TEXT'
-DipCatch tracks the price of things this user buys more than once, across Dutch
-supermarkets and webshops, and tells them when one drops.
+DipCatch tracks the price of things this user buys more than once, at the
+shops they choose, and tells them when one drops.
 
 A product is one thing the user buys. It holds one or more shops, each a URL at
 a different retailer selling that same thing. DipCatch re-checks each shop and
@@ -47,35 +47,28 @@ answers two questions about it: lowest price, the smallest amount of money at
 the till, and best value, the lowest price per kilo, litre or piece. They are
 often different shops, and a drop alert fires on best value.
 
-**Price is not a reason to skip a shop.** The point of tracking is to catch a
-future drop, so a shop selling the same product at 40% above the field is worth
-adding — that is the one whose promotion nobody else will see. Judge a page on
-whether it sells the same product, in the same size, as the ones already on it.
-More shops means more chances to catch a fall.
+A shop belongs on a product when its page sells the same product. Its price
+today does not matter for that: tracking is for catching a later drop, so a
+shop that is expensive now is still useful.
 
-A stored price or stock value is as old as its last check, and rechecks run
-on a schedule. When a user says a value is wrong, call recheck rather than
-explaining that it will correct itself.
+A stored price or stock value is as old as its last check. Rechecks run on a
+schedule, and the recheck tool reads the shop pages again right away.
 
-Adding a shop is two steps on purpose. Call create_product or add_shop without
-`confirm` first: DipCatch fetches the page and reports what it found — title,
-price, shop, pack size. Show that to the user. Only call again with
-`confirm: true` and the `draft` token from the first response once they agree.
-Confirming costs nothing against the page budget: it writes what the first
-call already read. A shop is one page fetch, not two.
-
-Never confirm on the user's behalf; a scrape can read the wrong number, and the
-first call exists so a person sees it before it is stored.
+Adding a product or a shop takes two calls. The first call to create_product or
+add_shop, without `confirm`, fetches the page, returns what it found (title,
+price, shop, pack size) and stores nothing. A page can be read wrong, so this
+is where the user checks the result. The second call, with `confirm: true` and
+the `draft` token from the first, stores it once the user agrees. It does not
+fetch the page again.
 
 Every tool acts on this user's own data and takes no user id. Every plan has a
-product limit, Free a small one and Pro a generous one; when it is reached the
-tool says so and writes nothing. On Free the answer is to upgrade, on Pro to
-remove a product, never to retry.
+product limit. When it is reached the tool says so and writes nothing, and a
+retry gives the same answer until there is room.
 
 The shopping list holds tracked products the user means to buy, each under the
-shop where it is the best buy now. To put a whole shopping list on it, find
-each product in list_products and add them all in one add_to_shopping_list
-call. Something the user does not track yet needs create_product first.
+shop where it is the best buy now. add_to_shopping_list takes several products
+in one call, with ids from list_products. A product that is not tracked yet
+needs create_product first.
 TEXT)]
 final class DipCatchServer extends Server
 {

@@ -3,6 +3,7 @@
 use App\Models\OAuthClient;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Str;
 
 /**
@@ -10,10 +11,10 @@ use Illuminate\Support\Str;
  * not control, so nothing here can be checked by clicking around the app —
  * these are the assertions that stand in for that.
  */
-function renderConsent(?string $state = 'the-client-state'): string
+function renderConsent(?string $state = 'the-client-state', ?string $clientId = null): string
 {
     $client = new OAuthClient();
-    $client->id = (string) Str::uuid();
+    $client->id = $clientId ?? (string) Str::uuid();
     $client->name = 'Claude';
     $client->redirect_uris = ['https://claude.ai/api/mcp/auth_callback'];
     $client->grant_types = ['authorization_code'];
@@ -51,6 +52,20 @@ test('the consent screen offers both an approve and a deny path', function (): v
     expect($html)->toContain(route('passport.authorizations.approve'))
         ->and($html)->toContain(route('passport.authorizations.deny'))
         ->and($html)->toContain('DELETE');
+});
+
+test('the consent screen says an assistant can also change and delete what you track', function (): void {
+    // Every MCP client gets the whole tool roster, delete_product included.
+    expect(renderConsent())->toContain('see, add, change and delete the products, shops, alert prices and shopping list')
+        ->not->toContain('read the products you track and add new ones');
+});
+
+test('the consent screen asks no more for the browser extension than it can do', function (): void {
+    $id = (string) Str::uuid();
+    Config::set('dipcatch.extension.oauth_client_id', $id);
+
+    expect(renderConsent(clientId: $id))->toContain('read the products you track and add new ones')
+        ->not->toContain('change and delete the products');
 });
 
 test('the consent screen carries the auth token and a CSRF field', function (): void {

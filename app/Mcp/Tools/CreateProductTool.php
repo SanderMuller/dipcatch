@@ -26,7 +26,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('create_product')]
 #[Title('Create product')]
-#[Description('Starts tracking a product from a shop URL. Call without `draft` first to see what the page says, show that to the user, then call again with the returned `draft` and confirm: true.')]
+#[Description('Starts tracking a product from a shop URL. A call without `draft` returns what the page says and stores nothing, so the user can check it; a second call with the returned `draft` and confirm: true creates the product.')]
 #[IsReadOnly(false)]
 #[IsDestructive(false)]
 #[IsOpenWorld(false)]
