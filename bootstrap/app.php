@@ -21,6 +21,7 @@ use App\Console\Commands\RunAdapterCanaryCommand;
 use App\Console\Commands\SyncPlaySubscriptionsCommand;
 use App\Enums\ExtensionErrorCode;
 use App\Http\Extension\ExtensionError;
+use App\Http\Middleware\LogSlowRequests;
 use App\Http\Middleware\MobileLocale;
 use App\Http\Middleware\RequireVerifiedEmailToAddCredentials;
 use App\Http\Middleware\SecurityHeaders;
@@ -196,6 +197,9 @@ return Application::configure(basePath: dirname(__DIR__))
             ->onOneServer();
     })
     ->withMiddleware(function (Middleware $middleware): void {
+        // First, so its time holds the session and every other middleware.
+        $middleware->prepend(LogSlowRequests::class);
+
         // `append()`, not `web()`: the security headers must land on API,
         // webhook and MCP responses too, not only the web group.
         $middleware->append([
