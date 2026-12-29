@@ -488,7 +488,7 @@ final class Product extends Model
      * unit answers null and does not fire. A `pack` target is the pack price
      * as it is, and null while its pinned shop cannot be bought from.
      */
-    public function effectiveUnitPriceTarget(): ?string
+    public function effectiveUnitPriceTarget(?ComparablePacks $packs = null): ?string
     {
         if ($this->unit_price_target === null) {
             return null;
@@ -506,13 +506,13 @@ final class Product extends Model
         // and a product whose shops have all sold out can resolve another
         // unit since. Only SQL reads the stored figure, and a product with no
         // winner is at no target there either way.
-        return UnitTargetConversion::effective((string) $this->unit_price_target, $this->unit_price_target_unit, $this->comparablePacks());
+        return UnitTargetConversion::effective((string) $this->unit_price_target, $this->unit_price_target_unit, $packs ?? $this->comparablePacks());
     }
 
     /** True while the owner's target cannot fire: not expressible in today's unit, or a `pack` target whose shop cannot be bought from. */
-    public function isUnitTargetSuspended(): bool
+    public function isUnitTargetSuspended(?ComparablePacks $packs = null): bool
     {
-        return $this->unit_price_target !== null && $this->effectiveUnitPriceTarget() === null;
+        return $this->unit_price_target !== null && $this->effectiveUnitPriceTarget($packs) === null;
     }
 
     public function isPubliclyShared(): bool
@@ -614,9 +614,9 @@ final class Product extends Model
      * same value under the row lock, and both go through
      * {@see ComparablePacks} so there is one definition of who is eligible.
      */
-    public function bestValueShop(): ?Shop
+    public function bestValueShop(?ComparablePacks $packs = null): ?Shop
     {
-        return self::bestValueAmong($this->eligibleShops(), $this->comparablePacks());
+        return self::bestValueAmong($this->eligibleShops(), $packs ?? $this->comparablePacks());
     }
 
     /**
