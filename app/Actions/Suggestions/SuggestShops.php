@@ -293,14 +293,9 @@ final class SuggestShops
      */
     private function dismissedPairs(Product $product): array
     {
-        /** @var list<array{0: string, 1: string}> $pairs */
-        $pairs = ShopSuggestionDismissal::query()
-            ->where('product_id', $product->id)
-            ->get(['chain', 'external_id'])
-            ->map(static fn (ShopSuggestionDismissal $row): array => [$row->chain, $row->external_id])
-            ->all();
+        $dismissals = $product->relationLoaded('suggestionDismissals') ? $product->suggestionDismissals : $product->suggestionDismissals()->get();
 
-        return $pairs;
+        return array_values($dismissals->map(static fn (ShopSuggestionDismissal $row): array => [$row->chain, $row->external_id])->all());
     }
 
     /**

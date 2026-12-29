@@ -88,8 +88,8 @@ test('the English homepage names its own locale and the alternate', function ():
     $this->get(route('home'))->assertOk()->assertSeeHtml('<meta property="og:locale" content="en_US">')->assertSeeHtml('<meta property="og:locale:alternate" content="nl_NL">');
 });
 
-test('the font stylesheet asks for a swap so text paints before the webfont lands', function (): void {
-    $this->get('/')->assertOk()->assertSeeHtml('display=swap');
+test('the font is served by the app and asks for a swap so text paints before the webfont lands', function (): void {
+    $this->get('/')->assertOk()->assertSeeHtml('font-display: swap')->assertDontSeeHtml('fonts.bunny.net');
 });
 
 test('pages declare the light theme colour, because light is the default mode', function (): void {

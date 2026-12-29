@@ -170,6 +170,22 @@ final class Product extends Model
     }
 
     /**
+     * @return HasMany<ShopSuggestionDismissal, $this>
+     */
+    public function suggestionDismissals(): HasMany
+    {
+        return $this->hasMany(ShopSuggestionDismissal::class);
+    }
+
+    /**
+     * @return HasMany<ShopSuggestionVerdict, $this>
+     */
+    public function suggestionVerdicts(): HasMany
+    {
+        return $this->hasMany(ShopSuggestionVerdict::class);
+    }
+
+    /**
      * @return HasOne<PriceDropEvent, $this>
      */
     public function latestPriceDropEvent(): HasOne

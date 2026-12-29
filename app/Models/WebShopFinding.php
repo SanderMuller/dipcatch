@@ -132,20 +132,62 @@ final class WebShopFinding extends Model
      */
     public static function shownFor(Product $product): EloquentCollection
     {
-        $product->loadMissing('shops');
-        $trackedHosts = array_values($product->shops->map(static fn (Shop $shop): string => $shop->host)->all());
-        $trackedGtins = self::trackedGtins($product);
-        $hidden = HiddenShop::hostsOf($product->user);
+        return self::showable($product, self::proposed([$product->id]));
+    }
 
+    /**
+     * {@see shownFor()} for many products, with one query for all of them.
+     *
+     * @param  EloquentCollection<int, Product>  $products
+     * @return array<string, EloquentCollection<int, self>>  keyed by product id
+     */
+    public static function shownForEach(EloquentCollection $products): array
+    {
+        $findings = self::proposed($products->modelKeys())->groupBy('product_id');
+        $shown = [];
+
+        foreach ($products as $product) {
+            $shown[$product->id] = self::showable($product, $findings->get($product->id) ?? new EloquentCollection());
+        }
+
+        return $shown;
+    }
+
+    /**
+     * Proposed and not hidden, most likely first.
+     *
+     * @param  array<int, int|string>  $productIds
+     * @return EloquentCollection<int, self>
+     */
+    private static function proposed(array $productIds): EloquentCollection
+    {
         return self::query()
-            ->where('product_id', $product->id)
-            ->current($product)
+            ->whereIn('product_id', $productIds)
             ->where('status', WebFindingStatus::Proposed)
             ->whereNull('dismissed_at')
             ->orderByDesc('second_chance')
             ->orderBy('id')
-            ->get()
-            ->filter(fn (self $finding): bool => $finding->isShowable($trackedHosts, $trackedGtins, $hidden))
+            ->get();
+    }
+
+    /**
+     * @param  EloquentCollection<int, self>  $findings  the product's own
+     * @return EloquentCollection<int, self>
+     */
+    private static function showable(Product $product, EloquentCollection $findings): EloquentCollection
+    {
+        if ($findings->isEmpty()) {
+            return $findings;
+        }
+
+        $product->loadMissing('shops');
+        $fingerprint = self::fingerprintFor($product);
+        $trackedHosts = array_values($product->shops->map(static fn (Shop $shop): string => $shop->host)->all());
+        $trackedGtins = self::trackedGtins($product);
+        $hidden = HiddenShop::hostsOf($product->user);
+
+        return $findings
+            ->filter(fn (self $finding): bool => $finding->fingerprint === $fingerprint && $finding->isShowable($trackedHosts, $trackedGtins, $hidden))
             ->values();
     }
 

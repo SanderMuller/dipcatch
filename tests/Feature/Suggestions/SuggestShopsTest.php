@@ -5,6 +5,7 @@ use App\Models\CheckjebonChain;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\ShopSuggestionDismissal;
+use App\Services\Suggestions\QueryTokens;
 use App\Services\Suggestions\ShopSuggestion;
 use Illuminate\Support\Facades\DB;
 
@@ -518,3 +519,13 @@ test('a chain offers a row in another size only when it has none in a tracked si
     expect(collect(suggest($product->refresh()))->map(fn (ShopSuggestion $suggestion): string => "{$suggestion->chain} {$suggestion->size}")->sort()->values()->all())
         ->toBe(['dirk 1 liter', 'jumbo 750 ml']);
 });
+
+it('can look the title words up in the name index', function (string $title): void {
+    [$condition, $bindings] = QueryTokens::of($title)->prefilter() ?? ['', []];
+
+    // The test table is too small for the planner to pick an index by itself.
+    DB::statement('set local enable_seqscan = off');
+    $plan = DB::table('checkjebon_prices')->whereRaw($condition, $bindings)->explain()->toJson();
+
+    expect($plan)->toContain('checkjebon_prices_name_trgm_idx');
+})->with(['Pindakaas', 'Calvé pindakaas', 'Calvé pindakaas naturel']);
