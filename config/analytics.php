@@ -27,7 +27,7 @@ return [
     ],
 
     /** Route name patterns that are never counted. */
-    'excluded_routes' => ['bot', 'cashier.*', 'social.*', 'invitation.*', 'app.name-search.photo'],
+    'excluded_routes' => ['bot', 'cashier.*', 'social.*', 'invitation.*', 'app.name-search.photo', 'app.products.card-details'],
 
     /** The cache store for the daily salt; null is the default store. */
     'salt_store' => null,

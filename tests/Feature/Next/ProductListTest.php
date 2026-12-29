@@ -583,7 +583,7 @@ it('states a per-unit drop in its unit, not beside a pack price it was not measu
 
     $this->actingAs($user);
 
-    $card = withoutCardDetails(livewire(ProductList::class)->html());
+    $card = livewire(ProductList::class)->html();
 
     // A pack headline now: the per-unit drop states its old figure beside
     // the price per kilo, never as a struck pack price.
@@ -846,7 +846,7 @@ it('never lists a sold-out shop ahead of one that can be bought from', function 
 
     // Etos is cheapest per tablet but sold out: it follows the live shops, on
     // its pack price, with no figure per tablet.
-    expect(preg_replace('/\s+/', ' ', strip_tags(withoutCardDetails(livewire(ProductList::class)->html()))))
+    expect(preg_replace('/\s+/', ' ', strip_tags(livewire(ProductList::class)->html())))
         ->toMatch('/Kruidvat €0\.0275 \/piece.*Albert Heijn €0\.0325 \/piece.*Etos[^€]*€9\.99/s')
         ->not->toContain('€0.0125');
 });
@@ -880,7 +880,7 @@ it('states a promotion the card is listed under "Only discounts" for', function 
 
     $this->actingAs($user);
 
-    $card = preg_replace('/\s+/', ' ', strip_tags(withoutCardDetails(livewire(ProductList::class)->set('discounted', true)->html())));
+    $card = preg_replace('/\s+/', ' ', strip_tags(livewire(ProductList::class)->set('discounted', true)->html()));
 
     expect($card)->toContain('Remia Friteslijn')
         ->toContain('Deal 25% korting until');
@@ -895,40 +895,13 @@ it('names the deal of the lowest-price shop in its note', function (): void {
 
     $this->actingAs($user);
 
-    $card = preg_replace('/\s+/', ' ', strip_tags(withoutCardDetails(livewire(ProductList::class)->set('discounted', true)->html())));
+    $card = preg_replace('/\s+/', ' ', strip_tags(livewire(ProductList::class)->set('discounted', true)->html()));
 
     expect($card)->toContain('Lowest price €1.69 for 200 g at Albert Heijn · Bonus until')
         ->not->toContain('Deal Bonus');
 });
 
-it('shows the full discount and every shop on hover', function (): void {
-    $user = User::factory()->create();
-    $product = Product::factory()->create(['user_id' => $user->id, 'currency' => 'EUR', 'title' => 'Crisps', 'last_notified_price' => '8.45', 'last_notified_at' => now()]);
-    // Per unit on purpose: this test is about the per-unit headline.
-    $product->forceFill(['price_display' => PriceDisplay::Unit])->save();
-    Shop::factory()->for($product)->create(['url' => 'https://ah.nl/p/1', 'current_price' => '1.69', 'pack_quantity' => '200.00', 'pack_unit' => 'g']);
-    Shop::factory()->for($product)->create(['url' => 'https://jumbo.com/p/1', 'current_price' => '2.00', 'pack_quantity' => '200.00', 'pack_unit' => 'g', 'single_item_price' => '2.85', 'bundle_quantity' => 2, 'bundle_total_price' => '4.00']);
-    Shop::factory()->for($product)->create(['url' => 'https://plus.nl/p/1', 'current_price' => '2.29', 'pack_quantity' => '200.00', 'pack_unit' => 'g', 'current_in_stock' => false]);
-    Shop::factory()->for($product)->create(['url' => 'https://dirk.nl/p/1', 'current_price' => '2.49', 'pack_quantity' => '200.00', 'pack_unit' => 'g']);
-    $product->refresh()->recomputeCheapestShop();
-    PriceDropEvent::factory()->create(['user_id' => $user->id, 'product_id' => $product->id, 'reference_price' => null, 'reference_unit_price' => '10.9500', 'new_unit_price' => '8.4500', 'comparison_unit' => 'g', 'new_price' => '1.69', 'drop_pct' => 22.8, 'currency' => 'EUR', 'fired_at' => now()]);
-
-    $this->actingAs($user);
-
-    preg_match('#data-test="product-card-details".*?</ui-tooltip>#s', livewire(ProductList::class)->html(), $match);
-    $details = preg_replace('/\s+/', ' ', strip_tags($match[0] ?? ''));
-
-    expect($details)->toContain('−23% Down per kilo · since')
-        ->toContain('€10.95 /kg → €8.45 /kg')
-        ->toContain('Deal Jumbo · 2 for €4.00 · or €2.85 each')
-        // Every shop, the fourth one too, which the card has no room for.
-        ->toMatch('/\d shops/')
-        ->toMatch('/Albert Heijn Best value In stock.*€8\.45 \/kg €1\.69 for 200 g/')
-        ->toContain('Dirk')
-        ->toContain('Out of stock');
-});
-
-it('resolves the hover details without a query per card', function (): void {
+it('lists the cards without a query per card, and without their hover panels', function (): void {
     $queriesFor = function (int $count): int {
         $user = User::factory()->create();
 
@@ -942,7 +915,9 @@ it('resolves the hover details without a query per card', function (): void {
         $this->actingAs($user);
         DB::flushQueryLog();
         DB::enableQueryLog();
-        livewire(ProductList::class)->assertSeeHtml('data-test="product-card-details"');
+        livewire(ProductList::class)
+            ->assertSeeHtml('data-test="product-card"')
+            ->assertDontSeeHtml('data-test="product-card-details"');
         $queries = count(DB::getQueryLog());
         DB::disableQueryLog();
 
@@ -977,7 +952,7 @@ it('lists a deal at the best-value shop, which the card leads with', function ()
 
     $this->actingAs($user);
 
-    $card = preg_replace('/\s+/', ' ', strip_tags(withoutCardDetails(livewire(ProductList::class)->set('discounted', true)->html())));
+    $card = preg_replace('/\s+/', ' ', strip_tags(livewire(ProductList::class)->set('discounted', true)->html()));
 
     expect($card)->toContain('Crisps')->toContain('Deal Actie until');
 });
@@ -991,7 +966,7 @@ it('states a bundle as today\'s deal without a promotion window that has ended',
 
     $this->actingAs($user);
 
-    $card = preg_replace('/\s+/', ' ', strip_tags(withoutCardDetails(livewire(ProductList::class)->set('discounted', true)->html())));
+    $card = preg_replace('/\s+/', ' ', strip_tags(livewire(ProductList::class)->set('discounted', true)->html()));
 
     expect($card)->toContain('Deal 2 for €4.00 · or €2.85 each')->not->toContain('ended');
 });
@@ -1004,7 +979,7 @@ it('states a running promotion on a dashboard card too', function (): void {
 
     $this->actingAs($user);
 
-    $html = withoutCardDetails(livewire(Dashboard::class)->html());
+    $html = livewire(Dashboard::class)->html();
     $card = preg_replace('/\s+/', ' ', strip_tags($html));
 
     expect($card)->toContain('Deal 25% korting until');
@@ -1027,21 +1002,6 @@ it('keeps an announced deal on a dashboard card', function (): void {
     $this->actingAs($user);
 
     livewire(Dashboard::class)->assertSee('Upcoming deal');
-});
-
-it('lists a shop that can no longer be read in the hover, marked as such', function (): void {
-    // Only a dead shop is inactive: no code pauses a single shop.
-    $user = User::factory()->create();
-    $product = Product::factory()->create(['user_id' => $user->id, 'currency' => 'EUR', 'title' => 'Crisps']);
-    Shop::factory()->for($product)->create(['url' => 'https://ah.nl/p/1', 'current_price' => '1.69']);
-    Shop::factory()->for($product)->dead()->create(['url' => 'https://dirk.nl/p/1', 'current_price' => '1.49']);
-    $product->refresh()->recomputeCheapestShop();
-
-    $this->actingAs($user);
-
-    preg_match('#data-test="product-card-details".*?</ui-tooltip>#s', livewire(ProductList::class)->html(), $match);
-
-    expect(preg_replace('/\s+/', ' ', strip_tags($match[0] ?? '')))->toContain('2 shops')->toMatch('/Dirk Not readable/');
 });
 
 it('with a shop chosen, shows only the products that shop is the best buy for', function (): void {

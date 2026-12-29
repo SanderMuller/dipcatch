@@ -3,8 +3,8 @@
 {{--
     What the card has no room for, on hover: the discount in full — how much,
     measured on what, since when, and every deal a shop runs — and every shop
-    with its price per unit, its pack and its stock. Reads only what the list
-    already loaded.
+    with its price per unit, its pack and its stock. Served one card at a time
+    by `ProductCardDetailsController`, when the panel opens.
 --}}
 @php
     $packs = $headline->packs;

@@ -971,15 +971,6 @@ function typesafeAnswer(array $departments, array $leaves = [], array $trackingI
 }
 
 /**
- * A page's HTML without the product cards' hover details, which repeat every
- * shop and the full discount in a popover the card itself does not show.
- */
-function withoutCardDetails(string $html): string
-{
-    return (string) preg_replace('#<div popover="manual"[^>]*data-flux-tooltip-content[^>]*>\s*<div[^>]*data-test="product-card-details".*?</ui-tooltip>#s', '</ui-tooltip>', $html);
-}
-
-/**
  * Price checks for a shop in one INSERT: a factory call per row is slow for a
  * 90-day history. It fires no model events, so it does not clear the cached
  * price verdict: add a later check with the factory.
