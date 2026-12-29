@@ -74,6 +74,15 @@ final class ConfirmPackSize implements ShouldBeUniqueUntilProcessing, ShouldQueu
         return "confirm-pack-size:{$this->shopId}";
     }
 
+    /**
+     * Frees the shop should a queued job be lost, before the next daily price
+     * check asks again. Long enough to wait behind a batch of price checks.
+     */
+    public function uniqueFor(): int
+    {
+        return 3600;
+    }
+
     public function handle(ShopMatchCheck $check): void
     {
         $shop = Shop::query()->with('product.shops', 'product.user')->find($this->shopId);

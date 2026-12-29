@@ -49,6 +49,16 @@ final class LookUpBolOffers implements ShouldBeUniqueUntilProcessing, ShouldQueu
         return "look-up-bol-offers:{$this->productId}";
     }
 
+    /**
+     * Frees the product should a queued job be lost, before the next daily
+     * run. Covers the delay that run spreads its lookups with: two a second,
+     * so 7,200 products take an hour.
+     */
+    public function uniqueFor(): int
+    {
+        return 3600;
+    }
+
     public function handle(BolCatalogClient $bol, SuggestShops $suggest): void
     {
         $product = Product::query()->with('shops')->find($this->productId);
