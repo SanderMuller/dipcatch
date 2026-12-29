@@ -13,6 +13,7 @@ use App\Health\LastSuccessfulScrapeCheck;
 use App\Health\SessionDriverCheck;
 use App\Health\StripeWebhookSecretCheck;
 use App\Http\Extension\ExtensionScope;
+use App\Http\Middleware\LogSlowRequests;
 use App\Http\Mobile\MobileScope;
 use App\Models\OAuthClient;
 use App\PriceAdapters\AdapterResolver;
@@ -93,6 +94,7 @@ final class AppServiceProvider extends ServiceProvider
         $this->configureBilling();
         $this->registerSocialiteProviders();
         $this->registerAnalytics();
+        LogSlowRequests::listen();
 
         // Livewire re-applies only listed middleware to its update requests.
         // Without this, a component on a page behind `verified` stays callable

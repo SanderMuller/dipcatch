@@ -348,4 +348,11 @@ return [
         'minimum_version_code' => (int) env('MOBILE_MINIMUM_VERSION_CODE', 0),
     ],
 
+    /*
+    | A signed-in request that takes at least this long is logged with where
+    | the time went. Low enough to log a normal dashboard load too, so a slow
+    | one has something to compare with. See LogSlowRequests.
+    */
+    'slow_request_ms' => 300,
+
 ];
