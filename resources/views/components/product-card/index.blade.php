@@ -1,4 +1,4 @@
-@props(['product', 'compare' => true, 'listToggle' => false, 'verdict' => null])
+@props(['product', 'compare' => true, 'listToggle' => false, 'verdict' => null, 'headline' => null])
 
 {{--
     `compare` lists the shops and notes the lowest pack price. The dashboard
@@ -11,8 +11,11 @@
 
     `verdict` is the price verdict of the headline shop, from
     `PriceVerdicts::forProducts()`, read once for the whole list.
+
+    `headline` is the product's `HeadlinePrice` when the page has it already,
+    from `HeadlinePrice::forProducts()`. Without it the card works it out.
 --}}
-@php($headline = \App\Support\HeadlinePrice::of($product))
+@php($headline ??= \App\Support\HeadlinePrice::of($product))
 
 {{-- Hover shows the fuller story: the discount in full and every shop, on the
      list and on the dashboard alike. A visual extra: the card states its

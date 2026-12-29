@@ -102,7 +102,9 @@ final readonly class SupportedShops
      */
     public static function withOwnReader(): array
     {
-        return self::sortedByName(array_filter(self::rows(), static fn (array $row): bool => ! self::readsFromPageData($row['host'])));
+        $owners = self::hostOwners();
+
+        return self::sortedByName(array_filter(self::rows(), static fn (array $row): bool => ! self::readsFromPageData($row['host'], $owners)));
     }
 
     /**
@@ -114,7 +116,8 @@ final readonly class SupportedShops
      */
     public static function readFromPage(): array
     {
-        $supported = array_filter(self::rows(), static fn (array $row): bool => self::readsFromPageData($row['host']));
+        $owners = self::hostOwners();
+        $supported = array_filter(self::rows(), static fn (array $row): bool => self::readsFromPageData($row['host'], $owners));
 
         return self::sortedByName([...$supported, ...self::fromHosts(config('site.generic_hosts'))]);
     }
@@ -167,10 +170,12 @@ final readonly class SupportedShops
      * Whether the adapter that owns the host only runs the generic
      * structured-data chain. A host no adapter owns is read by a product
      * API, so it has a reader of its own.
+     *
+     * @param  list<OwnsHosts>  $owners  from {@see self::hostOwners()}, which builds every adapter: read it once per list, not once per host
      */
-    private static function readsFromPageData(string $host): bool
+    private static function readsFromPageData(string $host, array $owners): bool
     {
-        foreach (self::hostOwners() as $adapter) {
+        foreach ($owners as $adapter) {
             if (HostUrl::matchesAny("https://{$host}/", $adapter->ownedHosts())) {
                 return $adapter instanceof StructuredDataHostAdapter;
             }

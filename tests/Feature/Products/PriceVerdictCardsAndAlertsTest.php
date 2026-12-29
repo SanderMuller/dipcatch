@@ -67,6 +67,19 @@ it('reads the verdict of the shop the headline names when the pack and unit winn
         ->and(PriceVerdicts::forProducts([$product])[$product->id]->verdict)->toBe($byShop[(string) $leader?->id]->verdict);
 });
 
+it('reads the same verdicts from headlines the page already has', function (): void {
+    $product = Product::factory()->create(['currency' => 'EUR']);
+    $shop = Shop::factory()->for($product)->create(['current_price' => '1.00']);
+    priceHistory($shop, '1.30', days: 90);
+    $product->refresh()->recomputeCheapestShop();
+    $products = [$product->refresh()->load('shops')];
+    $headlines = HeadlinePrice::forProducts($products);
+
+    expect(array_keys($headlines))->toBe([$product->id])
+        ->and(PriceVerdicts::forProducts($products, $headlines))->toEqual(PriceVerdicts::forProducts($products))
+        ->and(PriceVerdicts::forProducts($products, $headlines))->not->toBeEmpty();
+});
+
 it('gives no verdict to a product nobody can buy now', function (): void {
     $product = Product::factory()->create(['currency' => 'EUR']);
     $shop = Shop::factory()->for($product)->create(['current_price' => '1.00']);

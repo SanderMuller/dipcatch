@@ -1,5 +1,6 @@
 <?php declare(strict_types=1);
 
+use App\PriceAdapters\Hosts\BolAdapter;
 use App\Support\Favicon;
 use App\Support\ShopPage;
 use App\Support\ShopPages;
@@ -292,6 +293,18 @@ it('lists every supported shop on the hub, split by whether it has a reader of i
     expect($names('own-reader-shops'))->toContain('Albert Heijn', 'Lidl', 'Zooplus')->not->toContain('Hubo', 'MediaMarkt')
         ->and($names('page-data-shops'))->toContain('Hubo', 'MediaMarkt', 'Example Shop')->not->toContain('Albert Heijn')
         ->and(count($names('own-reader-shops')) + count($names('page-data-shops')))->toBe(count(SupportedShops::rows()) + 1);
+});
+
+it('builds the shop adapters once for each list, not once for each shop', function (): void {
+    $built = 0;
+    app()->resolving(BolAdapter::class, function () use (&$built): void {
+        $built++;
+    });
+
+    SupportedShops::withOwnReader();
+    SupportedShops::readFromPage();
+
+    expect($built)->toBe(2);
 });
 
 it('lists the shops it cannot read below the supported ones, without a page of their own', function (): void {

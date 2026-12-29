@@ -58,6 +58,16 @@ final class Product extends Model
 
     private const int BC_SCALE = 4;
 
+    /**
+     * Always false, as `HasUuids` answers too, but without building an array:
+     * Eloquent asks this on every attribute read, tens of thousands of times
+     * on a page with many products.
+     */
+    public function getIncrementing(): bool
+    {
+        return false;
+    }
+
     protected static function booted(): void
     {
         // `updating` only, not `saving`: it never fires on insert, so a
@@ -747,7 +757,7 @@ final class Product extends Model
     /**
      * @param  Collection<int, Shop>  $candidates
      */
-    private static function lowestOutlayAmong(Collection $candidates): ?Shop
+    public static function lowestOutlayAmong(Collection $candidates): ?Shop
     {
         return $candidates
             ->sort(fn (Shop $a, Shop $b): int => [(float) $a->current_price, $a->created_at, (string) $a->id]

@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\TypeSafe\TypeSafeClient;
 use App\Support\DashboardDigest;
 use App\Support\FilterSuggestions;
+use App\Support\HeadlinePrice;
 use App\Support\PriceVerdicts;
 use App\Support\SearchText;
 use Flux\Flux;
@@ -251,10 +252,12 @@ final class ProductList extends Component
         $categoryGroups = $this->categoryGroups();
         $shopHosts = $this->shopHosts();
         $products = $this->products();
+        $headlines = HeadlinePrice::forProducts($products->items());
 
         return view('livewire.products.product-list', [
             'products' => $products,
-            'verdicts' => PriceVerdicts::forProducts($products->items()),
+            'headlines' => $headlines,
+            'verdicts' => PriceVerdicts::forProducts($products->items(), $headlines),
             'groupSizes' => $this->groupSizes(),
             'canAddProduct' => $this->canAddProduct(),
             'productLimitHint' => $this->productLimitHint(),
