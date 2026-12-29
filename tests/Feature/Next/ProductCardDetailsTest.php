@@ -14,7 +14,7 @@ it('gives each card the address of its hover panel', function (): void {
     $this->actingAs($user)
         ->get(route('app.products.index'))
         ->assertOk()
-        ->assertSee('data-card-details="' . route('app.products.card-details', $product) . '"', false);
+        ->assertSeeHtml('data-card-details="' . route('app.products.card-details', $product) . '"');
 });
 
 it('shows the full discount and every shop on hover', function (): void {
