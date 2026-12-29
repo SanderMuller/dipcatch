@@ -41,8 +41,8 @@ final class PriceAlertApps
                 'name' => 'DipCatch',
                 'url' => MarketingUrl::to('home'),
                 'ours' => true,
-                'bestFor' => __('Things you buy again and again, at shops you choose'),
-                'about' => __('You paste a product link and add other shops that sell the same thing. DipCatch works out the price per kilo, litre or piece and tells you when the cheapest one drops. Most webshops work, in the Netherlands and abroad.'),
+                'bestFor' => __('Buying your regular products when the price drops, without checking prices yourself'),
+                'about' => __('For the things you buy again and again. Paste a product link once and add other shops that sell the same thing. DipCatch checks the prices every day and tells you when one drops, so you know when to buy. It compares per kilo, litre or piece, so you see which shop is really cheapest. Most webshops work, in the Netherlands and abroad.'),
                 'note' => __('You add the products yourself, and the price history starts on that day. Some shops, such as Etos and Kruidvat, do not let us read their prices.'),
                 'shops' => __('Most webshops, by link'),
                 'alert' => __('Big drop, or a price you choose'),
@@ -166,7 +166,7 @@ final class PriceAlertApps
     public static function faq(): array
     {
         return [
-            ['q' => __('What is the best price alert app?'), 'a' => __('That depends on what you buy. For supermarket offers on your phone, look at Mandje. For electronics, Tweakers Pricewatch is a good start. If you buy the same things regularly at different shops, we made DipCatch for that.')],
+            ['q' => __('What is the best price alert app?'), 'a' => __('That depends on what you buy. For supermarket offers on your phone, look at Mandje. For electronics, Tweakers Pricewatch is a good start. If you want to buy your regular products when the price drops, without checking prices yourself, we made DipCatch for that.')],
             ['q' => __('Are price alert apps free?'), 'a' => __('Most are free to start with. Mandje, Besparro, Allesupers and PrijsProfeet are free. DipCatch, Pricefolio and Whisprice also have paid plans. The alert from the Consumentenbond is part of a paid membership.')],
             ['q' => __('Which app follows prices at Albert Heijn and Jumbo?'), 'a' => __('Mandje, Besparro, Allesupers, PrijsProfeet and DipCatch all do. Mandje tells you when a favourite is on offer. In Besparro and DipCatch you can also choose the price you want to pay. DipCatch compares with webshops such as bol.com too.')],
             ['q' => __('Which app follows prices at bol.com?'), 'a' => __('DipCatch, Pricefolio and Whisprice do. Voerprijs does too, for pet products.')],
