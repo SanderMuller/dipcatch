@@ -8,7 +8,9 @@
             </flux:text>
 
             {{-- Rendered once and filled in per product: the menu holds every category, and only the id differs. --}}
-            @php($categoryMenu = view('partials.category-menu', ['categoryGroups' => $categoryGroups, 'productId' => 'PRODUCT_ID'])->render())
+            @php
+                $categoryMenu = view('partials.category-menu', ['categoryGroups' => $categoryGroups, 'productId' => 'PRODUCT_ID'])->render();
+            @endphp
             <ul role="list" class="mt-4 grid gap-3">
                 @foreach ($products as $product)
                     @php($suggested = $product->suggested_category)

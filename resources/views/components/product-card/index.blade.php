@@ -15,7 +15,9 @@
     `headline` is the product's `HeadlinePrice` when the page has it already,
     from `HeadlinePrice::forProducts()`. Without it the card works it out.
 --}}
-@php($headline ??= \App\Support\HeadlinePrice::of($product))
+@php
+    $headline ??= \App\Support\HeadlinePrice::of($product);
+@endphp
 
 {{-- Hover shows the fuller story: the discount in full and every shop, on the
      list and on the dashboard alike. A visual extra: the card states its
