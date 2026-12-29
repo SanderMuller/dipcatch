@@ -22,8 +22,8 @@ it('shows every app in the table and links to the others', function (): void {
 });
 
 it('counts as many apps as it promises', function (): void {
-    // "Nine" is written out in the title text, the introduction and the table heading.
-    expect(PriceAlertApps::all())->toHaveCount(9)
+    // "Ten" is written out in the title text, the introduction and the table heading.
+    expect(PriceAlertApps::all())->toHaveCount(10)
         ->and(array_filter(PriceAlertApps::all(), static fn (array $app): bool => $app['ours']))->toHaveCount(1);
 });
 

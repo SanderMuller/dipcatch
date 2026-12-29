@@ -28,7 +28,7 @@ final class PriceAlertApps
 
     public static function description(): string
     {
-        return __('Nine apps and websites that tell you when a price drops, compared by shops, type of alert and cost. For groceries, electronics, pet food and more.');
+        return __('Ten apps and websites that tell you when a price drops, compared by shops, type of alert and cost. For groceries, electronics, pet food and more.');
     }
 
     /**
@@ -59,6 +59,18 @@ final class PriceAlertApps
                 'shops' => __('Ten supermarkets'),
                 'alert' => __('A favourite is on offer'),
                 'channel' => __('Message on your phone'),
+                'cost' => __('Free, with an account'),
+            ],
+            [
+                'name' => 'Besparro',
+                'url' => 'https://besparro.com/',
+                'ours' => false,
+                'bestFor' => __('Choosing your own price at supermarkets'),
+                'about' => __('Compares thirteen supermarkets, including Albert Heijn, Jumbo and Dirk. You can get an alert at your own price, at a percentage off, at any drop or when a product is on offer. You can also set alerts from Claude.'),
+                'note' => __('It only covers supermarkets, and Lidl only for its weekly offers. You install it from your browser, not from an app store.'),
+                'shops' => __('Thirteen supermarkets'),
+                'alert' => __('A price you choose, any drop or an offer'),
+                'channel' => __('Email or browser'),
                 'cost' => __('Free, with an account'),
             ],
             [
@@ -155,8 +167,8 @@ final class PriceAlertApps
     {
         return [
             ['q' => __('What is the best price alert app?'), 'a' => __('That depends on what you buy. For supermarket offers on your phone, look at Mandje. For electronics, Tweakers Pricewatch is a good start. If you buy the same things regularly at different shops, we made DipCatch for that.')],
-            ['q' => __('Are price alert apps free?'), 'a' => __('Most are free to start with. Mandje, Allesupers and PrijsProfeet are free. DipCatch, Pricefolio and Whisprice also have paid plans. The alert from the Consumentenbond is part of a paid membership.')],
-            ['q' => __('Which app follows prices at Albert Heijn and Jumbo?'), 'a' => __('Mandje, Allesupers, PrijsProfeet and DipCatch all do. Mandje tells you when a favourite is on offer. In DipCatch you can also choose the price you want to pay, and compare with webshops such as bol.com.')],
+            ['q' => __('Are price alert apps free?'), 'a' => __('Most are free to start with. Mandje, Besparro, Allesupers and PrijsProfeet are free. DipCatch, Pricefolio and Whisprice also have paid plans. The alert from the Consumentenbond is part of a paid membership.')],
+            ['q' => __('Which app follows prices at Albert Heijn and Jumbo?'), 'a' => __('Mandje, Besparro, Allesupers, PrijsProfeet and DipCatch all do. Mandje tells you when a favourite is on offer. In Besparro and DipCatch you can also choose the price you want to pay. DipCatch compares with webshops such as bol.com too.')],
             ['q' => __('Which app follows prices at bol.com?'), 'a' => __('DipCatch, Pricefolio and Whisprice do. Voerprijs does too, for pet products.')],
         ];
     }

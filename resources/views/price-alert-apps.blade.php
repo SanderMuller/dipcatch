@@ -26,7 +26,7 @@
 
             <main class="mx-auto w-full max-w-app flex-1 px-6 pt-12 pb-20 lg:px-8">
                 <h1 class="max-w-[32ch] text-4xl font-semibold tracking-tight text-balance sm:text-5xl">{{ $title }}</h1>
-                <p class="mt-5 max-w-[60ch] text-lg text-pretty text-zinc-600 dark:text-zinc-300">{{ __('Which app suits you depends on what you buy. Here are nine, with what each one does and what to watch out for.') }}</p>
+                <p class="mt-5 max-w-[60ch] text-lg text-pretty text-zinc-600 dark:text-zinc-300">{{ __('Which app suits you depends on what you buy. Here are ten, with what each one does and what to watch out for.') }}</p>
                 <p class="mt-4 max-w-[68ch] text-base text-pretty text-zinc-600 dark:text-zinc-400">{{ __('DipCatch is ours, so we are not neutral. What we say about the other apps comes from their own websites and from articles about them. We last checked it on :date. The order is not a ranking, and we earn nothing from the links.', ['date' => PriceAlertApps::checkedOn()]) }}</p>
 
                 <section class="mt-16">
@@ -42,7 +42,7 @@
                 </section>
 
                 <section class="mt-16">
-                    <h2 id="compared" class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('All nine compared') }}</h2>
+                    <h2 id="compared" class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('All ten compared') }}</h2>
                     <div class="-mx-6 mt-3 overflow-x-auto lg:-mx-8" role="region" aria-labelledby="compared" tabindex="0">
                         <div class="inline-block min-w-full px-6 py-2 align-middle lg:px-8">
                             <table class="w-full min-w-4xl text-left text-base sm:text-sm">

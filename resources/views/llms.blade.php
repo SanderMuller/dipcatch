@@ -35,7 +35,7 @@ Languages: English (default), Dutch ({!! \App\Support\MarketingUrl::to('home', l
 
 - [Homepage]({!! route('home') !!}): what {!! config('app.name') !!} is, how it works, and the FAQ.
 - [Pricing]({!! route('pricing') !!}): what Free and Pro include.
-- [Price alert apps compared]({!! route('price-alert-apps') !!}): nine price alert apps for the Netherlands, ours included, by shops, type of alert and cost.
+- [Price alert apps compared]({!! route('price-alert-apps') !!}): ten price alert apps for the Netherlands, ours included, by shops, type of alert and cost.
 - [Privacy]({!! route('privacy') !!}): what is stored, why, and for how long.
 - [Sign up]({!! route('register') !!}): create a free account.
 @foreach (\App\Support\UseCases::all() as $useCase)
