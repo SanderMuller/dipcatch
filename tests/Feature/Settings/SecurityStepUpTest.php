@@ -44,7 +44,7 @@ function securityPageSnapshot(User $user): string
 
     $snapshot = array_find(
         array_map(fn (string $raw): string => html_entity_decode($raw, ENT_QUOTES), $matches[1]),
-        fn (string $json): bool => (json_decode($json, true)['memo']['name'] ?? null) === 'settings.security',
+        fn (string $json): bool => (json_decode($json, associative: true)['memo']['name'] ?? null) === 'settings.security',
     );
 
     expect($snapshot)->toBeString();

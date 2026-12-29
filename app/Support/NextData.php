@@ -24,7 +24,7 @@ final readonly class NextData
             return null;
         }
 
-        $decoded = json_decode($script->text(''), true);
+        $decoded = json_decode($script->text(''), associative: true);
 
         return is_array($decoded) ? $decoded : null;
     }

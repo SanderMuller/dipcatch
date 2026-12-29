@@ -18,6 +18,8 @@
         "pipeline": {
             "command": "php",
             "args": [
+                "vendor/bin/boost-pipeline-mcp",
+                "php",
                 "artisan",
                 "mcp:start",
                 "pipeline"

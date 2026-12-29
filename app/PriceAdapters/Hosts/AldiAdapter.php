@@ -121,7 +121,7 @@ final readonly class AldiAdapter implements HostSpecificAdapter, OwnsHosts, Shop
             return null;
         }
 
-        $calls = json_decode($apiData, true);
+        $calls = json_decode($apiData, associative: true);
 
         if (! is_array($calls)) {
             return null;

@@ -126,9 +126,23 @@ return [
          | custom PayloadSanitizer. See SECURITY.md.
          */
         'payloads' => env('QUEUE_INSIGHTS_CAPTURE_PAYLOADS', CaptureMode::Metadata->value),
-        'redact_keys' => ['password', 'token', 'secret', 'api_?key', 'authorization'],
+        // The patterns match the whole key name, so 'token' alone does not hide 'access_token'.
+        'redact_keys' => ['.*password.*', '.*secret.*', '.*token.*', '.*api[_-]?key.*', '.*authorization.*', '.*credential.*'],
         'max_field_bytes' => 2048,
         'max_payload_bytes' => 16384,
+    ],
+
+    // What a failed job stores for debugging. Every key is listed, because this block
+    // replaces the block of the package. Only the release differs from the default.
+    'failure_context' => [
+        'enabled' => env('QUEUE_INSIGHTS_FAILURE_CONTEXT', true),
+        'capture_app_context' => true,
+        'context_keys' => [],
+        'capture_environment' => true,
+        // A config key: the same release that Sentry reports.
+        'release_resolver' => 'sentry.release',
+        'max_value_bytes' => 2048,
+        'ttl_seconds' => 604800,
     ],
 
     'retention' => [

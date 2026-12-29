@@ -10,16 +10,16 @@ on:
       - main
     paths:
       - '**.php'
-      - 'phpstan.neon.dist'
-      - 'phpstan-baseline.neon'
+      - 'phpstan*'
+      - '**.stub'
       - 'composer.json'
       - 'composer.lock'
       - '.github/workflows/phpstan.yml'
   pull_request:
     paths:
       - '**.php'
-      - 'phpstan.neon.dist'
-      - 'phpstan-baseline.neon'
+      - 'phpstan*'
+      - '**.stub'
       - 'composer.json'
       - 'composer.lock'
       - '.github/workflows/phpstan.yml'
@@ -62,12 +62,32 @@ jobs:
       - name: Generate Application Key
         run: php artisan key:generate
 
-      - name: Cache PHPStan results
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The key carries the commit SHA because actions/cache never overwrites a key:
+      # without it, the first save is restored forever. Only a push to main saves,
+      # because a pull_request cache is visible to that pull request only.
+      # cache-prune.yml deletes superseded entries.
+      # cache/nette.configurator is left out: PHPStan keys the compiled container on
+      # the whole environment, and GITHUB_RUN_ID changes every run.
+      - name: Restore PHPStan cache
+        id: phpstan_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .cache/phpstan/
-          key: phpstan-result-cache-${{ hashFiles('composer.lock', 'phpstan.neon.dist') }}
-          restore-keys: phpstan-result-cache-
+          path: |
+            .cache/phpstan/resultCache.php
+            .cache/phpstan/cache/PHPStan
+          key: phpstan-result-cache-${{ hashFiles('composer.lock', 'phpstan.neon.dist', 'phpstan.php', 'phpstan-baseline.neon') }}-${{ github.sha }}
+          restore-keys: |
+            phpstan-result-cache-${{ hashFiles('composer.lock', 'phpstan.neon.dist', 'phpstan.php', 'phpstan-baseline.neon') }}-
+            phpstan-result-cache-
 
       - name: Run PHPStan
         run: ./vendor/bin/phpstan --error-format=github --no-interaction --memory-limit=2G
+
+      - name: Save PHPStan cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.phpstan_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/phpstan/resultCache.php
+            .cache/phpstan/cache/PHPStan
+          key: phpstan-result-cache-${{ hashFiles('composer.lock', 'phpstan.neon.dist', 'phpstan.php', 'phpstan-baseline.neon') }}-${{ github.sha }}

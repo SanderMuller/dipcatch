@@ -147,15 +147,21 @@ return [
         // ],
     ],
 
-    /*
-     * DEPRECATED and no longer read. The risk level is decided by the hazard a change carries and by
-     * whether anything would catch a regression in what it reaches — not by how many nodes it
-     * touches. Those counts are still reported, under `Impact`, where they describe the change
-     * instead of grading it.
-     *
-     * The key is accepted and ignored for one release so an upgrade does not fail on it. Remove it.
-     */
-    'risk_thresholds' => [],
+    'tests' => [
+        // Dev packages that only tools outside the test process run. An update of only these
+        // does not force the full suite. Never list a package that a test or the app can load.
+        'tooling_packages' => [
+            'hihaho/rector-rules',
+            'laravel/pint',
+            'pestphp/pest-plugin-rector',
+            'sandermuller/boost-skills',
+            'sandermuller/laravel-fluent-validation-rector',
+            'sandermuller/phpstan-php-config',
+            'sandermuller/phpstan-preset',
+            'sandermuller/rector-preset',
+            'sandermuller/richter',
+        ],
+    ],
 
     /*
      * Advisory-only payload-parity checks, both directions: a model field ($fillable/$casts/
