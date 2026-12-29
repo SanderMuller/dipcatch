@@ -42,7 +42,9 @@
                                         <a href="{{ $entry->videoUrl() }}">{{ __('Watch the video') }}</a>
                                     </video>
                                 @elseif ($entry->image !== null)
-                                    @php($imageSize = $entry->imageSize())
+                                    @php
+                                        $imageSize = $entry->imageSize();
+                                    @endphp
                                     <img
                                         src="{{ asset($entry->image['src']) }}"
                                         alt="{{ $entry->image['alt'] }}"

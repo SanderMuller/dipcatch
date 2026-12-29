@@ -13,7 +13,9 @@
             @endphp
             <ul role="list" class="mt-4 grid gap-3">
                 @foreach ($products as $product)
-                    @php($suggested = $product->suggested_category)
+                    @php
+                        $suggested = $product->suggested_category;
+                    @endphp
                     <li class="rounded-2xl border border-ink/10 bg-paper p-3 dark:border-white/10" wire:key="uncategorised-{{ $product->id }}" data-test="uncategorised-product">
                         <div class="flex min-w-0 items-center gap-3">
                             <x-product-thumb :product="$product" thumbnail size="size-12" />

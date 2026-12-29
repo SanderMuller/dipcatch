@@ -116,8 +116,10 @@
             <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ trans_choice(':count shop|:count shops', $shops->count(), ['count' => $shops->count()]) }}</p>
             <ul role="list" class="space-y-2">
                 @foreach ($shops as $shop)
-                    @php($unitPrice = $headline->isComparable($shop) ? $packs->unitPriceOf($shop) : null)
-                    @php($isHeadline = $shop->is($headline->shop))
+                    @php
+                        $unitPrice = $headline->isComparable($shop) ? $packs->unitPriceOf($shop) : null;
+                        $isHeadline = $shop->is($headline->shop);
+                    @endphp
                     <li class="flex items-start justify-between gap-3 text-sm">
                         <div class="flex min-w-0 items-start gap-2">
                             <img src="{{ \App\Support\Favicon::url($shop->host) }}" alt="" loading="lazy" class="mt-0.5 size-4 shrink-0 rounded-sm" />

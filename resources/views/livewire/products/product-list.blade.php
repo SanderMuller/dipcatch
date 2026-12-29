@@ -8,22 +8,24 @@
 
     {{-- A message names the one filter that emptied the list; with more than
          one on, it speaks of the filter as a whole. --}}
-    @php($uncategorisedOnly = $category === \App\Livewire\Products\ProductList::NO_CATEGORY)
-    @php($inCategory = $uncategorisedOnly || \App\Enums\ProductCategory::leavesFor($category) !== null)
-    @php($filters = count(array_filter([$search !== '', in_array($status, ['active', 'paused'], true), $inCategory, $shop !== '', $onList])))
-    @php($emptyMessage = match (true) {
-        $bestBuy && $shop !== '' && $filters === 1 && ! $discounted =>__('No product has its best buy at that shop right now.'),
-        $discounted && $filters > 0 => __('No product in this filter has a discount right now.'),
-        $discounted => __('No product has a discount right now.'),
-        $filters > 1 => __('No product matches this filter.'),
-        $onList => __('Nothing on your shopping list.'),
-        $search !== '' => __('No product matches that search.'),
-        $uncategorisedOnly => __('Every product has a category.'),
-        $inCategory => __('No product in that category.'),
-        $shop !== '' => __('No product at that shop.'),
-        $filters === 1 => __('No product matches this filter.'),
-        default => __('Nothing tracked yet.'),
-    })
+    @php
+        $uncategorisedOnly = $category === \App\Livewire\Products\ProductList::NO_CATEGORY;
+        $inCategory = $uncategorisedOnly || \App\Enums\ProductCategory::leavesFor($category) !== null;
+        $filters = count(array_filter([$search !== '', in_array($status, ['active', 'paused'], true), $inCategory, $shop !== '', $onList]));
+        $emptyMessage = match (true) {
+            $bestBuy && $shop !== '' && $filters === 1 && ! $discounted =>__('No product has its best buy at that shop right now.'),
+            $discounted && $filters > 0 => __('No product in this filter has a discount right now.'),
+            $discounted => __('No product has a discount right now.'),
+            $filters > 1 => __('No product matches this filter.'),
+            $onList => __('Nothing on your shopping list.'),
+            $search !== '' => __('No product matches that search.'),
+            $uncategorisedOnly => __('Every product has a category.'),
+            $inCategory => __('No product in that category.'),
+            $shop !== '' => __('No product at that shop.'),
+            $filters === 1 => __('No product matches this filter.'),
+            default => __('Nothing tracked yet.'),
+        };
+    @endphp
 
     @if ($productLimitHint !== null)
         <x-pro-hint class="mt-6" data-test="product-limit-pro-hint">{{ $productLimitHint }}</x-pro-hint>
@@ -72,7 +74,9 @@
             <flux:select class="max-w-56 lg:hidden" wire:model.live="category" :label:sr="__('Category')" data-test="product-category-filter">
                 <flux:select.option value="">{{ __('All categories') }}</flux:select.option>
                 @foreach ($categoryGroups as $departmentValue => $categories)
-                    @php($department = \App\Enums\ProductDepartment::from($departmentValue))
+                    @php
+                        $department = \App\Enums\ProductDepartment::from($departmentValue);
+                    @endphp
                     <flux:select.group :label="$department->label()">
                         <flux:select.option value="{{ $department->value }}">{{ __('All :department', ['department' => Str::lcfirst($department->label())]) }}</flux:select.option>
                         @foreach ($categories as $leaf)
@@ -118,8 +122,10 @@
                 </flux:navlist.item>
 
                 @foreach ($categoryGroups as $departmentValue => $categories)
-                    @php($department = \App\Enums\ProductDepartment::from($departmentValue))
-                    @php($inDepartment = $category === $department->value || in_array($category, array_map(fn ($leaf) => $leaf->value, $categories), true))
+                    @php
+                        $department = \App\Enums\ProductDepartment::from($departmentValue);
+                        $inDepartment = $category === $department->value || in_array($category, array_map(fn ($leaf) => $leaf->value, $categories), true);
+                    @endphp
                     <flux:navlist.group expandable :expanded="$inDepartment" :heading="$department->label()" wire:key="department-{{ $department->value }}">
                         <flux:navlist.item wire:click="$set('category', '{{ $department->value }}')" :current="$category === $department->value" :aria-current="$category === $department->value ? 'true' : 'false'">
                             {{ __('All :department', ['department' => Str::lcfirst($department->label())]) }}
@@ -203,14 +209,16 @@
                      first, then the ones on discount, then the rest. A line
                      names a group whenever the list holds another one. --}}
                 @forelse ($products as $product)
-                    @php($position = $products->firstItem() + $loop->index)
-                    @php($divider = match (true) {
-                        $groupSizes === null => null,
-                        $groupSizes[0] > 0 && $groupSizes[1] + $groupSizes[2] > 0 && $position === 1 => ['at-alert', __('At your alert price')],
-                        $groupSizes[0] > 0 && $groupSizes[1] > 0 && $position === $groupSizes[0] + 1 => ['discount', __('On discount now')],
-                        $groupSizes[0] + $groupSizes[1] > 0 && $groupSizes[2] > 0 && $position === $groupSizes[0] + $groupSizes[1] + 1 => ['drop', __('No discount right now')],
-                        default => null,
-                    })
+                    @php
+                        $position = $products->firstItem() + $loop->index;
+                        $divider = match (true) {
+                            $groupSizes === null => null,
+                            $groupSizes[0] > 0 && $groupSizes[1] + $groupSizes[2] > 0 && $position === 1 => ['at-alert', __('At your alert price')],
+                            $groupSizes[0] > 0 && $groupSizes[1] > 0 && $position === $groupSizes[0] + 1 => ['discount', __('On discount now')],
+                            $groupSizes[0] + $groupSizes[1] > 0 && $groupSizes[2] > 0 && $position === $groupSizes[0] + $groupSizes[1] + 1 => ['drop', __('No discount right now')],
+                            default => null,
+                        };
+                    @endphp
                     @if ($divider !== null)
                         <li wire:key="{{ $divider[0] }}-divider" class="col-span-full flex items-center gap-3 py-1" data-test="{{ $divider[0] }}-divider">
                             <span class="h-px flex-1 bg-zinc-300 dark:bg-white/15"></span>

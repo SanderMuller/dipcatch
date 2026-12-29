@@ -29,7 +29,9 @@
             {{-- The row is not one menu item: the checkbox and the remove button
                  act here, and only the product opens its page. --}}
             @foreach ($items as $item)
-                @php($product = $item['product'])
+                @php
+                    $product = $item['product'];
+                @endphp
                 <div class="flex items-center gap-1 rounded-md" wire:key="shopping-menu-{{ $product->id }}" data-test="shopping-menu-item">
                     <input
                         type="checkbox"
@@ -64,7 +66,9 @@
                 </div>
             @endforeach
 
-            @php($openShown = count(array_filter($items, fn (array $item): bool => ! $item['crossedOff'])))
+            @php
+                $openShown = count(array_filter($items, fn (array $item): bool => ! $item['crossedOff']));
+            @endphp
             @if ($openCount > $openShown)
                 <flux:text size="sm" class="px-3 py-1 text-zinc-500">{{ __('and :count more', ['count' => $openCount - $openShown]) }}</flux:text>
             @endif

@@ -8,8 +8,10 @@
     it was measured in.
 --}}
 {{-- A drop the price has climbed back out of reads as −0%: shown as none. --}}
-@php($dropPercent = $product->activeDropPercent())
-@php($drop = $dropPercent > 0 ? $product->activeDrop() : null)
+@php
+    $dropPercent = $product->activeDropPercent();
+    $drop = $dropPercent > 0 ? $product->activeDrop() : null;
+@endphp
 
 <div {{ $attributes->class('tabular-nums') }}>
     @if (! $product->active)

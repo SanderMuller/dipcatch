@@ -1,5 +1,7 @@
 <div class="print:text-[11pt] print:text-black">
-    @php($shopCount = count(array_filter($list->groups, fn (array $group): bool => $group['host'] !== '' && $group['open'] > 0)))
+    @php
+        $shopCount = count(array_filter($list->groups, fn (array $group): bool => $group['host'] !== '' && $group['open'] > 0));
+    @endphp
 
     <div class="flex flex-wrap items-end justify-between gap-4 print:mb-6 print:border-b-2 print:border-black print:pb-3">
         <div>
@@ -35,10 +37,14 @@
                 {{-- The number is what is listed under the shop, as its group
                      says, not every item it sells: a shop that sells an item
                      another shop has cheaper would otherwise count it too. --}}
-                @php($toBuyAt = array_column(array_filter($list->groups, fn (array $group): bool => $group['host'] !== ''), 'open', 'host'))
+                @php
+                    $toBuyAt = array_column(array_filter($list->groups, fn (array $group): bool => $group['host'] !== ''), 'open', 'host');
+                @endphp
                 @foreach ($list->shops as $shop)
-                    @php($going = ! in_array($shop['host'], $skip, true))
-                    @php($toBuy = $toBuyAt[$shop['host']] ?? 0)
+                    @php
+                        $going = ! in_array($shop['host'], $skip, true);
+                        $toBuy = $toBuyAt[$shop['host']] ?? 0;
+                    @endphp
                     <button
                         type="button"
                         wire:click="toggleShop(@js($shop['host']))"
@@ -114,10 +120,12 @@
 
                     <ul role="list" class="divide-y divide-line print:divide-zinc-300">
                         @foreach ($group['items'] as $item)
-                            @php($product = $item['product'])
-                            @php($deal = \App\Support\PromotionLabel::runningDeal($item['shop']))
-                            @php($packLine = $item['shop'] === null || ! $item['headline']->isPerUnit() ? null : $item['headline']->packLine())
-                            @php($unitLine = $item['shop'] === null ? null : $item['headline']->unitLine())
+                            @php
+                                $product = $item['product'];
+                                $deal = \App\Support\PromotionLabel::runningDeal($item['shop']);
+                                $packLine = $item['shop'] === null || ! $item['headline']->isPerUnit() ? null : $item['headline']->packLine();
+                                $unitLine = $item['shop'] === null ? null : $item['headline']->unitLine();
+                            @endphp
                             <li
                                 wire:key="shopping-item-{{ $product->id }}"
                                 @class([

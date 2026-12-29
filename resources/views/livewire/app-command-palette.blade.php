@@ -142,7 +142,9 @@
                 {{-- Reads `results` from the component: an island sees only public
                      properties, not the data from render(). --}}
                 @island(name: 'results', always: true)
-                    @php(['products' => $products, 'shops' => $shops, 'categories' => $categories] = $__livewire->results)
+                    @php
+                        ['products' => $products, 'shops' => $shops, 'categories' => $categories] = $__livewire->results;
+                    @endphp
                     @if ($shops !== [])
                         <div role="group" aria-labelledby="command-group-shops" wire:key="command-group-shops" data-command-group data-test="command-group-shops">
                             <div id="command-group-shops" class="px-2 pt-2 pb-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">{{ __('Shops') }}</div>
@@ -197,7 +199,9 @@
                         <div role="group" aria-labelledby="command-group-products" wire:key="command-group-products" data-command-group data-test="command-group-products">
                             <div id="command-group-products" class="px-2 pt-2 pb-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">{{ __('Products') }}</div>
                             @foreach ($products as ['product' => $product, 'headline' => $headline])
-                                @php($shop = $headline->buyableShop())
+                                @php
+                                    $shop = $headline->buyableShop();
+                                @endphp
                                 <flux:command.item
                                     :href="route('app.products.show', $product)"
                                     wire:navigate

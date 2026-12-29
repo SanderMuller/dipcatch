@@ -73,7 +73,9 @@
         @endphp
         {{-- No card of its own: every caller wraps it in one. --}}
         <div class="space-y-3">
-            @php($alreadyTracked = $this->alreadyTrackedNote())
+            @php
+                $alreadyTracked = $this->alreadyTrackedNote();
+            @endphp
             @if ($alreadyTracked !== null)
                 <flux:callout icon="exclamation-triangle" color="amber">
                     <flux:callout.text>{{ $alreadyTracked }}</flux:callout.text>
@@ -90,7 +92,9 @@
                     <flux:callout.text>{{ __('AI compared this page with the shops you already track for :product. Check the name and the variant before you confirm.', ['product' => $product->title]) }}</flux:callout.text>
                 </flux:callout>
             @endif
-            @php($pageUrl = $this->previewPageUrl())
+            @php
+                $pageUrl = $this->previewPageUrl();
+            @endphp
             {{-- A container query, not a breakpoint: the form sits in a narrow column on a wide screen. --}}
             <div class="@container">
                 <div class="grid gap-4 @xl:grid-cols-[minmax(0,1fr)_13rem]" data-test="preview-compare">
@@ -122,7 +126,9 @@
                                     <flux:badge color="zinc" size="sm" class="ms-2">Stock unknown</flux:badge>
                                 @endif
                             </div>
-                            @php($variantNote = is_string($snapshot['variant_note'] ?? null) ? $snapshot['variant_note'] : null)
+                            @php
+                                $variantNote = is_string($snapshot['variant_note'] ?? null) ? $snapshot['variant_note'] : null;
+                            @endphp
                             @if ($variantNote !== null)
                                 {{-- Which of the page's variants this price belongs to. A
                                      page selling three flavours used to preview one price
@@ -163,7 +169,9 @@
                                 <p class="text-sm font-medium text-zinc-900 dark:text-white"><x-title-diff :title="$product->title" :other="(string) $snapshot['title']" data-test="preview-product-title" /></p>
                                 <ul class="mt-1 space-y-0.5 text-sm text-zinc-500 dark:text-zinc-400">
                                     @foreach ($product->shops as $trackedShop)
-                                        @php($trackedPack = $trackedShop->packSize())
+                                        @php
+                                            $trackedPack = $trackedShop->packSize();
+                                        @endphp
                                         <li class="truncate">{{ $trackedPack === null ? $trackedShop->displayName() : $trackedShop->displayName() . ' · ' . \App\Support\UnitWord::pack($trackedPack) }}</li>
                                     @endforeach
                                 </ul>
@@ -173,8 +181,10 @@
                 </div>
             </div>
 
-            @php($barcodeHost = $this->barcodeMatchHost())
-            @php($matchPercent = $this->sameProductPercent())
+            @php
+                $barcodeHost = $this->barcodeMatchHost();
+                $matchPercent = $this->sameProductPercent();
+            @endphp
             @if ($barcodeHost !== null || $this->sellsTrackedPack() || $matchPercent !== null)
                 <div class="flex flex-wrap gap-2" data-test="preview-signals">
                     @if ($barcodeHost !== null)

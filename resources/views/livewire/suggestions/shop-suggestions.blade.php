@@ -5,7 +5,9 @@
     @if ($pollSeconds !== null)
         <div wire:key="poll-{{ $pollSeconds }}" wire:poll.visible.{{ $pollSeconds }}s class="h-px" aria-hidden="true" data-test="web-discovery-poll"></div>
     @endif
-    @php($total = count($suggestions) + $webSuggestions->count())
+    @php
+        $total = count($suggestions) + $webSuggestions->count();
+    @endphp
 
     {{-- Present from the first render, so a screen reader hears the search
          start and end; a region added with its text is not announced. --}}
@@ -44,7 +46,9 @@
 
             <ul class="mt-3 divide-y divide-zinc-100 dark:divide-white/5">
                 @foreach ($suggestions as $suggestion)
-                    @php($host = parse_url($suggestion->url, PHP_URL_HOST) ?: '')
+                    @php
+                        $host = parse_url($suggestion->url, PHP_URL_HOST) ?: '';
+                    @endphp
                     <li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5" wire:key="suggestion-{{ $suggestion->chain }}-{{ $suggestion->externalId }}">
                         <img
                             src="{{ \App\Support\Favicon::url($host) }}"
@@ -60,8 +64,10 @@
                             </flux:text>
                             {{-- Per unit first when the dataset names a size, as everywhere
                                  else a price is compared. The dataset is in euros. --}}
-                            @php($suggestionSize = \App\Support\PackSize::resolve($suggestion->size, false, $suggestion->name))
-                            @php($suggestionUnitPrice = $suggestionSize?->unitPriceFor($suggestion->price))
+                            @php
+                                $suggestionSize = \App\Support\PackSize::resolve($suggestion->size, false, $suggestion->name);
+                                $suggestionUnitPrice = $suggestionSize?->unitPriceFor($suggestion->price);
+                            @endphp
                             <flux:text size="sm" class="text-zinc-500 tabular-nums" data-test="suggestion-price">
                                 @if ($suggestionUnitPrice !== null)
                                     <span class="font-medium text-zinc-700 dark:text-zinc-300">{{ \App\Support\MoneyFormatter::unitPrice($suggestionUnitPrice, 'EUR') }} {{ $suggestionSize->label() }}</span> ·
@@ -148,11 +154,13 @@
 
                 <ul class="mt-3 divide-y divide-zinc-100 dark:divide-white/5" data-test="web-suggestions">
                     @foreach ($webSuggestions as $finding)
-                        @php($webHost = $finding->addHost())
-                        @php($webName = \App\Support\ShopNames::label($webHost))
-                        @php($webSize = $finding->page_pack_quantity !== null && $finding->page_pack_unit !== null ? \App\Support\PackSize::of((float) $finding->page_pack_quantity, $finding->page_pack_unit) : null)
-                        @php($webCurrency = $finding->page_currency ?? $product->currency)
-                        @php($webUnitPrice = $finding->page_price !== null ? $webSize?->unitPriceFor($finding->page_price) : null)
+                        @php
+                            $webHost = $finding->addHost();
+                            $webName = \App\Support\ShopNames::label($webHost);
+                            $webSize = $finding->page_pack_quantity !== null && $finding->page_pack_unit !== null ? \App\Support\PackSize::of((float) $finding->page_pack_quantity, $finding->page_pack_unit) : null;
+                            $webCurrency = $finding->page_currency ?? $product->currency;
+                            $webUnitPrice = $finding->page_price !== null ? $webSize?->unitPriceFor($finding->page_price) : null;
+                        @endphp
                         <li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5" wire:key="web-suggestion-{{ $finding->id }}" data-test="web-suggestion">
                             <img src="{{ \App\Support\Favicon::url($webHost) }}" alt="" loading="lazy" class="size-5 shrink-0 rounded" />
 
@@ -171,7 +179,9 @@
                                     {{-- A barcode match skips the second AI check, so it says so. --}}
                                     <span class="text-savings-strong">{{ $finding->matched_gtin !== null ? __('same barcode as your product') : __('same product, checked by AI') }}</span>
                                 </flux:text>
-                                @php($webOtherSize = $finding->otherSizeNote($product))
+                                @php
+                                    $webOtherSize = $finding->otherSizeNote($product);
+                                @endphp
                                 @if ($webOtherSize !== null || $finding->isLead())
                                     <div class="mt-1 flex flex-wrap gap-1.5" data-test="web-suggestion-lead">
                                         @if ($webOtherSize !== null)

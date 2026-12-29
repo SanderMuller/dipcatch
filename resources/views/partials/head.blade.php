@@ -37,7 +37,9 @@
 <meta name="theme-color" content="#fff9e8">
 
 @if (filled($canonical ?? null))
-    @php($socialImage = $ogImage ?? asset('images/og-default.png'))
+    @php
+        $socialImage = $ogImage ?? asset('images/og-default.png');
+    @endphp
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="{{ config('app.name') }}">
     <meta property="og:title" content="{{ $ogTitle ?? $title ?? config('app.name') }}">

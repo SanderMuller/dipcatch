@@ -18,18 +18,22 @@
     @else
         {{-- How sure the match is: Jev's chance, a barcode, or with the AI
              check on, a name match Jev has not answered yet. --}}
-        @php($match = static fn (array $row): ?array => match (true) {
-            $row['barcode'] => [__('Barcode match'), 'bg-savings/10 text-savings-strong'],
-            $row['chance'] !== null => [__(':percent% match', ['percent' => (int) round($row['chance'] * 100)]), $row['chance'] >= 0.85 ? 'bg-savings/10 text-savings-strong' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'],
-            $aiChecked => [__('Name match'), 'bg-zinc-950/5 text-zinc-600 dark:bg-white/10 dark:text-zinc-300'],
-            default => null,
-        })
+        @php
+            $match = static fn (array $row): ?array => match (true) {
+                $row['barcode'] => [__('Barcode match'), 'bg-savings/10 text-savings-strong'],
+                $row['chance'] !== null => [__(':percent% match', ['percent' => (int) round($row['chance'] * 100)]), $row['chance'] >= 0.85 ? 'bg-savings/10 text-savings-strong' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'],
+                $aiChecked => [__('Name match'), 'bg-zinc-950/5 text-zinc-600 dark:bg-white/10 dark:text-zinc-300'],
+                default => null,
+            };
+        @endphp
 
         <div class="@container mt-4">
             <ul role="list" class="grid gap-3 @xl:grid-cols-2">
                 @foreach (collect($rows)->groupBy(fn (array $row): string => (string) $row['product']->id) as $productRows)
-                    @php($product = $productRows->first()['product'])
-                    @php($cheapest = $product->cheapestShop)
+                    @php
+                        $product = $productRows->first()['product'];
+                        $cheapest = $product->cheapestShop;
+                    @endphp
                     <li class="rounded-2xl border border-ink/10 bg-paper p-3 dark:border-white/10" wire:key="suggested-{{ $product->id }}" data-test="suggested-product">
                         <div class="flex min-w-0 items-center gap-3">
                             <x-product-thumb :product="$product" thumbnail size="size-14" />
@@ -45,12 +49,16 @@
 
                         <ul role="list" class="mt-3 divide-y divide-ink/5 border-t border-ink/5 dark:divide-white/5 dark:border-white/5">
                             @foreach ($productRows as $row)
-                                @php($badge = $match($row))
+                                @php
+                                    $badge = $match($row);
+                                @endphp
                                 <li class="pt-2.5 not-last:pb-2.5" wire:key="suggested-{{ $product->id }}-{{ $row['host'] }}" data-test="suggested-shop">
                                     <div class="flex items-center gap-2">
                                         <img src="{{ \App\Support\Favicon::url($row['host']) }}" alt="" loading="lazy" class="size-5 shrink-0 rounded" />
                                         <p class="min-w-0 flex-1 truncate text-sm font-medium" title="{{ $row['name'] }}">{{ $row['shop'] }}</p>
-                                        @php($compareModal = 'compare-' . $product->id . '-' . \Illuminate\Support\Str::slug($row['host']))
+                                        @php
+                                            $compareModal = 'compare-' . $product->id . '-' . \Illuminate\Support\Str::slug($row['host']);
+                                        @endphp
                                         <flux:modal.trigger :name="$compareModal">
                                             <flux:button
                                                 size="sm"
@@ -101,11 +109,13 @@
 
                                     {{-- Under the shop name, so the four buttons keep the first
                                          row to themselves; pl-7 lines it up with the name. --}}
-                                    @php($priceSource = match (true) {
-                                        $row['checkedOn'] !== null => __('Price when checked on :date', ['date' => $row['checkedOn']->isoFormat('D MMM')]),
-                                        $row['host'] === 'bol.com' => __('bol.com’s price at the last check'),
-                                        default => __('Regular price from the daily dataset'),
-                                    })
+                                    @php
+                                        $priceSource = match (true) {
+                                            $row['checkedOn'] !== null => __('Price when checked on :date', ['date' => $row['checkedOn']->isoFormat('D MMM')]),
+                                            $row['host'] === 'bol.com' => __('bol.com’s price at the last check'),
+                                            default => __('Regular price from the daily dataset'),
+                                        };
+                                    @endphp
                                     <div class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pl-7">
                                         <p class="min-w-0 truncate text-sm text-zinc-500 tabular-nums dark:text-zinc-400" title="{{ $priceSource }}">
                                             {{ implode(' · ', array_filter([$row['unitPrice'], $row['packPrice']])) }}<span class="sr-only">. {{ $priceSource }}</span>
@@ -147,7 +157,9 @@
                                                     <div class="min-w-0">
                                                         <p class="text-sm font-medium"><x-title-diff :title="$product->title" :other="$row['name']" /></p>
                                                         @foreach ($product->shops as $trackedShop)
-                                                            @php($trackedPack = $trackedShop->packSize())
+                                                            @php
+                                                                $trackedPack = $trackedShop->packSize();
+                                                            @endphp
                                                             <p class="truncate text-sm text-zinc-500 dark:text-zinc-400">{{ $trackedPack === null ? $trackedShop->displayName() : $trackedShop->displayName() . ' · ' . \App\Support\UnitWord::pack($trackedPack) }}</p>
                                                         @endforeach
                                                     </div>

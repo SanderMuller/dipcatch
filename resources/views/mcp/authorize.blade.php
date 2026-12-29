@@ -43,8 +43,10 @@
                      Passport has already matched against the client's list.
                      Without one, Passport allows only a client with one URI,
                      so `[0]` is that URI. --}}
-                @php($redirectUri = $request->query('redirect_uri', $client->redirect_uris[0] ?? ''))
-                @php($redirectHost = is_string($redirectUri) ? parse_url($redirectUri, PHP_URL_HOST) : null)
+                @php
+                    $redirectUri = $request->query('redirect_uri', $client->redirect_uris[0] ?? '');
+                    $redirectHost = is_string($redirectUri) ? parse_url($redirectUri, PHP_URL_HOST) : null;
+                @endphp
 
                 @if ($client->isMobileApp())
                     <p class="mt-4 text-sm text-zinc-600 dark:text-zinc-300">

@@ -4,7 +4,9 @@
      card passes :range="false" because the whole card is already a tooltip
      trigger. --}}
 @if ($verdict)
-    @php($usualRange = $range ? $verdict->usualRange() : null)
+    @php
+        $usualRange = $range ? $verdict->usualRange() : null;
+    @endphp
     <div {{ $attributes->class('flex flex-wrap items-center gap-1.5') }} data-test="price-verdict">
         @if ($usualRange !== null)
             <flux:tooltip :content="$usualRange">

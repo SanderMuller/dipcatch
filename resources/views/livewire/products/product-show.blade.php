@@ -33,13 +33,17 @@
         </div>
     </div>
 
-    @php($headline = \App\Support\HeadlinePrice::of($product, $packs))
-    @php($headlineShop = $headline->shop)
-    @php($regularUnit = $headline->isPerUnit() ? $headline->regularUnitPrice() : null)
-    @php($belowRegular = $headline->belowRegularPercent())
+    @php
+        $headline = \App\Support\HeadlinePrice::of($product, $packs);
+        $headlineShop = $headline->shop;
+        $regularUnit = $headline->isPerUnit() ? $headline->regularUnitPrice() : null;
+        $belowRegular = $headline->belowRegularPercent();
+    @endphp
     {{-- A drop the price has climbed back out of reads as −0%: shown as none, as on the product cards. --}}
-    @php($dropPercent = $product->activeDropPercent())
-    @php($activeDrop = $dropPercent > 0 ? $product->activeDrop() : null)
+    @php
+        $dropPercent = $product->activeDropPercent();
+        $activeDrop = $dropPercent > 0 ? $product->activeDrop() : null;
+    @endphp
     <flux:card class="@container sm:p-6!">
         <div class="flex flex-col gap-5 @2xl:flex-row @2xl:items-start @2xl:gap-14">
             {{-- The pills render twice, and a container query shows one set: here
@@ -119,7 +123,9 @@
                         {{-- A note, not a warning: the headline already names the
                              better buy, so the lowest pack price is context. --}}
                         @if ($headline->lowestShop)
-                            @php($unitGap = $headline->lowestCostsMorePercent())
+                            @php
+                                $unitGap = $headline->lowestCostsMorePercent();
+                            @endphp
                             <dd class="mt-3 text-base text-zinc-500 sm:text-sm dark:text-zinc-400" data-test="lowest-price-note">
                                 {{ __('Lowest price: :line at', ['line' => $headline->packLine($headline->lowestShop)?->text()]) }}
                                 {{-- Written inline rather than as x-shop-link, whose trailing
@@ -239,7 +245,9 @@
                      the add-shop button, rather than sitting on a line of its own
                      above it. The partial also states the count and the upgrade
                      path rather than merely disabling a button. --}}
-                @php($comparesPer = \App\Support\UnitWord::forComparison($packs))
+                @php
+                    $comparesPer = \App\Support\UnitWord::forComparison($packs);
+                @endphp
                 @include('filament.partials.add-shop-header', [
                     'product' => $product,
                     'shopLimit' => $shopLimit,
@@ -278,7 +286,9 @@
                                 {{-- The size the comparison uses: the shop's own, or the one
                                      it borrowed from its siblings, which the unit price beside
                                      it marks as estimated. --}}
-                                @php($packLine = \App\Support\PackLine::of($shop, $packs))
+                                @php
+                                    $packLine = \App\Support\PackLine::of($shop, $packs);
+                                @endphp
                                 <flux:table.cell class="hidden align-top tabular-nums @2xl:table-cell" data-test="shop-pack-size">
                                     @if ($packLine->sizeText !== null)
                                         {{ $packLine->sizeText }}
@@ -291,9 +301,11 @@
                                     {{-- Per unit first: the figure the shops are compared on. The
                                          pack price beneath it is what the shop charges. --}}
                                     @if ($packs->hasComparisonUnit() && ! $shop->isReference())
-                                        @php($packPriceHint = $packLine->size === null || $packLine->estimated
-                                            ? __('Pack price: what :shop charges for one pack.', ['shop' => $shop->displayName()])
-                                            : __('Pack price: what :shop charges for :size.', ['shop' => $shop->displayName(), 'size' => \App\Support\UnitWord::pack($packLine->size)]))
+                                        @php
+                                            $packPriceHint = $packLine->size === null || $packLine->estimated
+                                                ? __('Pack price: what :shop charges for one pack.', ['shop' => $shop->displayName()])
+                                                : __('Pack price: what :shop charges for :size.', ['shop' => $shop->displayName(), 'size' => \App\Support\UnitWord::pack($packLine->size)]);
+                                        @endphp
                                         <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-medium text-zinc-900 sm:text-sm dark:text-zinc-100">
                                             <x-shop-unit-price :shop="$shop" :packs="$packs" :hint="$packs->leadsWithItems()
                                                 ? __('Price per item: the pack price divided by the number of items, so a set and a single one compare fairly.')
@@ -345,17 +357,21 @@
                                     <x-shop-deal :shop="$shop" :before-discount="$discountChecks[$shop->id] ?? null" :packs="$packs" class="mt-2 max-w-xl" />
                                     {{-- An offer only some shoppers can claim is named, so the
                                          headline price is not read as everyone's price. --}}
-                                    @php($conditional = $shop->conditionalOffer())
+                                    @php
+                                        $conditional = $shop->conditionalOffer();
+                                    @endphp
                                     @if ($conditional)
                                         <flux:text size="sm" class="text-zinc-500">
                                             {{ $conditional->label }} · {{ \App\Support\MoneyFormatter::format($conditional->price, $shop->currency) }}
                                         </flux:text>
                                     @endif
-                                    @php($stock = match ($shop->current_in_stock) {
-                                        true => ['label' => __('In stock'), 'icon' => 'check-circle', 'class' => 'text-savings-strong'],
-                                        false => ['label' => __('Out of stock'), 'icon' => 'x-circle', 'class' => 'text-amber-600 dark:text-amber-500'],
-                                        default => ['label' => __('Stock unknown'), 'icon' => 'question-mark-circle', 'class' => 'text-zinc-400'],
-                                    })
+                                    @php
+                                        $stock = match ($shop->current_in_stock) {
+                                            true => ['label' => __('In stock'), 'icon' => 'check-circle', 'class' => 'text-savings-strong'],
+                                            false => ['label' => __('Out of stock'), 'icon' => 'x-circle', 'class' => 'text-amber-600 dark:text-amber-500'],
+                                            default => ['label' => __('Stock unknown'), 'icon' => 'question-mark-circle', 'class' => 'text-zinc-400'],
+                                        };
+                                    @endphp
                                     {{-- Stock is plain text with an icon, not a badge: the badges
                                          above say how good the price is. --}}
                                     <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-zinc-500 sm:text-sm @4xl:hidden dark:text-zinc-400">
@@ -423,7 +439,9 @@
                 @endif
 
                 @if ($editingShopId)
-                    @php($editing = $shops->firstWhere('id', $editingShopId))
+                    @php
+                        $editing = $shops->firstWhere('id', $editingShopId);
+                    @endphp
                     @if ($editing)
                         <flux:card class="mt-6">
                             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -537,11 +555,15 @@
             </flux:card>
         </section>
         <section class="min-w-0">
-            @php($perUnit = \App\Support\UnitWord::forCode($chart['unit']))
+            @php
+                $perUnit = \App\Support\UnitWord::forCode($chart['unit']);
+            @endphp
             {{-- A current price with no pack size has no point on the per-unit line,
                  and a line that only began at the last check is one dot on an
                  empty chart. Both open on the pack price. --}}
-            @php($basis = $perUnit !== null && is_float(array_last($chart['rows'])['unit'] ?? null) && $chart['unitCoverage'] >= \App\Charts\UnitLineCoverage::READABLE ? 'unit' : 'price')
+            @php
+                $basis = $perUnit !== null && is_float(array_last($chart['rows'])['unit'] ?? null) && $chart['unitCoverage'] >= \App\Charts\UnitLineCoverage::READABLE ? 'unit' : 'price';
+            @endphp
             <flux:card x-data="{ basis: '{{ $basis }}' }" wire:key="price-history-{{ $perUnit === null ? 'pack' : 'both' }}-{{ $basis }}-{{ $range }}" data-test="price-history">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
@@ -554,7 +576,9 @@
                         @endif
                     </div>
 
-                    @php($shortRanges = ['30' => __('1M'), '90' => __('3M'), '365' => __('1Y'), 'all' => __('All')])
+                    @php
+                        $shortRanges = ['30' => __('1M'), '90' => __('3M'), '365' => __('1Y'), 'all' => __('All')];
+                    @endphp
                     <flux:radio.group variant="segmented" size="sm" wire:model.live="range" :aria-label="__('Range')" data-test="price-history-range">
                         @foreach ($ranges as $value => $label)
                             <flux:radio value="{{ $value }}" :aria-label="__($label)">{{ $shortRanges[$value] ?? __($label) }}</flux:radio>
@@ -581,14 +605,18 @@
                 @if ($chart['rows'] === [])
                     <flux:text class="mt-4 text-zinc-500">{{ __('No price history yet.') }}</flux:text>
                 @else
-                    @php($currency = ['style' => 'currency', 'currency' => $chart['currency']])
-                    @php($unitCurrency = $chart['unitDecimals'] > 2 ? [...$currency, 'maximumFractionDigits' => $chart['unitDecimals']] : $currency)
-                    @php($packLabel = __('Lowest price'))
-                    @php($unitLabel = $perUnit === null ? null : __('Best value :unit', ['unit' => $perUnit]))
+                    @php
+                        $currency = ['style' => 'currency', 'currency' => $chart['currency']];
+                        $unitCurrency = $chart['unitDecimals'] > 2 ? [...$currency, 'maximumFractionDigits' => $chart['unitDecimals']] : $currency;
+                        $packLabel = __('Lowest price');
+                        $unitLabel = $perUnit === null ? null : __('Best value :unit', ['unit' => $perUnit]);
+                    @endphp
                     @foreach ($perUnit === null ? ['price'] : ['unit', 'price'] as $field)
-                        @php($isUnit = $field === 'unit')
-                        @php($notifiedField = $isUnit ? 'notifiedUnit' : 'notified')
-                        @php($nowField = $isUnit ? 'nowUnit' : 'now')
+                        @php
+                            $isUnit = $field === 'unit';
+                            $notifiedField = $isUnit ? 'notifiedUnit' : 'notified';
+                            $nowField = $isUnit ? 'nowUnit' : 'now';
+                        @endphp
                         <div wire:key="price-history-{{ $field }}" x-show="basis === '{{ $field }}'" @if ($field !== $basis) x-cloak @endif>
                             <flux:chart :value="$chart['rows']" class="mt-4 h-72 sm:h-80 min-[112.5rem]:h-120" data-test="price-history-chart-{{ $field }}">
                                 <flux:chart.svg :gutter="$chart['hasNotified'] ? '52 8 8 8' : '20 8 8 8'">
@@ -603,7 +631,9 @@
                                         <flux:chart.axis.tick class="text-xs text-zinc-400" />
                                         <flux:chart.axis.line class="text-ink/10" />
                                     </flux:chart.axis>
-                                    @php($yTicks = \App\Charts\ChartScale::ticks(array_values(array_filter(array_column($chart['rows'], $field), is_float(...))), $isUnit ? $chart['unitDecimals'] : 2))
+                                    @php
+                                        $yTicks = \App\Charts\ChartScale::ticks(array_values(array_filter(array_column($chart['rows'], $field), is_float(...))), $isUnit ? $chart['unitDecimals'] : 2);
+                                    @endphp
                                     <flux:chart.axis axis="y" :tick-start="$yTicks[0] ?? 'min'" :tick-end="array_last($yTicks) ?? 'auto'" :tick-values="$yTicks === [] ? null : $yTicks" :format="$isUnit ? $unitCurrency : $currency">
                                         <flux:chart.axis.grid class="text-ink/5" />
                                         <flux:chart.axis.tick class="text-xs text-zinc-400" />
@@ -631,7 +661,9 @@
                                 </flux:chart.tooltip>
                                 {{-- The last alert, labelled on the chart without a hover, as
                                      the brand kit shows it. --}}
-                                @php($lastNotified = array_last(array_filter($chart['rows'], fn (array $row): bool => isset($row[$notifiedField]))))
+                                @php
+                                    $lastNotified = array_last(array_filter($chart['rows'], fn (array $row): bool => isset($row[$notifiedField])));
+                                @endphp
                                 @if ($lastNotified !== null)
                                     <x-chart-point-label :series="$notifiedField" data-test="notified-callout-{{ $field }}">
                                         <p class="text-xs font-medium text-alert">{{ __('Notified') }}</p>
@@ -645,7 +677,9 @@
                                 {{-- Where the line ends: today's value, so a jump at the right
                                      edge reads as news, not as a line cut off. Below the
                                      point, so it never meets the alert label above one. --}}
-                                @php($latest = $chart['latest'][$field])
+                                @php
+                                    $latest = $chart['latest'][$field];
+                                @endphp
                                 @if ($latest !== null)
                                     <x-chart-point-label :series="$nowField" placement="below-left" data-test="now-callout-{{ $field }}">
                                         <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">

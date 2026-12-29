@@ -2,9 +2,13 @@
 
 {{-- Callers pass URLs already checked by ImageUrl::safe(); this component
      checks none. no-referrer: some shop CDNs refuse a foreign referer. --}}
-@php($first = $images[0] ?? null)
+@php
+    $first = $images[0] ?? null;
+@endphp
 
-@php($zoom = "{ zoomed: false, x: 50, y: 50, move(event) { const box = \$el.getBoundingClientRect(); this.x = (event.clientX - box.left) / box.width * 100; this.y = (event.clientY - box.top) / box.height * 100 } }")
+@php
+    $zoom = "{ zoomed: false, x: 50, y: 50, move(event) { const box = \$el.getBoundingClientRect(); this.x = (event.clientX - box.left) / box.width * 100; this.y = (event.clientY - box.top) / box.height * 100 } }";
+@endphp
 
 @if ($first === null)
     <div {{ $attributes->class(['size-36 sm:size-40 flex shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 outline-1 -outline-offset-1 outline-black/5 dark:bg-amber-950/60 dark:text-amber-300 dark:outline-white/10']) }}>

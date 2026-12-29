@@ -11,8 +11,10 @@
             @foreach ($variants as $variant)
                 {{-- Per unit first when the variant's name states a size, so a
                      page selling a small and a big pack can be compared here. --}}
-                @php($variantSize = \App\Support\PackSize::resolve(null, false, $variant['title']))
-                @php($variantUnitPrice = is_string($variant['price']) ? $variantSize?->unitPriceFor($variant['price']) : null)
+                @php
+                    $variantSize = \App\Support\PackSize::resolve(null, false, $variant['title']);
+                    $variantUnitPrice = is_string($variant['price']) ? $variantSize?->unitPriceFor($variant['price']) : null;
+                @endphp
                 <flux:radio
                     :value="$variant['key']"
                     :label="$variant['title']"

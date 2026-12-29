@@ -11,7 +11,9 @@
     'user' => auth()->user(),
 ])
 
-@php($pitch = \App\Billing\ProPitch::for($user))
+@php
+    $pitch = \App\Billing\ProPitch::for($user);
+@endphp
 
 @if ($pitch !== null && ($pitch->canBuy || ! $upsell))
     <div {{ $attributes->merge(['data-test' => 'pro-hint'])->class('@container rounded-2xl bg-linear-to-r from-brand/5 via-white/40 to-violet-500/5 p-4 shadow-sm ring-1 ring-brand/15 backdrop-blur-md dark:from-brand/10 dark:via-zinc-900/60 dark:to-violet-500/10 dark:shadow-none dark:ring-white/10') }}>
