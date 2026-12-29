@@ -68,7 +68,7 @@ test('asks for Wednesday noon of the next offer week, in the formats each field 
     jumboExtract();
 
     Http::assertSent(function (Request $request): bool {
-        $variables = json_decode(Arr::string($request->data(), 'variables', ''), true);
+        $variables = json_decode(Arr::string($request->data(), 'variables', ''), associative: true);
 
         return $request->hasHeader('apollographql-client-name', 'JUMBO_WEB')
             && $request->hasHeader('apollo-require-preflight', 'true')

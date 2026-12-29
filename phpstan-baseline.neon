@@ -1,6 +1,18 @@
 parameters:
 	ignoreErrors:
 		-
+			rawMessage: 'Job App\Jobs\ConfirmPackSize implements ShouldBeUnique but does not declare uniqueFor.'
+			identifier: larastan.uniqueJobUniqueFor
+			count: 1
+			path: app/Jobs/ConfirmPackSize.php
+
+		-
+			rawMessage: 'Job App\Jobs\LookUpBolOffers implements ShouldBeUnique but does not declare uniqueFor.'
+			identifier: larastan.uniqueJobUniqueFor
+			count: 1
+			path: app/Jobs/LookUpBolOffers.php
+
+		-
 			rawMessage: 'Parameter #1 $body of static method Illuminate\Http\Client\Factory::response() expects array|Psr\Http\Message\StreamInterface|resource|string|null, mixed given.'
 			identifier: argument.type
 			count: 1

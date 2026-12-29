@@ -139,7 +139,7 @@ final class KlarnaLeads
             return null;
         }
 
-        $payload = json_decode($match[1], true);
+        $payload = json_decode($match[1], associative: true);
         $queries = is_array($payload) ? ($payload['__DEHYDRATED_QUERY_STATE__']['queries'] ?? null) : null;
 
         foreach (is_array($queries) ? $queries : [] as $query) {

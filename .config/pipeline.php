@@ -29,16 +29,13 @@ use SanderMuller\BoostPipeline\Steps\Skill;
  * name; a clone or worktree gets its own, derived from the path so the same
  * checkout reuses one database instead of multiplying them.
  */
-if (! function_exists('pipelineTestDatabaseName')) {
-    function pipelineTestDatabaseName(string $basePath): string
-    {
-        $slug = strtolower((string) preg_replace('/[^A-Za-z0-9]/', '_', basename($basePath)));
+$testDatabaseName = static function (string $basePath): string {
+    $slug = strtolower((string) preg_replace('/[^A-Za-z0-9]/', '_', basename($basePath)));
 
-        return $slug === 'dipcatch' ? 'dipcatch_test' : 'dipcatch_test_' . $slug;
-    }
-}
+    return $slug === 'dipcatch' ? 'dipcatch_test' : 'dipcatch_test_' . $slug;
+};
 
-$testDatabase = pipelineTestDatabaseName(base_path());
+$testDatabase = $testDatabaseName(base_path());
 
 $withTestDatabase = static fn (Shell $step): Shell => $step->withEnv(['DB_DATABASE' => $testDatabase]);
 

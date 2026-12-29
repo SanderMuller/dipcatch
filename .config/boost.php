@@ -4,7 +4,6 @@ use SanderMuller\BoostCore\Config\BoostConfig;
 use SanderMuller\BoostCore\Enums\Agent;
 use SanderMuller\BoostCore\Enums\Tag;
 use SanderMuller\BoostCore\Skills\Remote\RemoteSkillSource;
-use SanderMuller\ProjectBoostLaravel\Rendering\BladeRenderer;
 
 /**
  * boost-core configuration.
@@ -95,6 +94,7 @@ return BoostConfig::configure()
         'laravel/boost:inertia-react-development',
         'laravel/boost:inertia-svelte-development',
         'laravel/boost:inertia-vue-development',
+        'laravel/boost:volt-development',
         'laravel/boost:wayfinder-development',
         'sandermuller/boost-skills:readme',
         'sandermuller/boost-skills:pre-release',
@@ -121,7 +121,4 @@ return BoostConfig::configure()
         RemoteSkillSource::githubPath('cloudflare/security-audit-skill', 'c1c8a8c1471069fb0e188eeaff69b8e8db6564a8', [
             'security-audit' => 'skills/security-audit',
         ]),
-    ])
-    // Without a renderer, the `.blade.php` vendor skills of laravel/mcp,
-    // laravel/passport and laravel/socialite are skipped silently.
-    ->withSkillRenderers([new BladeRenderer()]);
+    ]);

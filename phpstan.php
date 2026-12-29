@@ -3,9 +3,21 @@
 use SanderMuller\PhpstanPreset\Preset;
 
 return Preset::app()
+    ->withIncludes([
+        'vendor/hihaho/phpstan-rules/presets/artisan-pending-command.neon',
+    ])
     ->withCognitiveComplexity(class: 40)
     ->withParameters([
         'checkConfigTypes' => false,
+        // larastan reads the casts() methods of the models only with this on.
+        'parseModelCastsMethod' => true,
+        // The queue job rules of larastan, which are off by default.
+        'checkBatchableJobChecksCancellation' => true,
+        'checkBatchedJobIsBatchable' => true,
+        'checkJobSerializesModels' => true,
+        'checkUniqueJobUniqueFor' => true,
+        'checkUniqueJobUniqueId' => true,
+        'noBatchedUniqueJob' => true,
         'reportMaybesInPropertyPhpDocTypes' => false,
         'reportUnmatchedIgnoredErrors' => false,
         'strictRules' => ['allRules' => false],
@@ -18,6 +30,8 @@ return Preset::app()
     ->withParameters([
         'reportAnyTypeWideningInVarTag' => false,
     ])
+    // This job has the #[UniqueFor] attribute, which larastan does not read.
+    ->withIgnoredError(identifier: 'larastan.uniqueJobUniqueFor', paths: ['app/Jobs/ConfirmAltPackSize.php'])
     ->withIgnoredError(identifier: 'greaterOrEqual.alwaysTrue', paths: ['config/database.php'])
     ->withIgnoredError(identifier: 'method.nonObject', paths: ['tests'])
     ->withIgnoredError(identifier: 'property.nonObject', paths: ['tests'])

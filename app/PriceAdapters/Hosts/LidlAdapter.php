@@ -176,7 +176,7 @@ final readonly class LidlAdapter implements HostSpecificAdapter, OwnsHosts, Shop
     private static function offerAvailability(Crawler $crawler): mixed
     {
         foreach ($crawler->filter('script[type="application/ld+json"]') as $node) {
-            $decoded = json_decode($node->textContent, true);
+            $decoded = json_decode($node->textContent, associative: true);
 
             if (is_array($decoded) && ($decoded['@type'] ?? null) === 'Product') {
                 return JsonLdEntities::pickOfferFromProduct($decoded['offers'] ?? null)['availability'] ?? null;

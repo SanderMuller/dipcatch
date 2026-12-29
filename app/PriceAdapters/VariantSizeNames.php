@@ -116,7 +116,7 @@ final class VariantSizeNames
             return [];
         }
 
-        $meta = json_decode($match[1], true);
+        $meta = json_decode($match[1], associative: true);
         $variants = is_array($meta) && is_array($meta['product']['variants'] ?? null) ? $meta['product']['variants'] : [];
         $names = [];
 

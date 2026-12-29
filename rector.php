@@ -2,7 +2,6 @@
 
 use Hihaho\RectorRules\Rector\CodeQuality\FirstPartyFlagArgumentToNamedRector;
 use Hihaho\RectorRules\Rector\CodeQuality\NamedArgumentFromManifestRector;
-use Hihaho\RectorRules\Rector\CodeQuality\NativeFunctionFlagArgumentToNamedRector;
 use Hihaho\RectorRules\Rector\CodeQuality\RemoveDefaultValuedArgumentRector;
 use Hihaho\RectorRules\Rector\Routing\MiddlewareStringToClassRector;
 use Hihaho\RectorRules\Rector\Testing\TestFieldStringToConstantRector;
@@ -21,7 +20,6 @@ use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php81\Rector\Array_\ArrayToFirstClassCallableRector;
 use Rector\Php81\Rector\MethodCall\SpatieEnumMethodCallToEnumConstRector;
 use Rector\Php85\Rector\Property\AddOverrideAttributeToOverriddenPropertiesRector;
-use Rector\Renaming\Rector\Name\RenameClassRector;
 use RectorLaravel\Rector\ArrayDimFetch\EnvVariableToEnvHelperRector;
 use RectorLaravel\Rector\ArrayDimFetch\RequestVariablesToRequestFacadeRector;
 use RectorLaravel\Rector\ArrayDimFetch\ServerVariableToRequestFacadeRector;
@@ -29,8 +27,6 @@ use RectorLaravel\Rector\Class_\TablePropertyToTableAttributeRector;
 use RectorLaravel\Rector\FuncCall\AppToResolveRector;
 use RectorLaravel\Rector\MethodCall\RedirectRouteToToRouteHelperRector;
 use RectorLaravel\Rector\StaticCall\CarbonToDateFacadeRector;
-use SanderMuller\FluentValidationRector\Rector\SimplifyRuleWrappersRector;
-use SanderMuller\FluentValidationRector\Rector\UpdateRulesReturnTypeDocblockRector;
 use SanderMuller\FluentValidationRector\Set\FluentValidationSetList;
 use SanderMuller\RectorPreset\Preset;
 
@@ -55,12 +51,6 @@ sort($routeFiles);
  * @see https://github.com/SanderMuller/rector-preset
  */
 return Preset::app(typeDeclarationDocblocks: true)
-    ->withConfiguredRule(SimplifyRuleWrappersRector::class, [
-        SimplifyRuleWrappersRector::ALLOW_CHAIN_TAIL_ON_ALLOWLISTED => true,
-    ])
-    ->withConfiguredRule(UpdateRulesReturnTypeDocblockRector::class, [
-        SimplifyRuleWrappersRector::ALLOW_CHAIN_TAIL_ON_ALLOWLISTED => true,
-    ])
     ->withConfiguredRule(FirstPartyFlagArgumentToNamedRector::class, [
         FirstPartyFlagArgumentToNamedRector::FIRST_PARTY_NAMESPACES => ['App\\', 'Database\\Factories\\', 'Tests\\'],
         FirstPartyFlagArgumentToNamedRector::CASCADE_TRAILING_ARGS => true,
@@ -76,12 +66,6 @@ return Preset::app(typeDeclarationDocblocks: true)
         // ThrottleRequestsWithRedis subclass.
         RemoveDefaultValuedArgumentRector::EXCLUDE_CALLS => [
             ThrottleRequests::class => ['with'],
-        ],
-    ])
-    ->withConfiguredRule(NativeFunctionFlagArgumentToNamedRector::class, [
-        NativeFunctionFlagArgumentToNamedRector::FUNCTION_FLAG_ARGUMENTS => [
-            'in_array' => [2 => 'strict'],
-            'array_search' => [2 => 'strict'],
         ],
     ])
     ->withConfiguredRule(MiddlewareStringToClassRector::class, [
@@ -148,13 +132,11 @@ return Preset::app(typeDeclarationDocblocks: true)
         // dead and drops them, which turns the call site into a `return.type` error.
         RemoveDeadInstanceOfAssertRector::class,
         RemoveNullPropertyInitializationRector::class => [
-            __DIR__ . '/app/Http/Resources/*',
             __DIR__ . '/app/Http/Controllers/*',
         ],
         RemoveUnreachableStatementRector::class => [
             __DIR__ . '/tests/*',
         ],
-        RenameClassRector::class,
         RequestVariablesToRequestFacadeRector::class => [
             __DIR__ . '/tests/*',
         ],

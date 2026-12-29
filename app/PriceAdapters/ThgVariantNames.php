@@ -23,7 +23,7 @@ final readonly class ThgVariantNames
         $names = [];
 
         foreach ($matches as $match) {
-            $choices = json_decode($match[2], true);
+            $choices = json_decode($match[2], associative: true);
             $titles = is_array($choices) ? array_values(array_filter(array_map(
                 static fn (mixed $choice): ?string => is_array($choice) && is_string($choice['title'] ?? null) && $choice['title'] !== '' ? $choice['title'] : null,
                 $choices,

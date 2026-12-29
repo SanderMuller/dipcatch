@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6c63368ebe8f1279bae569208b4fb76d",
+    "content-hash": "d494919a070d35c8ba021016c2e23eba",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -5244,16 +5244,16 @@
         },
         {
             "name": "livewire/livewire",
-            "version": "v4.4.13",
+            "version": "v4.4.14",
             "source": {
                 "type": "git",
                 "url": "https://github.com/livewire/livewire.git",
-                "reference": "d51410aeccd61d16cf00ec584ca474ceb87195a9"
+                "reference": "bc405ddd36eea5f08a60113ea79d3030ba3b9911"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/livewire/livewire/zipball/d51410aeccd61d16cf00ec584ca474ceb87195a9",
-                "reference": "d51410aeccd61d16cf00ec584ca474ceb87195a9",
+                "url": "https://api.github.com/repos/livewire/livewire/zipball/bc405ddd36eea5f08a60113ea79d3030ba3b9911",
+                "reference": "bc405ddd36eea5f08a60113ea79d3030ba3b9911",
                 "shasum": ""
             },
             "require": {
@@ -5308,7 +5308,7 @@
             "description": "A front-end framework for Laravel.",
             "support": {
                 "issues": "https://github.com/livewire/livewire/issues",
-                "source": "https://github.com/livewire/livewire/tree/v4.4.13"
+                "source": "https://github.com/livewire/livewire/tree/v4.4.14"
             },
             "funding": [
                 {
@@ -5316,8 +5316,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-14T16:10:01+00:00",
-            "published-time": "2026-12-14T16:12:11+00:00"
+            "time": "2026-12-29T02:38:59+00:00",
+            "published-time": "2026-12-29T02:40:10+00:00"
         },
         {
             "name": "minishlink/web-push",
@@ -5761,16 +5761,16 @@
         },
         {
             "name": "nette/php-generator",
-            "version": "v4.2.6",
+            "version": "v4.2.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nette/php-generator.git",
-                "reference": "c8370353122485f4c4bc87151abcf886c87013eb"
+                "reference": "0af52e45f94ed9513fef5dae030e306bfbe4a713"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nette/php-generator/zipball/c8370353122485f4c4bc87151abcf886c87013eb",
-                "reference": "c8370353122485f4c4bc87151abcf886c87013eb",
+                "url": "https://api.github.com/repos/nette/php-generator/zipball/0af52e45f94ed9513fef5dae030e306bfbe4a713",
+                "reference": "0af52e45f94ed9513fef5dae030e306bfbe4a713",
                 "shasum": ""
             },
             "require": {
@@ -5827,10 +5827,10 @@
             ],
             "support": {
                 "issues": "https://github.com/nette/php-generator/issues",
-                "source": "https://github.com/nette/php-generator/tree/v4.2.6"
+                "source": "https://github.com/nette/php-generator/tree/v4.2.7"
             },
-            "time": "2026-12-28T18:11:39+00:00",
-            "published-time": "2026-12-28T18:22:15+00:00"
+            "time": "2026-12-29T10:25:57+00:00",
+            "published-time": "2026-12-29T10:28:15+00:00"
         },
         {
             "name": "nette/schema",
@@ -17929,16 +17929,16 @@
         },
         {
             "name": "sandermuller/boost-core",
-            "version": "1.15.2",
+            "version": "1.16.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/SanderMuller/boost-core.git",
-                "reference": "15daea05e79f1b3673b5871a3082a981bcd8c3b9"
+                "reference": "4e29b0f599ace3aec1717b74ae35747ec260edec"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/SanderMuller/boost-core/zipball/15daea05e79f1b3673b5871a3082a981bcd8c3b9",
-                "reference": "15daea05e79f1b3673b5871a3082a981bcd8c3b9",
+                "url": "https://api.github.com/repos/SanderMuller/boost-core/zipball/4e29b0f599ace3aec1717b74ae35747ec260edec",
+                "reference": "4e29b0f599ace3aec1717b74ae35747ec260edec",
                 "shasum": ""
             },
             "require": {
@@ -17947,7 +17947,7 @@
                 "laravel/prompts": "^0.3",
                 "nikic/php-parser": "^5.0",
                 "opis/json-schema": "^2.4",
-                "php": "^8.3",
+                "php": "^8.4",
                 "sebastian/diff": "^7.0 || ^8.0 || ^9.0",
                 "symfony/console": "^6.4||^7.0||^8.0",
                 "symfony/finder": "^6.4||^7.0||^8.0",
@@ -17961,20 +17961,15 @@
                 "mrpunyapal/rector-pest": "^0.2",
                 "nunomaduro/collision": "^8.0",
                 "orchestra/testbench": "^9.0||^10.0||^11.0",
-                "pestphp/pest": "^4.0",
-                "pestphp/pest-plugin-arch": "^4.0",
-                "phpstan/extension-installer": "^1.4",
-                "phpstan/phpstan": "^2.0",
-                "phpstan/phpstan-deprecation-rules": "^2.0",
+                "pestphp/pest": "^4.0||^5.0",
+                "pestphp/pest-plugin-arch": "^4.0||^5.0",
                 "phpstan/phpstan-phpunit": "^2.0",
-                "phpstan/phpstan-strict-rules": "^2.0",
-                "rector/rector": "^2.4",
+                "rector/rector": "^2.9",
                 "sandermuller/boost-skills": "^2.27",
-                "spaze/phpstan-disallowed-calls": "^4.10",
+                "sandermuller/phpstan-preset": "^2.4.1",
                 "stolt/lean-package-validator": "^5.7 || ^6.0",
                 "symplify/phpstan-extensions": "^12.0",
-                "tomasvotruba/cognitive-complexity": "~1.2.0",
-                "tomasvotruba/type-coverage": "^2.1"
+                "tomasvotruba/cognitive-complexity": "~1.2.0"
             },
             "bin": [
                 "bin/boost"
@@ -17982,7 +17977,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "1.15.x-dev"
+                    "dev-main": "1.16.x-dev"
                 }
             },
             "autoload": {
@@ -18018,10 +18013,10 @@
             ],
             "support": {
                 "issues": "https://github.com/SanderMuller/boost-core/issues",
-                "source": "https://github.com/SanderMuller/boost-core/tree/1.15.2"
+                "source": "https://github.com/SanderMuller/boost-core/tree/1.16.0"
             },
-            "time": "2026-12-03T13:46:10+00:00",
-            "published-time": "2026-12-03T14:33:36+00:00"
+            "time": "2026-12-29T09:58:59+00:00",
+            "published-time": "2026-12-29T10:30:55+00:00"
         },
         {
             "name": "sandermuller/boost-pipeline",
@@ -18119,16 +18114,16 @@
         },
         {
             "name": "sandermuller/boost-skills",
-            "version": "2.74.0",
+            "version": "2.75.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/SanderMuller/boost-skills.git",
-                "reference": "0d0a8b73c4aa2f4396a149c0017dc663cf7460d0"
+                "reference": "1b714e75c686c0fe33b758b665246d0d2cf35fda"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/SanderMuller/boost-skills/zipball/0d0a8b73c4aa2f4396a149c0017dc663cf7460d0",
-                "reference": "0d0a8b73c4aa2f4396a149c0017dc663cf7460d0",
+                "url": "https://api.github.com/repos/SanderMuller/boost-skills/zipball/1b714e75c686c0fe33b758b665246d0d2cf35fda",
+                "reference": "1b714e75c686c0fe33b758b665246d0d2cf35fda",
                 "shasum": ""
             },
             "require": {
@@ -18164,10 +18159,10 @@
             ],
             "support": {
                 "issues": "https://github.com/SanderMuller/boost-skills/issues",
-                "source": "https://github.com/SanderMuller/boost-skills/tree/2.74.0"
+                "source": "https://github.com/SanderMuller/boost-skills/tree/2.75.1"
             },
-            "time": "2026-12-23T16:53:15+00:00",
-            "published-time": "2026-12-23T16:58:36+00:00"
+            "time": "2026-12-29T11:31:12+00:00",
+            "published-time": "2026-12-29T11:56:29+00:00"
         },
         {
             "name": "sandermuller/laravel-fluent-validation-phpstan",
