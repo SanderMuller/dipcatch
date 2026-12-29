@@ -11,16 +11,16 @@
     "render": "sh scripts/render.sh final"
   },
   "dependencies": {
-    "@remotion/cli": "4.0.550",
-    "@remotion/google-fonts": "4.0.550",
-    "@remotion/transitions": "4.0.550",
+    "@remotion/cli": "4.0.552",
+    "@remotion/google-fonts": "4.0.552",
+    "@remotion/transitions": "4.0.552",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remotion": "4.0.550"
+    "remotion": "4.0.552"
   },
   "devDependencies": {
     "@types/react": "19.3.4",
-    "typescript": "5.9.3"
+    "typescript": "7.1.2"
   },
   "overrides": {
     "semver@7.5.3": "7.8.6"

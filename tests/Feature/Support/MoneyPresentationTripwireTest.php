@@ -9,7 +9,7 @@
  * Non-presentation code (app/Actions, app/Console, app/Services, app/Support)
  * is out of scope: it formats numbers for matching, parsing or storage.
  */
-
+use App\Support\MoneyFormatter;
 use Symfony\Component\Finder\Finder;
 
 /**
@@ -119,7 +119,7 @@ test('presentation code never hand-rolls a money string', function (): void {
 
     expect($offenders)->toBe(
         [],
-        'Hand-rolled money in presentation code. Route it through App\\Support\\MoneyFormatter, '
+        'Hand-rolled money in presentation code. Route it through ' . MoneyFormatter::class . ', '
         . "or add an allowlist entry with a reason in tests/Feature/Support/MoneyPresentationTripwireTest.php:\n"
         . implode("\n", $offenders),
     );

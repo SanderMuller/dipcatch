@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "94ff2c62c72299fd11cebd431f7d3ee2",
+    "content-hash": "6c63368ebe8f1279bae569208b4fb76d",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -129,16 +129,16 @@
         },
         {
             "name": "aws/aws-sdk-php",
-            "version": "3.415.6",
+            "version": "3.416.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/aws/aws-sdk-php.git",
-                "reference": "ab74d191e79ed3cd940025e3d79f16786dfd03be"
+                "reference": "b5508fd8bc78b0536051f09838b49eb376869bbe"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/aws/aws-sdk-php/zipball/ab74d191e79ed3cd940025e3d79f16786dfd03be",
-                "reference": "ab74d191e79ed3cd940025e3d79f16786dfd03be",
+                "url": "https://api.github.com/repos/aws/aws-sdk-php/zipball/b5508fd8bc78b0536051f09838b49eb376869bbe",
+                "reference": "b5508fd8bc78b0536051f09838b49eb376869bbe",
                 "shasum": ""
             },
             "require": {
@@ -220,10 +220,10 @@
             "support": {
                 "forum": "https://github.com/aws/aws-sdk-php/discussions",
                 "issues": "https://github.com/aws/aws-sdk-php/issues",
-                "source": "https://github.com/aws/aws-sdk-php/tree/3.415.6"
+                "source": "https://github.com/aws/aws-sdk-php/tree/3.416.0"
             },
-            "time": "2026-12-23T19:03:15+00:00",
-            "published-time": "2026-12-23T19:10:53+00:00"
+            "time": "2026-12-28T19:07:49+00:00",
+            "published-time": "2026-12-28T19:14:50+00:00"
         },
         {
             "name": "bacon/bacon-qr-code",
@@ -1543,16 +1543,16 @@
         },
         {
             "name": "egulias/email-validator",
-            "version": "4.0.5",
+            "version": "4.0.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/egulias/EmailValidator.git",
-                "reference": "9bef884e12278a7b89b64adbfb9379c021d3c102"
+                "reference": "e5e9c9f956ab8539002cc7c5569f119cd7b599b5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/egulias/EmailValidator/zipball/9bef884e12278a7b89b64adbfb9379c021d3c102",
-                "reference": "9bef884e12278a7b89b64adbfb9379c021d3c102",
+                "url": "https://api.github.com/repos/egulias/EmailValidator/zipball/e5e9c9f956ab8539002cc7c5569f119cd7b599b5",
+                "reference": "e5e9c9f956ab8539002cc7c5569f119cd7b599b5",
                 "shasum": ""
             },
             "require": {
@@ -1598,7 +1598,7 @@
             ],
             "support": {
                 "issues": "https://github.com/egulias/EmailValidator/issues",
-                "source": "https://github.com/egulias/EmailValidator/tree/4.0.5"
+                "source": "https://github.com/egulias/EmailValidator/tree/4.0.7"
             },
             "funding": [
                 {
@@ -1606,8 +1606,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-22T16:52:20+00:00",
-            "published-time": "2026-11-22T22:05:57+00:00"
+            "time": "2026-12-28T15:37:14+00:00",
+            "published-time": "2026-12-28T15:38:22+00:00"
         },
         {
             "name": "filament/actions",
@@ -3713,16 +3713,16 @@
         },
         {
             "name": "laravel/passport",
-            "version": "v13.14.0",
+            "version": "v13.15.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laravel/passport.git",
-                "reference": "4c7b4545b675a6120b19924ba706726559f3e69f"
+                "reference": "7cda164b7879d05797eea87bcedd440ae8da83c5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laravel/passport/zipball/4c7b4545b675a6120b19924ba706726559f3e69f",
-                "reference": "4c7b4545b675a6120b19924ba706726559f3e69f",
+                "url": "https://api.github.com/repos/laravel/passport/zipball/7cda164b7879d05797eea87bcedd440ae8da83c5",
+                "reference": "7cda164b7879d05797eea87bcedd440ae8da83c5",
                 "shasum": ""
             },
             "require": {
@@ -3786,8 +3786,8 @@
                 "issues": "https://github.com/laravel/passport/issues",
                 "source": "https://github.com/laravel/passport"
             },
-            "time": "2026-12-14T15:22:56+00:00",
-            "published-time": "2026-12-15T14:17:30+00:00"
+            "time": "2026-12-27T02:21:42+00:00",
+            "published-time": "2026-12-28T07:22:06+00:00"
         },
         {
             "name": "laravel/prompts",
@@ -4124,16 +4124,16 @@
         },
         {
             "name": "league/commonmark",
-            "version": "2.11.5",
+            "version": "2.12.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/commonmark.git",
-                "reference": "e2a3df68b1ab87afda1929016432f63f9c429809"
+                "reference": "10aa7e58cf977bd51c3207d9b2535681b1d3d0c6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/e2a3df68b1ab87afda1929016432f63f9c429809",
-                "reference": "e2a3df68b1ab87afda1929016432f63f9c429809",
+                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/10aa7e58cf977bd51c3207d9b2535681b1d3d0c6",
+                "reference": "10aa7e58cf977bd51c3207d9b2535681b1d3d0c6",
                 "shasum": ""
             },
             "require": {
@@ -4170,7 +4170,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "2.12-dev"
+                    "dev-main": "2.13-dev"
                 }
             },
             "autoload": {
@@ -4223,8 +4223,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-25T14:33:09+00:00",
-            "published-time": "2026-12-25T14:39:09+00:00"
+            "time": "2026-12-28T10:47:56+00:00",
+            "published-time": "2026-12-28T11:09:07+00:00"
         },
         {
             "name": "league/config",
@@ -5761,19 +5761,20 @@
         },
         {
             "name": "nette/php-generator",
-            "version": "v4.2.5",
+            "version": "v4.2.6",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nette/php-generator.git",
-                "reference": "b12e0c7a10124c8695dc5bb5d5714403df62567b"
+                "reference": "c8370353122485f4c4bc87151abcf886c87013eb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nette/php-generator/zipball/b12e0c7a10124c8695dc5bb5d5714403df62567b",
-                "reference": "b12e0c7a10124c8695dc5bb5d5714403df62567b",
+                "url": "https://api.github.com/repos/nette/php-generator/zipball/c8370353122485f4c4bc87151abcf886c87013eb",
+                "reference": "c8370353122485f4c4bc87151abcf886c87013eb",
                 "shasum": ""
             },
             "require": {
+                "ext-tokenizer": "*",
                 "nette/utils": "^4.0.6",
                 "php": "8.1 - 8.6"
             },
@@ -5826,10 +5827,10 @@
             ],
             "support": {
                 "issues": "https://github.com/nette/php-generator/issues",
-                "source": "https://github.com/nette/php-generator/tree/v4.2.5"
+                "source": "https://github.com/nette/php-generator/tree/v4.2.6"
             },
-            "time": "2026-12-16T17:34:06+00:00",
-            "published-time": "2026-12-16T17:35:22+00:00"
+            "time": "2026-12-28T18:11:39+00:00",
+            "published-time": "2026-12-28T18:22:15+00:00"
         },
         {
             "name": "nette/schema",
@@ -7945,16 +7946,16 @@
         },
         {
             "name": "sandermuller/laravel-fluent-validation",
-            "version": "1.60.0",
+            "version": "1.61.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/SanderMuller/laravel-fluent-validation.git",
-                "reference": "e9f92866d1682f522fcae219fb1500db099509b4"
+                "reference": "fe7521fda51a07037b49efb62d18ff7f17e1417b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/SanderMuller/laravel-fluent-validation/zipball/e9f92866d1682f522fcae219fb1500db099509b4",
-                "reference": "e9f92866d1682f522fcae219fb1500db099509b4",
+                "url": "https://api.github.com/repos/SanderMuller/laravel-fluent-validation/zipball/fe7521fda51a07037b49efb62d18ff7f17e1417b",
+                "reference": "fe7521fda51a07037b49efb62d18ff7f17e1417b",
                 "shasum": ""
             },
             "require": {
@@ -8017,7 +8018,7 @@
             ],
             "support": {
                 "issues": "https://github.com/SanderMuller/laravel-fluent-validation/issues",
-                "source": "https://github.com/SanderMuller/laravel-fluent-validation/tree/1.60.0"
+                "source": "https://github.com/SanderMuller/laravel-fluent-validation/tree/1.61.1"
             },
             "funding": [
                 {
@@ -8025,8 +8026,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-27T14:37:22+00:00",
-            "published-time": "2026-12-27T20:13:44+00:00"
+            "time": "2026-12-28T21:15:04+00:00",
+            "published-time": "2026-12-28T22:08:02+00:00"
         },
         {
             "name": "sandermuller/laravel-queue-insights",
@@ -17801,21 +17802,21 @@
         },
         {
             "name": "rector/rector",
-            "version": "2.9.7",
+            "version": "2.9.8",
             "source": {
                 "type": "git",
                 "url": "https://github.com/rectorphp/rector.git",
-                "reference": "f6376070f17ac83465b97651d9645b9860dbac0c"
+                "reference": "b91fcfdf0819f67745cba0f46b90e5f88ea0f438"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/rectorphp/rector/zipball/f6376070f17ac83465b97651d9645b9860dbac0c",
-                "reference": "f6376070f17ac83465b97651d9645b9860dbac0c",
+                "url": "https://api.github.com/repos/rectorphp/rector/zipball/b91fcfdf0819f67745cba0f46b90e5f88ea0f438",
+                "reference": "b91fcfdf0819f67745cba0f46b90e5f88ea0f438",
                 "shasum": ""
             },
             "require": {
                 "php": "^7.4|^8.0",
-                "phpstan/phpstan": "^2.4"
+                "phpstan/phpstan": "^2.4.1"
             },
             "conflict": {
                 "driftingly/rector-laravel": "*",
@@ -17848,7 +17849,7 @@
             ],
             "support": {
                 "issues": "https://github.com/rectorphp/rector/issues",
-                "source": "https://github.com/rectorphp/rector/tree/2.9.7"
+                "source": "https://github.com/rectorphp/rector/tree/2.9.8"
             },
             "funding": [
                 {
@@ -17856,8 +17857,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-18T15:21:15+00:00",
-            "published-time": "2026-12-18T15:21:22+00:00"
+            "time": "2026-12-28T14:02:24+00:00",
+            "published-time": "2026-12-28T14:02:31+00:00"
         },
         {
             "name": "rector/swiss-knife",
@@ -18575,16 +18576,16 @@
         },
         {
             "name": "sandermuller/rector-preset",
-            "version": "v2.9.5",
+            "version": "v2.9.6",
             "source": {
                 "type": "git",
                 "url": "https://github.com/SanderMuller/rector-preset.git",
-                "reference": "b2f521574a6d67e9b1f18accf4a25602376fc9e8"
+                "reference": "49695c856994b1862fd8ec805d79d35b519cc539"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/SanderMuller/rector-preset/zipball/b2f521574a6d67e9b1f18accf4a25602376fc9e8",
-                "reference": "b2f521574a6d67e9b1f18accf4a25602376fc9e8",
+                "url": "https://api.github.com/repos/SanderMuller/rector-preset/zipball/49695c856994b1862fd8ec805d79d35b519cc539",
+                "reference": "49695c856994b1862fd8ec805d79d35b519cc539",
                 "shasum": ""
             },
             "require": {
@@ -18651,23 +18652,23 @@
             ],
             "support": {
                 "issues": "https://github.com/SanderMuller/rector-preset/issues",
-                "source": "https://github.com/SanderMuller/rector-preset/tree/v2.9.5"
+                "source": "https://github.com/SanderMuller/rector-preset/tree/v2.9.6"
             },
-            "time": "2026-12-23T22:52:58+00:00",
-            "published-time": "2026-12-23T23:00:06+00:00"
+            "time": "2026-12-28T17:45:43+00:00",
+            "published-time": "2026-12-28T17:49:28+00:00"
         },
         {
             "name": "sandermuller/richter",
-            "version": "v0.92.7",
+            "version": "v0.92.13",
             "source": {
                 "type": "git",
                 "url": "https://github.com/SanderMuller/richter.git",
-                "reference": "7b94e1d46410ad01d4ad3cca7f6ee46f646f7182"
+                "reference": "475ff88f17c5124cd59174512c41871aafc4701d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/SanderMuller/richter/zipball/7b94e1d46410ad01d4ad3cca7f6ee46f646f7182",
-                "reference": "7b94e1d46410ad01d4ad3cca7f6ee46f646f7182",
+                "url": "https://api.github.com/repos/SanderMuller/richter/zipball/475ff88f17c5124cd59174512c41871aafc4701d",
+                "reference": "475ff88f17c5124cd59174512c41871aafc4701d",
                 "shasum": ""
             },
             "require": {
@@ -18741,10 +18742,10 @@
             ],
             "support": {
                 "issues": "https://github.com/SanderMuller/richter/issues",
-                "source": "https://github.com/SanderMuller/richter/tree/v0.92.7"
+                "source": "https://github.com/SanderMuller/richter/tree/v0.92.13"
             },
-            "time": "2026-12-27T01:29:59+00:00",
-            "published-time": "2026-12-27T14:03:44+00:00"
+            "time": "2026-12-28T19:52:14+00:00",
+            "published-time": "2026-12-28T20:01:06+00:00"
         },
         {
             "name": "sebastian/cli-parser",
