@@ -31,7 +31,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('add_shop')]
 #[Title('Add shop')]
-#[Description('Tracks the same product at another shop, even when its price is high today: tracking is for catching a later drop. What counts is whether the page sells the same product, not whether it is cheap now. A call without `draft` returns what the page says and stores nothing, so the user can check it; a second call with the returned `draft` and confirm: true adds the shop.')]
+#[Description('Adds a shop to a tracked product, from the link to its product page. It takes two calls: without `draft` it reads the page, returns the name, price and pack size it found, and adds nothing yet; with the returned `draft` and confirm: true it adds the shop. The first call adds a note when the pack size or the product seems to differ from the shops already there, and the user decides. A shop is accepted even when its price is high today, because tracking is for catching a later drop. With `keep_as_link: true` a single call saves the link right away, without reading the page or a price.')]
 #[IsReadOnly(false)]
 #[IsDestructive(false)]
 #[IsOpenWorld]

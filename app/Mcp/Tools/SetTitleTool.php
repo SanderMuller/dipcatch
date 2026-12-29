@@ -24,7 +24,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  */
 #[Name('set_title')]
 #[Title('Rename product')]
-#[Description('Renames a tracked product. The name is stored exactly as given. The prices, shops and alert settings are untouched — this only changes the name shown in lists and alerts.')]
+#[Description('Renames a tracked product, replacing its current name in lists and alerts. The name is saved as given, without the automatic cleanup. Prices, shops and the alert target stay the same.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsOpenWorld(false)]

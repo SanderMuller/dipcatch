@@ -36,7 +36,7 @@ use Laravel\Mcp\Server\Tool;
  * gets that its cached copy is stale. Two tools were added without moving it,
  * and a live session kept seeing the nine that came before them.
  */
-#[Version('1.16.0')]
+#[Version('1.17.0')]
 #[Instructions(<<<'TEXT'
 DipCatch tracks the price of things this user buys more than once, at the
 shops they choose, and tells them when one drops.
@@ -59,7 +59,8 @@ add_shop, without `confirm`, fetches the page, returns what it found (title,
 price, shop, pack size) and stores nothing. A page can be read wrong, so this
 is where the user checks the result. The second call, with `confirm: true` and
 the `draft` token from the first, stores it once the user agrees. It does not
-fetch the page again.
+fetch the page again. The exception is add_shop with `keep_as_link: true`, which
+saves a link to a page DipCatch cannot read in a single call.
 
 Every tool acts on this user's own data and takes no user id. Every plan has a
 product limit. When it is reached the tool says so and writes nothing, and a

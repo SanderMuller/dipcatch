@@ -32,7 +32,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  */
 #[Name('set_image')]
 #[Title('Set product image')]
-#[Description("Shows the picture one of the product's own shops reported. Call get_product first: each shop lists the image it has, and this takes the shop whose picture to use.")]
+#[Description('Changes the picture of a tracked product to the one found at one of its shops. In get_product, `has_image` says which shops have one. It does not take an image or an image address, and it does not return the picture itself.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsOpenWorld(false)]

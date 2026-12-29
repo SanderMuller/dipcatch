@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('remove_shop')]
 #[Title('Remove shop')]
-#[Description('Stops tracking one shop of a product. The product and its other shops stay.')]
+#[Description('Removes one shop from a tracked product, with the price checks saved for that shop. The product and its other shops stay. Cannot be undone; confirm with the user first.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsOpenWorld(false)]

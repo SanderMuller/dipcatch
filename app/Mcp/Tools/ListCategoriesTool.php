@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_categories')]
 #[Title('List categories')]
-#[Description('The product categories DipCatch knows, grouped by department. Pass a department key or a category key to list_products, and a category key to create_product.')]
+#[Description('Lists the product categories DipCatch knows, grouped by department. list_products takes a department key or a category key; create_product and set_category take a category key.')]
 #[IsReadOnly]
 #[IsDestructive(false)]
 #[IsOpenWorld(false)]

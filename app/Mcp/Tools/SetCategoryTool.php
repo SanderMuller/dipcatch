@@ -32,7 +32,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  */
 #[Name('set_category')]
 #[Title('Set product category')]
-#[Description('Files a tracked product under one of the categories from list_categories, or clears it. Prices, shops and alert settings are untouched.')]
+#[Description('Sets the category of a tracked product to one from list_categories, replacing the current one, or removes it with null. DipCatch does not change a category set or removed here by itself afterwards. Shops and the alert target stay the same. The category can change how prices are shown and how pack sizes are read: some departments, such as home and toys, use a price per item.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsOpenWorld(false)]
@@ -73,7 +73,7 @@ final class SetCategoryTool extends Tool
     {
         return [
             'product_id' => $schema->string()->format('uuid')->description('From list_products.')->required(),
-            'category' => $schema->string()->description('A category key from list_categories, e.g. "food.snacks_sweets". Send null to clear it. A department key is not a category: pick one of the categories inside it.')->required(),
+            'category' => $schema->string()->nullable()->description('A category key from list_categories, e.g. "food.snacks_sweets". Send null to clear it. A department key is not a category: pick one of the categories inside it.')->required(),
         ];
     }
 }

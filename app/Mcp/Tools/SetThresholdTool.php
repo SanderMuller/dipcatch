@@ -26,7 +26,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('set_threshold')]
 #[Title('Set threshold')]
-#[Description('Sets the price this product alerts at. A product has one target: a price per kg, litre or piece that holds every shop and pack size to one rate, or the price of one shop\'s pack, compared with that shop only until its size is known. Give exactly one of unit_price_target, percent_under_best or pack_price. Without a target the product alerts on a large drop under its usual price.')]
+#[Description('Sets the target price a tracked product alerts at, replacing the current target. A product has one target: a price per kg, litre or piece for all its shops, or the price of one shop\'s pack, compared with that shop only until its size is known. Give exactly one of unit_price_target, percent_under_best or pack_price. It cannot remove a target.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsOpenWorld(false)]

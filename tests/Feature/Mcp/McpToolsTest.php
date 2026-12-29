@@ -1016,7 +1016,21 @@ it('tells a caller that a dear shop is still worth adding', function (): void {
         ->getAttributes(Description::class)[0]->newInstance()->value;
 
     expect($description)->toContain('even when its price is high today')
-        ->and($description)->toContain('not whether it is cheap now');
+        ->and($description)->toContain('catching a later drop');
+});
+
+it('says in the description that keep_as_link saves in a single call', function (): void {
+    // OpenAI scans every description against what the tool does. This one said
+    // that a call without a draft stores nothing, while this mode does.
+    $description = new ReflectionClass(AddShopTool::class)
+        ->getAttributes(Description::class)[0]->newInstance()->value;
+
+    expect($description)->toContain('With `keep_as_link: true` a single call saves the link right away');
+});
+
+it('declares that a category can be null, since null is what clears it', function (): void {
+    expect(data_get(app(SetCategoryTool::class)->toArray(), 'inputSchema.properties.category.type'))
+        ->toEqualCanonicalizing(['string', 'null']);
 });
 
 it('picks the variant matching the product pack and says which others the page sells', function (): void {

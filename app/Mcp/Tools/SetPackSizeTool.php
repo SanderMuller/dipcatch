@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('set_pack_size')]
 #[Title('Set pack size')]
-#[Description('States how much is in the pack the user buys at one shop, for a shop whose page states no size: "660 g", "1 l", "4 pieces". It gives the product a price per kg, litre or piece, and a target per pack on that shop becomes one. The shop\'s own size wins once its page states one. An empty pack_size removes it.')]
+#[Description('Saves how much is in the pack at one shop, for a shop whose page states no size: "660 g", "1 l", "4 pieces". DipCatch uses it for the price per kg, litre or piece, and a target set for that shop\'s pack becomes a price per unit. A size stated on the shop\'s own page goes first. An empty pack_size removes the saved size.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsOpenWorld(false)]

@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('recheck')]
 #[Title('Recheck prices')]
-#[Description('Reads the shop pages of a tracked product again, right now, and returns what they say. Use it when the stored price or stock looks wrong. Rechecks otherwise run on a schedule, so a stored value can be hours old.')]
+#[Description('Checks the prices and stock of a tracked product again now, at all its shops or at one, saves the result and returns the product. Use it when a stored price or stock looks wrong. Shops saved as a link are left out, and a shop that cannot be read keeps its last price. The number of checks is limited: `skipped` says how many shops were left. A price drop it finds can send the user an alert.')]
 #[IsReadOnly(false)]
 #[IsDestructive(false)]
 #[IsOpenWorld]
