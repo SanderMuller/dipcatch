@@ -26,9 +26,12 @@ final readonly class UseCase
         public array $faq,
     ) {}
 
-    public function url(?string $lang = null): string
+    /**
+     * The address in the given language, or in the one being rendered.
+     */
+    public function url(?string $locale = null): string
     {
-        return route('use-case', $lang === null ? ['slug' => $this->slug] : ['slug' => $this->slug, 'lang' => $lang]);
+        return MarketingUrl::to('use-case', ['slug' => $this->slug], $locale);
     }
 
     /**

@@ -1,11 +1,6 @@
 @php
-    // Marketing locale: `?lang=nl|en` only, English otherwise (MarketingLocale).
-    // The bare URL is the canonical English page, `?lang=nl` the canonical
-    // Dutch one, and `?lang=en` a duplicate that points back at the bare URL.
     $locale = app()->getLocale();
-    $requestedLang = \App\Http\Middleware\MarketingLocale::requested(request());
-    $langQuery = $requestedLang === null ? [] : ['lang' => $requestedLang];
-    $canonical = $locale === 'nl' ? route('home', ['lang' => 'nl']) : route('home');
+    $canonical = \App\Support\MarketingUrl::current();
     $description = __('DipCatch follows the price of the things you buy again and again, at Dutch supermarkets and webshops. It works out what a kilo or a piece really costs, and says when one shop drops below the rest.');
     $h1 = __('Same product, every shop, one alert.');
     $sub = __('You already buy coffee, cat food, skincare and vacuum filters. DipCatch keeps an eye on them at Albert Heijn, Jumbo, bol.com, Zooplus and more. It compares the price per kilo or per piece, and tells you when one gets cheaper.');
@@ -91,9 +86,7 @@
             'ogTitle' => config('app.name') . ' — ' . $h1,
         ])
         <meta name="business-profile-verification" content="7G4WOxzsrAxkAIn25AnAevtXJ3m3T5-L-7NV1kY5ENM">
-        <link rel="alternate" hreflang="en" href="{{ route('home') }}">
-        <link rel="alternate" hreflang="nl" href="{{ route('home', ['lang' => 'nl']) }}">
-        <link rel="alternate" hreflang="x-default" href="{{ route('home') }}">
+        <x-marketing-alternates />
         {{ \App\Support\JsonLd::script(\App\Support\StructuredData::home($faq, $canonical, $description)) }}
     </head>
     <body class="min-h-dvh bg-linear-to-br from-canvas via-canvas to-soft-blush bg-fixed text-ink antialiased">
@@ -152,7 +145,7 @@
                                                 <li class="inline-flex shrink-0 items-center">
                                                     {{-- Linked, not decorative: each shop has a page of its own, and
                                                          this row is where a reader looks for it. --}}
-                                                    <a href="{{ route('shop', [...$langQuery, 'slug' => $shop['slug']]) }}" class="inline-flex items-center gap-2 rounded-full bg-paper/80 py-1.5 pr-3 pl-1.5 text-sm text-zinc-700 shadow-xs ring-1 ring-line backdrop-blur-sm hover:bg-paper dark:text-zinc-200 dark:shadow-none">
+                                                    <a href="{{ \App\Support\MarketingUrl::to('shop', ['slug' => $shop['slug']]) }}" class="inline-flex items-center gap-2 rounded-full bg-paper/80 py-1.5 pr-3 pl-1.5 text-sm text-zinc-700 shadow-xs ring-1 ring-line backdrop-blur-sm hover:bg-paper dark:text-zinc-200 dark:shadow-none">
                                                         {{-- Background image, not an <img>: the edge Markdown twin emits an
                                                              image reference even for an empty alt. --}}
                                                         <span style="background-image: url('{{ $shop['favicon'] }}')" class="size-4 shrink-0 rounded-sm bg-cover bg-center bg-no-repeat"></span>
@@ -288,7 +281,7 @@
                                 <ul role="list" class="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-6">
                                     @foreach ($useCases as $useCase)
                                         <li>
-                                            <a href="{{ route('use-case', [...$langQuery, 'slug' => $useCase->slug]) }}" class="flex h-full flex-col items-center gap-3 rounded-2xl bg-paper/80 p-4 text-center text-base font-medium text-balance ring-1 ring-line backdrop-blur-sm hover:bg-paper hover:ring-zinc-300 sm:text-sm dark:hover:ring-zinc-700">@isset($useCaseImages[$useCase->slug])<span style="background-image: url('{{ asset('images/home/' . $useCaseImages[$useCase->slug]) }}')" class="aspect-square w-full bg-contain bg-center bg-no-repeat"></span>@else<span class="flex aspect-square w-full items-center justify-center"><span style="background-image: url('{{ asset('images/dipcatch-logo.png') }}')" class="size-16 rounded-2xl bg-white bg-size-[80%] bg-center bg-no-repeat"></span></span>@endisset{{ $useCase->label }}</a>
+                                            <a href="{{ \App\Support\MarketingUrl::to('use-case', ['slug' => $useCase->slug]) }}" class="flex h-full flex-col items-center gap-3 rounded-2xl bg-paper/80 p-4 text-center text-base font-medium text-balance ring-1 ring-line backdrop-blur-sm hover:bg-paper hover:ring-zinc-300 sm:text-sm dark:hover:ring-zinc-700">@isset($useCaseImages[$useCase->slug])<span style="background-image: url('{{ asset('images/home/' . $useCaseImages[$useCase->slug]) }}')" class="aspect-square w-full bg-contain bg-center bg-no-repeat"></span>@else<span class="flex aspect-square w-full items-center justify-center"><span style="background-image: url('{{ asset('images/dipcatch-logo.png') }}')" class="size-16 rounded-2xl bg-white bg-size-[80%] bg-center bg-no-repeat"></span></span>@endisset{{ $useCase->label }}</a>
                                         </li>
                                     @endforeach
                                 </ul>
@@ -332,7 +325,7 @@
                 </main>
 
                 <footer class="relative mx-auto mt-auto w-full max-w-app px-6 pb-10 lg:px-8">
-                    <x-marketing-footer-links :lang-query="$langQuery" :contact-email="$contactEmail" />
+                    <x-marketing-footer-links :contact-email="$contactEmail" />
                 </footer>
             </div>
         </div>

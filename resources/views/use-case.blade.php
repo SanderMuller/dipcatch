@@ -1,11 +1,6 @@
 @php
-    // Marketing locale: `?lang=nl|en` only, English otherwise (MarketingLocale).
-    // The bare URL is the canonical English page, `?lang=nl` the canonical
-    // Dutch one, exactly as on the homepage, pricing and privacy.
     $locale = app()->getLocale();
-    $requestedLang = \App\Http\Middleware\MarketingLocale::requested(request());
-    $langQuery = $requestedLang === null ? [] : ['lang' => $requestedLang];
-    $canonical = $locale === 'nl' ? $useCase->url('nl') : $useCase->url();
+    $canonical = \App\Support\MarketingUrl::current();
     $contactEmail = config('site.contact_email');
     $shops = $useCase->shops();
 @endphp
@@ -17,9 +12,7 @@
             'description' => $useCase->description,
             'canonical' => $canonical,
         ])
-        <link rel="alternate" hreflang="en" href="{{ $useCase->url() }}">
-        <link rel="alternate" hreflang="nl" href="{{ $useCase->url('nl') }}">
-        <link rel="alternate" hreflang="x-default" href="{{ $useCase->url() }}">
+        <x-marketing-alternates />
         {{ \App\Support\JsonLd::script(\App\Support\StructuredData::useCase($useCase, $canonical)) }}
     </head>
     <body class="min-h-dvh bg-linear-to-br from-canvas via-canvas to-soft-blush bg-fixed text-ink antialiased">
@@ -72,7 +65,7 @@
                             @foreach ($shops as $shop)
                                 {{-- Linked: every one of these shops has a page of its own. --}}
                                 <li>
-                                    <a href="{{ route('shop', [...$langQuery, 'slug' => $shop['slug']]) }}" class="inline-flex items-center gap-2 rounded-full bg-paper/80 py-1.5 pr-3 pl-1.5 text-sm text-zinc-700 shadow-xs ring-1 ring-line backdrop-blur-sm hover:bg-paper dark:text-zinc-200 dark:shadow-none">
+                                    <a href="{{ \App\Support\MarketingUrl::to('shop', ['slug' => $shop['slug']]) }}" class="inline-flex items-center gap-2 rounded-full bg-paper/80 py-1.5 pr-3 pl-1.5 text-sm text-zinc-700 shadow-xs ring-1 ring-line backdrop-blur-sm hover:bg-paper dark:text-zinc-200 dark:shadow-none">
                                         <span style="background-image: url('{{ $shop['favicon'] }}')" class="size-4 shrink-0 rounded-sm bg-cover bg-center bg-no-repeat"></span>
                                         <span>{{ $shop['name'] }}</span>
                                     </a>
@@ -105,7 +98,7 @@
             </main>
 
             <footer class="mx-auto w-full max-w-app px-6 pb-10 lg:px-8">
-                <x-marketing-footer-links :lang-query="$langQuery" :contact-email="$contactEmail" />
+                <x-marketing-footer-links :contact-email="$contactEmail" />
             </footer>
         </div>
 

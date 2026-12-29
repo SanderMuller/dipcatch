@@ -202,7 +202,7 @@ it('links to the pricing page from the marketing site', function (): void {
 });
 
 it('shows the pricing page in Dutch', function (): void {
-    $this->get('/pricing?lang=nl')
+    $this->get('/nl/prijzen')
         ->assertOk()
         ->assertSee('Winkels per product')
         ->assertSee('Onbeperkt')

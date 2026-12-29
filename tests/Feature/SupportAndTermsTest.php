@@ -22,7 +22,7 @@ it('redirects the conventional privacy path to the one privacy page', function (
 });
 
 it('carries the locale through the privacy redirect', function (): void {
-    $this->get('/privacy-policy?lang=nl')->assertRedirect(route('privacy', ['lang' => 'nl']));
+    $this->get('/privacy-policy?lang=nl')->assertRedirect(route('nl.privacy'));
 });
 
 it('shows the support email when one is configured', function (): void {
@@ -63,8 +63,8 @@ it('states the trial length the app actually offers', function (): void {
 });
 
 it('renders both pages in Dutch', function (): void {
-    $this->get('/support?lang=nl')->assertOk()->assertSeeHtml('Contact opnemen');
-    $this->get('/terms-of-service?lang=nl')->assertOk()->assertSeeHtml('Algemene voorwaarden');
+    $this->get('/nl/support')->assertOk()->assertSeeHtml('Contact opnemen');
+    $this->get('/nl/voorwaarden')->assertOk()->assertSeeHtml('Algemene voorwaarden');
 });
 
 it('links the pages from every marketing footer', function (): void {

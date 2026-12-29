@@ -15,7 +15,7 @@ final class UseCasePageController extends Controller
 {
     public function __invoke(string $slug): View
     {
-        $useCase = UseCases::find($slug);
+        $useCase = UseCases::find(UseCases::fromLocalSlug($slug));
 
         if ($useCase === null) {
             throw new NotFoundHttpException();

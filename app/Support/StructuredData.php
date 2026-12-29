@@ -55,7 +55,7 @@ final class StructuredData
             '@context' => 'https://schema.org',
             '@graph' => [
                 self::application($description),
-                self::breadcrumb(__('Pricing'), route('pricing')),
+                self::breadcrumb(__('Pricing'), MarketingUrl::to('pricing')),
             ],
         ];
     }
@@ -143,8 +143,8 @@ final class StructuredData
             '@type' => 'BreadcrumbList',
             '@id' => $canonical . '#breadcrumb',
             'itemListElement' => [
-                ['@type' => 'ListItem', 'position' => 1, 'name' => Config::string('app.name', 'DipCatch'), 'item' => url('/')],
-                ['@type' => 'ListItem', 'position' => 2, 'name' => __('Supported shops'), 'item' => route('shops')],
+                ['@type' => 'ListItem', 'position' => 1, 'name' => Config::string('app.name', 'DipCatch'), 'item' => MarketingUrl::to('home')],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => __('Supported shops'), 'item' => MarketingUrl::to('shops')],
                 ['@type' => 'ListItem', 'position' => 3, 'name' => $shop->heading, 'item' => $canonical],
             ],
         ];
@@ -232,7 +232,7 @@ final class StructuredData
 
         return [
             '@context' => 'https://schema.org',
-            '@graph' => [$page, self::breadcrumb(__('Privacy'), route('privacy'))],
+            '@graph' => [$page, self::breadcrumb(__('Privacy'), MarketingUrl::to('privacy'))],
         ];
     }
 
@@ -411,7 +411,7 @@ final class StructuredData
                     '@type' => 'ListItem',
                     'position' => 1,
                     'name' => self::appName(),
-                    'item' => route('home'),
+                    'item' => MarketingUrl::to('home'),
                 ],
                 [
                     '@type' => 'ListItem',

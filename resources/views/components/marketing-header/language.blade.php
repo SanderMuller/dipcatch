@@ -1,4 +1,8 @@
-@props(['route', 'locale', 'routeParams' => []])
+@use('App\Support\MarketingUrl')
+
+@php
+    $locale = app()->getLocale();
+@endphp
 
 <div class="flex items-center rounded-full bg-paper/80 p-0.5 text-[0.6875rem] font-semibold ring-1 ring-line backdrop-blur-sm" role="group" aria-label="{{ __('Language') }}">
     @foreach (['nl' => 'Nederlands', 'en' => 'English'] as $code => $label)
@@ -6,7 +10,7 @@
              assert this pair to prove the toggle points at this page's own
              two representations, not another page's. --}}
         <a
-            href="{{ route($route, [...$routeParams, 'lang' => $code]) }}" hreflang="{{ $code }}"
+            href="{{ MarketingUrl::current($code) }}" hreflang="{{ $code }}"
             lang="{{ $code }}"
             aria-label="{{ $label }}"
             @if ($locale === $code) aria-current="true" @endif

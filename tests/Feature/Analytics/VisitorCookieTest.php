@@ -171,7 +171,7 @@ it('stores an objection, forgets the visitor cookie and the signup source', func
         ->withCookie('dipcatch_vid', str_repeat('ab', 32))
         ->post(route('analytics.objection.store', ['lang' => 'nl']));
 
-    $response->assertRedirect('/privacy?lang=nl#count-visits')
+    $response->assertRedirect('/nl/privacy#count-visits')
         ->assertCookie('dipcatch_no_count')
         ->assertCookieExpired('dipcatch_vid')
         ->assertSessionMissing('signup_source');
@@ -275,9 +275,9 @@ it('renders the Dutch privacy page with the switch on without an untranslated st
     });
 
     try {
-        $this->get(route('privacy', ['lang' => 'nl']))->assertOk();
-        $this->withCookie('dipcatch_no_count', '1')->get(route('privacy', ['lang' => 'nl']))->assertOk();
-        $this->withHeader('Sec-GPC', '1')->get(route('privacy', ['lang' => 'nl']))->assertOk();
+        $this->get(route('nl.privacy'))->assertOk();
+        $this->withCookie('dipcatch_no_count', '1')->get(route('nl.privacy'))->assertOk();
+        $this->withHeader('Sec-GPC', '1')->get(route('nl.privacy'))->assertOk();
     } finally {
         Lang::handleMissingKeysUsing(null);
     }

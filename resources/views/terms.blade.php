@@ -1,9 +1,6 @@
 @php
-    // Marketing locale: `?lang=nl|en` only, English otherwise (MarketingLocale).
     $locale = app()->getLocale();
-    $requestedLang = \App\Http\Middleware\MarketingLocale::requested(request());
-    $langQuery = $requestedLang === null ? [] : ['lang' => $requestedLang];
-    $canonical = $locale === 'nl' ? route('terms', ['lang' => 'nl']) : route('terms');
+    $canonical = \App\Support\MarketingUrl::current();
     // The Android app shows this page without the menu and the footer: Google
     // Play does not allow a link from the app to our own prices.
     $inApp = request()->query('view') === 'app';
@@ -21,9 +18,7 @@
             'description' => $description,
             'canonical' => $canonical,
         ])
-        <link rel="alternate" hreflang="en" href="{{ route('terms') }}">
-        <link rel="alternate" hreflang="nl" href="{{ route('terms', ['lang' => 'nl']) }}">
-        <link rel="alternate" hreflang="x-default" href="{{ route('terms') }}">
+        <x-marketing-alternates />
         {{ \App\Support\JsonLd::script(\App\Support\StructuredData::terms($canonical, $description)) }}
     </head>
     <body class="min-h-dvh bg-linear-to-br from-canvas via-canvas to-soft-blush bg-fixed text-ink antialiased">
@@ -130,9 +125,9 @@
                         <p class="mt-2">
                             {{ __('What we store about you is on the privacy page, and how to reach us is on the support page.') }}
                             @unless ($inApp)
-                                <a href="{{ route('privacy', $langQuery) }}" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Privacy') }}</a>
+                                <a href="{{ \App\Support\MarketingUrl::to('privacy') }}" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Privacy') }}</a>
                                 ·
-                                <a href="{{ route('support', $langQuery) }}" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Support') }}</a>
+                                <a href="{{ \App\Support\MarketingUrl::to('support') }}" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Support') }}</a>
                             @endunless
                         </p>
                         <p class="mt-2">
@@ -148,7 +143,7 @@
 
             @unless ($inApp)
                 <footer class="mx-auto w-full max-w-app px-6 pb-10 lg:px-8">
-                    <x-marketing-footer-links :lang-query="$langQuery" :contact-email="$contactEmail" :home="true" />
+                    <x-marketing-footer-links :contact-email="$contactEmail" :home="true" />
                 </footer>
             @endunless
         </div>

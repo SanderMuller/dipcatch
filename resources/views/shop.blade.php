@@ -1,11 +1,6 @@
 @php
-    // Marketing locale: `?lang=nl|en` only, English otherwise (MarketingLocale).
-    // The bare URL is the canonical English page, `?lang=nl` the canonical
-    // Dutch one, exactly as on the homepage, pricing and the use-case pages.
     $locale = app()->getLocale();
-    $requestedLang = \App\Http\Middleware\MarketingLocale::requested(request());
-    $langQuery = $requestedLang === null ? [] : ['lang' => $requestedLang];
-    $canonical = $locale === 'nl' ? $shop->url('nl') : $shop->url();
+    $canonical = \App\Support\MarketingUrl::current();
     $contactEmail = config('site.contact_email');
     $related = $shop->relatedUseCases();
     $others = collect(\App\Support\SupportedShops::highlights())->reject(fn (array $row): bool => $row['host'] === $shop->host)->take(6);
@@ -18,9 +13,7 @@
             'description' => $shop->description,
             'canonical' => $canonical,
         ])
-        <link rel="alternate" hreflang="en" href="{{ $shop->url() }}">
-        <link rel="alternate" hreflang="nl" href="{{ $shop->url('nl') }}">
-        <link rel="alternate" hreflang="x-default" href="{{ $shop->url() }}">
+        <x-marketing-alternates />
         {{ \App\Support\JsonLd::script(\App\Support\StructuredData::shop($shop, $canonical)) }}
     </head>
     <body class="min-h-dvh bg-linear-to-br from-canvas via-canvas to-soft-blush bg-fixed text-ink antialiased">
@@ -29,7 +22,7 @@
 
             <main class="mx-auto w-full max-w-app flex-1 px-6 pt-12 pb-20 lg:px-8">
                 <p class="text-sm text-zinc-500 dark:text-zinc-400">
-                    <a href="{{ route('shops', $langQuery) }}" class="hover:text-brand">{{ __('Supported shops') }}</a>
+                    <a href="{{ \App\Support\MarketingUrl::to('shops') }}" class="hover:text-brand">{{ __('Supported shops') }}</a>
                 </p>
 
                 <div class="mt-3 flex items-center gap-3">
@@ -77,7 +70,7 @@
                         <ul role="list" class="mt-5 flex flex-wrap gap-2">
                             @foreach ($related as $useCase)
                                 <li>
-                                    <a href="{{ route('use-case', [...$langQuery, 'slug' => $useCase->slug]) }}" class="inline-flex items-center rounded-full bg-paper/80 px-3 py-1.5 text-sm text-zinc-700 shadow-xs ring-1 ring-line backdrop-blur-sm hover:bg-paper dark:text-zinc-200 dark:shadow-none">{{ $useCase->heading }}</a>
+                                    <a href="{{ \App\Support\MarketingUrl::to('use-case', ['slug' => $useCase->slug]) }}" class="inline-flex items-center rounded-full bg-paper/80 px-3 py-1.5 text-sm text-zinc-700 shadow-xs ring-1 ring-line backdrop-blur-sm hover:bg-paper dark:text-zinc-200 dark:shadow-none">{{ $useCase->heading }}</a>
                                 </li>
                             @endforeach
                         </ul>
@@ -105,7 +98,7 @@
                     <ul role="list" class="mt-5 flex flex-wrap gap-2">
                         @foreach ($others as $other)
                             <li>
-                                <a href="{{ route('shop', [...$langQuery, 'slug' => $other['slug']]) }}" class="inline-flex items-center gap-2 rounded-full bg-paper/80 py-1.5 pr-3 pl-1.5 text-sm text-zinc-700 shadow-xs ring-1 ring-line backdrop-blur-sm hover:bg-paper dark:text-zinc-200 dark:shadow-none">
+                                <a href="{{ \App\Support\MarketingUrl::to('shop', ['slug' => $other['slug']]) }}" class="inline-flex items-center gap-2 rounded-full bg-paper/80 py-1.5 pr-3 pl-1.5 text-sm text-zinc-700 shadow-xs ring-1 ring-line backdrop-blur-sm hover:bg-paper dark:text-zinc-200 dark:shadow-none">
                                     <span style="background-image: url('{{ $other['favicon'] }}')" class="size-4 shrink-0 rounded-sm bg-cover bg-center bg-no-repeat"></span>
                                     <span>{{ $other['name'] }}</span>
                                 </a>
@@ -121,7 +114,7 @@
             </main>
 
             <footer class="mx-auto w-full max-w-app px-6 pb-10 lg:px-8">
-                <x-marketing-footer-links :lang-query="$langQuery" :contact-email="$contactEmail" />
+                <x-marketing-footer-links :contact-email="$contactEmail" />
             </footer>
         </div>
 

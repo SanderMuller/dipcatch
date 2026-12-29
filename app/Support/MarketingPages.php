@@ -7,11 +7,8 @@ use Illuminate\Support\Facades\Config;
 /**
  * The public marketing pages, as the sitemap sees them.
  *
- * Each page exists in two representations: the bare URL is the canonical
- * English page and `?lang=nl` the canonical Dutch one, which is what the
- * `MarketingLocale` middleware and the hreflang links on the pages already
- * say. Keeping the list here means the sitemap, its test, and any later move
- * to `/nl` paths read one definition.
+ * Each page exists twice: in English on the bare path and in Dutch under
+ * `/nl`. {@see MarketingUrl} builds both addresses.
  */
 final class MarketingPages
 {
@@ -61,18 +58,18 @@ final class MarketingPages
         $entries = [];
 
         foreach (self::routes() as [$name, $params]) {
-            $bare = route($name, $params);
-            $dutch = route($name, [...$params, 'lang' => 'nl']);
+            $english = MarketingUrl::to($name, $params, 'en');
+            $dutch = MarketingUrl::to($name, $params, 'nl');
 
             $alternates = [
-                'en' => $bare,
+                'en' => $english,
                 'nl' => $dutch,
-                'x-default' => $bare,
+                'x-default' => $english,
             ];
 
             $lastmod = self::lastModified($name);
 
-            $entries[] = ['loc' => $bare, 'lastmod' => $lastmod, 'alternates' => $alternates];
+            $entries[] = ['loc' => $english, 'lastmod' => $lastmod, 'alternates' => $alternates];
             $entries[] = ['loc' => $dutch, 'lastmod' => $lastmod, 'alternates' => $alternates];
         }
 

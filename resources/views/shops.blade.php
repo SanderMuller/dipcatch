@@ -1,9 +1,6 @@
 @php
-    // Marketing locale: `?lang=nl|en` only, English otherwise (MarketingLocale).
     $locale = app()->getLocale();
-    $requestedLang = \App\Http\Middleware\MarketingLocale::requested(request());
-    $langQuery = $requestedLang === null ? [] : ['lang' => $requestedLang];
-    $canonical = $locale === 'nl' ? route('shops', ['lang' => 'nl']) : route('shops');
+    $canonical = \App\Support\MarketingUrl::current();
     $contactEmail = config('site.contact_email');
     $description = __('The biggest shops we know well, each with a page of its own. Each one says what DipCatch can see there: the price, how much is in the pack, and how long an offer lasts.');
 @endphp
@@ -15,9 +12,7 @@
         'description' => $description,
         'canonical' => $canonical,
     ])
-    <link rel="alternate" hreflang="en" href="{{ route('shops') }}">
-    <link rel="alternate" hreflang="nl" href="{{ route('shops', ['lang' => 'nl']) }}">
-    <link rel="alternate" hreflang="x-default" href="{{ route('shops') }}">
+    <x-marketing-alternates />
     {{ \App\Support\JsonLd::script(\App\Support\StructuredData::shopsHub($shops, $canonical, $description)) }}
 </head>
 <body class="min-h-dvh bg-linear-to-br from-canvas via-canvas to-soft-blush bg-fixed text-ink antialiased">
@@ -42,7 +37,7 @@
             class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             @foreach ($shops as $shop)
                 <li>
-                    <a href="{{ route('shop', [...$langQuery, 'slug' => $shop->slug]) }}"
+                    <a href="{{ \App\Support\MarketingUrl::to('shop', ['slug' => $shop->slug]) }}"
                        class="flex h-full flex-col rounded-2xl bg-paper/80 p-6 ring-1 ring-line backdrop-blur-sm hover:bg-paper hover:ring-zinc-300 dark:hover:ring-zinc-700">
                         <span class="flex items-center gap-2.5">
                             <span style="background-image: url('{{ $shop->favicon() }}')"
@@ -154,7 +149,7 @@
     </main>
 
     <footer class="mx-auto w-full max-w-app px-6 pb-10 lg:px-8">
-        <x-marketing-footer-links :lang-query="$langQuery"
+        <x-marketing-footer-links
                                   :contact-email="$contactEmail"/>
     </footer>
 </div>

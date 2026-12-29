@@ -21,7 +21,10 @@ return [
      * Routes whose real path is stored. Every other route stores its URI
      * template, so a token, share slug or record id in a path is never kept.
      */
-    'public_path_routes' => ['home', 'privacy', 'support', 'terms', 'pricing', 'shops', 'shop', 'use-case'],
+    'public_path_routes' => [
+        'home', 'privacy', 'support', 'terms', 'pricing', 'shops', 'shop', 'use-case',
+        'nl.home', 'nl.privacy', 'nl.support', 'nl.terms', 'nl.pricing', 'nl.shops', 'nl.shop', 'nl.use-case',
+    ],
 
     /** Route name patterns that are never counted. */
     'excluded_routes' => ['bot', 'cashier.*', 'social.*', 'invitation.*', 'app.name-search.photo'],
@@ -50,7 +53,11 @@ return [
         'lifetime_days' => 395,
     ],
 
-    /** Where the objection form returns to, and the query values it keeps. */
+    /**
+     * Where the objection form returns to, and the query values it keeps. A
+     * form posted with `?lang=` returns to the route listed for that language.
+     */
     'objection_return_route' => 'privacy',
-    'objection_keep_query' => ['lang', 'view'],
+    'objection_return_routes_by_lang' => ['nl' => 'nl.privacy'],
+    'objection_keep_query' => ['view'],
 ];

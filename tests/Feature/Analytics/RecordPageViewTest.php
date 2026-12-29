@@ -44,7 +44,7 @@ function analyticsOnlyPageView(): PageView
 }
 
 it('records a marketing page load by a guest', function (): void {
-    analyticsVisit('/pricing?utm_source=newsletter&utm_medium=email&utm_campaign=black-friday&lang=nl', [
+    analyticsVisit('/nl/prijzen?utm_source=newsletter&utm_medium=email&utm_campaign=black-friday', [
         'Referer' => 'https://www.Google.com/search?q=dipcatch',
         'CF-IPCountry' => 'be',
     ])->assertOk();
@@ -52,8 +52,8 @@ it('records a marketing page load by a guest', function (): void {
     $view = analyticsOnlyPageView();
 
     expect($view->section)->toBe(PageViewSection::Marketing)
-        ->and($view->route_name)->toBe('pricing')
-        ->and($view->path)->toBe('/pricing')
+        ->and($view->route_name)->toBe('nl.pricing')
+        ->and($view->path)->toBe('/nl/prijzen')
         ->and($view->referrer_host)->toBe('google.com')
         ->and($view->utm_source)->toBe('newsletter')
         ->and($view->utm_medium)->toBe('email')

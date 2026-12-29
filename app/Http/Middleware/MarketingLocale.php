@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\MarketingUrl;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
@@ -11,11 +12,13 @@ use Symfony\Component\HttpFoundation\Response;
 use UnexpectedValueException;
 
 /**
- * Resolves the locale of the public marketing pages from `?lang=` only.
+ * Sets the locale of a public marketing page from its route: `/pricing` is
+ * English and `/nl/prijzen` is Dutch, whatever `Accept-Language` says. Each
+ * address renders one stable page for crawlers, caches and humans. Nothing is
+ * written to the session or a cookie.
  *
- * The bare URL always renders the fixed default (English), so crawlers,
- * caches and humans see one stable page. Nothing is written to the session
- * or a cookie: the two `?lang=` values are the only other representations.
+ * `?lang=` chose the language until the Dutch pages got their own addresses.
+ * Those links are still out there, so they redirect to the page they meant.
  *
  * The previous locale is restored in a `finally` block, so a Dutch request
  * cannot leak `nl` into the next request served by the same Octane worker,
@@ -27,7 +30,7 @@ final class MarketingLocale
     public const array LOCALES = ['en', 'nl'];
 
     /**
-     * The locale the request asks for, or null when it asks for none.
+     * The locale an old `?lang=` link asks for, or null when it asks for none.
      *
      * A value that is not a published locale (`?lang=fr`, `?lang=<script>`,
      * `?lang[]=nl`) is treated as absent, so it never reaches the page.
@@ -47,11 +50,15 @@ final class MarketingLocale
         return is_string($lang) ? $lang : null;
     }
 
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, string $locale = 'en'): Response
     {
+        if (self::requested($request) !== null) {
+            return redirect()->to(MarketingUrl::withoutLangQuery($request, MarketingUrl::page(), MarketingUrl::params()), 301);
+        }
+
         $previous = App::getLocale();
 
-        App::setLocale(self::requested($request) ?? config()->string('app.locale'));
+        App::setLocale($locale);
 
         try {
             $response = $next($request);

@@ -1,15 +1,11 @@
 @php
-    // Marketing locale: `?lang=nl|en` only, English otherwise (MarketingLocale).
-    // The bare URL is the canonical English page, `?lang=nl` the canonical
-    // Dutch one, and `?lang=en` a duplicate that points back at the bare URL.
     $locale = app()->getLocale();
-    $requestedLang = \App\Http\Middleware\MarketingLocale::requested(request());
-    $langQuery = $requestedLang === null ? [] : ['lang' => $requestedLang];
-    $canonical = $locale === 'nl' ? route('privacy', ['lang' => 'nl']) : route('privacy');
+    $canonical = \App\Support\MarketingUrl::current();
     // The Android app shows this page without the menu and the footer: Google
     // Play does not allow a link from the app to our own prices.
     $inApp = request()->query('view') === 'app';
-    $pageQuery = $inApp ? [...$langQuery, 'view' => 'app'] : $langQuery;
+    // The objection form reads these to come back to this page, not the English one.
+    $pageQuery = [...($locale === 'nl' ? ['lang' => 'nl'] : []), ...($inApp ? ['view' => 'app'] : [])];
     $contactEmail = config('site.contact_email');
     $operator = config('site.operator');
     $updated = config('site.privacy_updated_at');
@@ -27,9 +23,7 @@
             'description' => $description,
             'canonical' => $canonical,
         ])
-        <link rel="alternate" hreflang="en" href="{{ route('privacy') }}">
-        <link rel="alternate" hreflang="nl" href="{{ route('privacy', ['lang' => 'nl']) }}">
-        <link rel="alternate" hreflang="x-default" href="{{ route('privacy') }}">
+        <x-marketing-alternates />
         {{ \App\Support\JsonLd::script(\App\Support\StructuredData::privacy($canonical, $description)) }}
     </head>
     <body class="min-h-dvh bg-linear-to-br from-canvas via-canvas to-soft-blush bg-fixed text-ink antialiased">
@@ -189,7 +183,7 @@
 
             @unless ($inApp)
                 <footer class="mx-auto w-full max-w-app px-6 pb-10 lg:px-8">
-                    <x-marketing-footer-links :lang-query="$langQuery" :contact-email="$contactEmail" :home="true" />
+                    <x-marketing-footer-links :contact-email="$contactEmail" :home="true" />
                 </footer>
             @endunless
         </div>

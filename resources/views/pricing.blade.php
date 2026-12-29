@@ -1,9 +1,6 @@
 @php
-    // Marketing locale: `?lang=nl|en` only, English otherwise (MarketingLocale).
     $locale = app()->getLocale();
-    $requestedLang = \App\Http\Middleware\MarketingLocale::requested(request());
-    $langQuery = $requestedLang === null ? [] : ['lang' => $requestedLang];
-    $canonical = $locale === 'nl' ? route('pricing', ['lang' => 'nl']) : route('pricing');
+    $canonical = \App\Support\MarketingUrl::current();
     $free = \App\Billing\Entitlements::of(\App\Billing\Plan::Free);
     $pro = \App\Billing\Entitlements::of(\App\Billing\Plan::Pro);
     // A former subscriber gets no second trial, so the page must not promise one.
@@ -42,9 +39,7 @@
             'description' => $description,
             'canonical' => $canonical,
         ])
-        <link rel="alternate" hreflang="en" href="{{ route('pricing') }}">
-        <link rel="alternate" hreflang="nl" href="{{ route('pricing', ['lang' => 'nl']) }}">
-        <link rel="alternate" hreflang="x-default" href="{{ route('pricing') }}">
+        <x-marketing-alternates />
         {{ \App\Support\JsonLd::script(\App\Support\StructuredData::pricing($description)) }}
     </head>
     <body class="min-h-dvh bg-linear-to-br from-canvas via-canvas to-soft-blush bg-fixed text-ink antialiased">
@@ -81,7 +76,7 @@
             </main>
 
             <footer class="mx-auto w-full max-w-app px-6 pb-10 lg:px-8">
-                <x-marketing-footer-links :lang-query="$langQuery" :contact-email="config('site.contact_email')" :home="true" />
+                <x-marketing-footer-links :contact-email="config('site.contact_email')" :home="true" />
             </footer>
         </div>
 

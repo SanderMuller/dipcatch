@@ -17,6 +17,7 @@ use App\Models\PlaySubscription;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\Google\GoogleApiFailed;
+use App\Support\MarketingUrl;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -116,7 +117,7 @@ test('the pricing page marks only Free as the plan while Google Play holds or pa
     $user = User::factory()->create();
     PlaySubscription::factory()->for($user)->onHold()->create(['state' => $state]);
 
-    $page = $this->actingAs($user)->get(route('pricing', ['lang' => $lang]))->assertOk();
+    $page = $this->actingAs($user)->get(MarketingUrl::to('pricing', locale: $lang))->assertOk();
     $plans = new Crawler((string) $page->getContent())->filter('thead th[scope=col]');
 
     expect($plans->eq(0)->text())->toContain($yourPlan)

@@ -42,22 +42,29 @@ final class ObjectionController
     }
 
     /**
-     * Back to the return route on this host. The query values named in
+     * Back to the return route on this host, or to the one configured for the
+     * posted `lang`. It goes there directly: the status is flashed for one
+     * request, so a second redirect would lose it. The query values named in
      * `analytics.objection_keep_query` are kept when they are plain short
-     * strings, so the page comes back in the language it was shown in.
+     * strings.
      */
     private function back(Request $request, string $status): RedirectResponse
     {
         $keys = array_values(array_filter(config()->array('analytics.objection_keep_query', []), is_string(...)));
 
         try {
-            $query = $request->validate(array_fill_keys($keys, FluentRule::string()->nullable()->alphaDash()->max(20)));
+            $query = $request->validate(array_fill_keys(['lang', ...$keys], FluentRule::string()->nullable()->alphaDash()->max(20)));
         } catch (ValidationException) {
             $query = [];
         }
 
+        $routes = config()->array('analytics.objection_return_routes_by_lang', []);
+        $lang = $query['lang'] ?? null;
+        $route = is_string($lang) ? $routes[$lang] ?? null : null;
+        unset($query['lang']);
+
         return redirect()
-            ->to(route(config()->string('analytics.objection_return_route'), $query, absolute: false) . '#count-visits')
+            ->to(route(is_string($route) ? $route : config()->string('analytics.objection_return_route'), $query, absolute: false) . '#count-visits')
             ->with(self::STATUS, $status);
     }
 

@@ -7,6 +7,7 @@ use App\Enums\ProbeFailure;
 use App\Enums\ShopKind;
 use App\Models\Shop;
 use App\Models\User;
+use App\Support\MarketingUrl;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Lang;
 use PHPUnit\Framework\Assert;
@@ -24,34 +25,34 @@ test('the Dutch marketing pages render no untranslated string', function (): voi
         config()->set('site.contact_email', 'hello@example.test');
 
         // Guests and members see different copy, so drive both.
-        $this->get(route('home', ['lang' => 'nl']))->assertOk();
-        $this->get(route('privacy', ['lang' => 'nl']))->assertOk();
-        $this->get(route('pricing', ['lang' => 'nl']))->assertOk();
-        $this->get(route('shops', ['lang' => 'nl']))->assertOk();
-        $this->get(route('support', ['lang' => 'nl']))->assertOk();
-        $this->get(route('terms', ['lang' => 'nl']))->assertOk();
+        $this->get(route('nl.home'))->assertOk();
+        $this->get(route('nl.privacy'))->assertOk();
+        $this->get(route('nl.pricing'))->assertOk();
+        $this->get(route('nl.shops'))->assertOk();
+        $this->get(route('nl.support'))->assertOk();
+        $this->get(route('nl.terms'))->assertOk();
 
         // Slugs from config, not UseCases::all(): building the objects here
         // evaluates their __() copy while the locale is still English, and the
         // handler above would report every one of those keys as missing.
         foreach (array_keys(Config::array('site.use_cases')) as $slug) {
-            $this->get(route('use-case', ['slug' => $slug, 'lang' => 'nl']))->assertOk();
+            $this->get(MarketingUrl::to('use-case', ['slug' => $slug], 'nl'))->assertOk();
         }
 
         $this->actingAs(User::factory()->create());
 
-        $this->get(route('home', ['lang' => 'nl']))->assertOk();
-        $this->get(route('privacy', ['lang' => 'nl']))->assertOk();
-        $this->get(route('pricing', ['lang' => 'nl']))->assertOk();
-        $this->get(route('shops', ['lang' => 'nl']))->assertOk();
-        $this->get(route('support', ['lang' => 'nl']))->assertOk();
-        $this->get(route('terms', ['lang' => 'nl']))->assertOk();
+        $this->get(route('nl.home'))->assertOk();
+        $this->get(route('nl.privacy'))->assertOk();
+        $this->get(route('nl.pricing'))->assertOk();
+        $this->get(route('nl.shops'))->assertOk();
+        $this->get(route('nl.support'))->assertOk();
+        $this->get(route('nl.terms'))->assertOk();
 
         // Slugs from config, not UseCases::all(): building the objects here
         // evaluates their __() copy while the locale is still English, and the
         // handler above would report every one of those keys as missing.
         foreach (array_keys(Config::array('site.use_cases')) as $slug) {
-            $this->get(route('use-case', ['slug' => $slug, 'lang' => 'nl']))->assertOk();
+            $this->get(MarketingUrl::to('use-case', ['slug' => $slug], 'nl'))->assertOk();
         }
     } finally {
         Lang::handleMissingKeysUsing(null);

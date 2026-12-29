@@ -14,6 +14,19 @@ use Illuminate\Support\Facades\Config;
  */
 final class UseCases
 {
+    /** The slug in the Dutch address, `/nl/prijsalert/{slug}`. A slug without one keeps its own. */
+    private const array DUTCH_SLUGS = [
+        'groceries' => 'boodschappen',
+        'pet-food' => 'dierenvoer',
+        'coffee' => 'koffie',
+        'filters' => 'filters',
+        'ask-your-assistant' => 'chatgpt-en-claude',
+        'beauty' => 'huidverzorging',
+        'electronics' => 'elektronica',
+        'toys' => 'speelgoed',
+        'diy' => 'gereedschap',
+    ];
+
     /**
      * @return list<UseCase>
      */
@@ -79,9 +92,30 @@ final class UseCases
      * every request, and building the copy there would evaluate forty `__()`
      * lookups before the locale middleware has even run.
      */
-    public static function slugPattern(): string
+    public static function slugPattern(string $locale = 'en'): string
     {
-        return implode('|', array_map(static fn (string $slug): string => preg_quote($slug, '/'), self::slugs()));
+        return implode('|', array_map(
+            static fn (string $slug): string => preg_quote(self::localSlug($slug, $locale), '/'),
+            self::slugs(),
+        ));
+    }
+
+    /**
+     * The slug as the address in this language spells it.
+     */
+    public static function localSlug(string $slug, string $locale): string
+    {
+        return $locale === 'nl' ? self::DUTCH_SLUGS[$slug] ?? $slug : $slug;
+    }
+
+    /**
+     * The slug the rest of the app knows a page by, from either spelling.
+     */
+    public static function fromLocalSlug(string $slug): string
+    {
+        $known = array_search($slug, self::DUTCH_SLUGS, strict: true);
+
+        return is_string($known) ? $known : $slug;
     }
 
     /**
@@ -116,7 +150,7 @@ final class UseCases
                 'heading' => __('Price alerts for pet food'),
                 'label' => __('pet food'),
                 'description' => __('Cat food, dog food and litter move in price by the sack. DipCatch follows them at Zooplus, Bitiba, Dierapotheker, Pets Place, Medpets, Welkoop, Pets at Home, bol.com, Amazon, Albert Heijn and Jumbo. It compares them per kilo.'),
-                'intro' => __('Pet food comes in big bags, and that is where the price per kilo stops being obvious. A 10 kg sack is not automatically cheaper than two 4 kg sacks, and the order changes as soon as one shop runs an offer. DipCatch does that sum every few hours, so you do not have to do it in the aisle.'),
+                'intro' => __('Pet food comes in big bags, and that is where the price per kilo stops being obvious. A 10 kg sack is not automatically cheaper than two 4 kg sacks, and the order changes as soon as one shop runs an offer. DipCatch does that sum at every price check, so you do not have to do it in the aisle.'),
                 'example' => __('A 10 kg sack of dry cat food is €44.99 at zooplus.nl and €39.95 at bol.com. Per kilo that is €4.50 against €4.00, so the same food costs 11 percent less at the second shop. Pick €38 as your price and you hear about it when either one gets there.'),
                 'tips' => [
                     __('Follow the big sack and the small bag as two products. Then compare them per kilo instead of guessing which one is better value.'),
@@ -174,9 +208,9 @@ final class UseCases
                 ],
             ],
             'ask-your-assistant' => [
-                'heading' => __('Set up price tracking by asking ChatGPT or Claude'),
+                'heading' => __('Set price alerts from ChatGPT or Claude'),
                 'label' => __('anything you describe to ChatGPT or Claude'),
-                'description' => __('Connect DipCatch to Claude or ChatGPT and add a product by describing it. Say what you buy, where you buy it now, and the price you want to pay.'),
+                'description' => __('Connect DipCatch to Claude or ChatGPT through its MCP server and set a price alert by describing the product. Say what you buy, where you buy it now, and the price you want to pay.'),
                 'intro' => __('Adding a product by hand means a tab for every shop and a link copied from each one. If Claude or ChatGPT is already open, ask there. Connect DipCatch once and the assistant finds the pages and adds them for you.'),
                 'example' => __('You type one message. Something like: follow this cat food, I buy it at zooplus.nl and bol.com, find two more shops, and tell me when it is under €40. The assistant finds the pages, and DipCatch reads each one back with the name, the price and the pack size. Nothing is saved until you say yes.'),
                 'tips' => [
@@ -186,6 +220,7 @@ final class UseCases
                 ],
                 'faq' => [
                     ['q' => __('Which assistants can I use?'), 'a' => __('Claude, and ChatGPT once DipCatch is in its plugin directory. The Connections page in your account shows which of the two is ready, and its Claude button opens Claude with DipCatch already filled in. Another assistant that can connect to outside tools can use the address on that page.')],
+                    ['q' => __('Does DipCatch have an MCP server?'), 'a' => __('Yes, at :url. MCP is how assistants like Claude and ChatGPT connect to other services. Add that address as a connector in your assistant, sign in with your DipCatch account and allow access. It works on the free plan too.', ['url' => url('/mcp')])],
                     ['q' => __('Can the assistant find the shops itself?'), 'a' => __('It finds the product pages with whatever browsing it has, then hands each link over. DipCatch does not search the web: it takes a link, fetches that page and reports what it read. For Dutch supermarkets the product page in DipCatch suggests other chains that look like the same pack as well.')],
                     ['q' => __('What can I ask it to do?'), 'a' => __('It can list your products, look one up and show how a price moved. It can follow a new product, add or remove a shop, and ask for a fresh check. It can set your price, rename a product, file it under a category, pick its picture or stop following it. If DipCatch cannot read a shop page, the assistant can keep it as a plain link, and DipCatch tries that page again every week. The assistant only sees your own account.')],
                     ['q' => __('Can it change things without asking me?'), 'a' => __('Yes. It can change your alert, rename a product and remove a shop without checking with you first. DipCatch tells it to ask you before it deletes a product, but the assistant has to follow that itself. So connect one you trust, and disconnect it on the Connections page when you are done. Adding a shop takes two steps. The first saves nothing and shows you what DipCatch read from the page.')],

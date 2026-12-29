@@ -6,7 +6,7 @@ Try it at [dipcatch.eu](https://dipcatch.eu/).
 
 ## What it does
 
-- Public homepage at `/` pitches the product and collects wait-list emails (table: `waitlist_signups`, IP-rate-limited 5/hr).
+- Public homepage at `/` pitches the product in English, with the Dutch version at `/nl`. Every marketing page has both; `App\Support\MarketingUrl` builds the addresses.
 - User creates a product and attaches one or more shop URLs to it. The probe step auto-extracts price/title/image from the page (host-specific adapter → JSON-LD → microdata → OpenGraph → generic), or accepts user CSS selectors when extraction can't find a price.
 - App re-fetches each active shop on a schedule; the cheapest live shop sets the product's headline price.
 - When the cheapest price drops more than `X` (absolute or %) below a reference price, user gets a notification.

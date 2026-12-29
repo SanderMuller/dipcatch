@@ -2,6 +2,7 @@
 
 use App\PriceAdapters\Hosts\BolAdapter;
 use App\Support\Favicon;
+use App\Support\MarketingUrl;
 use App\Support\ShopPage;
 use App\Support\ShopPages;
 use App\Support\SupportedShops;
@@ -73,13 +74,13 @@ it('carries a canonical, both hreflang alternates and the FAQ graph', function (
     $content = (string) $this->get(route('shop', ['slug' => 'dirk-nl']))->assertOk()->getContent();
 
     expect($content)->toContain('<link rel="canonical" href="' . route('shop', ['slug' => 'dirk-nl']) . '">')
-        ->toContain('hreflang="nl" href="' . route('shop', ['slug' => 'dirk-nl', 'lang' => 'nl']))
+        ->toContain('hreflang="nl" href="' . MarketingUrl::to('shop', ['slug' => 'dirk-nl'], 'nl'))
         ->toContain('"@type":"FAQPage"')
         ->toContain('"@type":"BreadcrumbList"');
 });
 
 it('renders the Dutch page in Dutch', function (): void {
-    $this->get(route('shop', ['slug' => 'ah-nl', 'lang' => 'nl']))->assertOk()->assertSeeHtml('Prijsalarm voor Albert Heijn')->assertDontSeeHtml('Price alerts for Albert Heijn');
+    $this->get(MarketingUrl::to('shop', ['slug' => 'ah-nl'], 'nl'))->assertOk()->assertSeeHtml('Prijsalerts voor Albert Heijn')->assertDontSeeHtml('Price alerts for Albert Heijn');
 });
 
 it('says a shop page is not the only shop that works', function (): void {
@@ -103,9 +104,9 @@ test('the old poiesz address redirects to the corrected one', function (): void 
     $this->get('/shops/poiesz-supermarkten-nl')->assertOk()->assertSee('Poiesz');
 });
 
-test('the poiesz redirect keeps the language query', function (): void {
+test('the poiesz redirect goes straight to the language asked for', function (): void {
     $this->get('/shops/poiesz-nl?lang=nl')
-        ->assertRedirect('/shops/poiesz-supermarkten-nl?lang=nl');
+        ->assertRedirect('/nl/winkels/poiesz-supermarkten-nl');
 });
 
 /**
@@ -315,7 +316,7 @@ it('lists the shops it cannot read below the supported ones, without a page of t
     }
 
     $this->get('/shops/etos-nl')->assertRedirect(route('shops'))->assertStatus(301);
-    $this->get('/shops/walmart-com?lang=nl')->assertRedirect(route('shops', ['lang' => 'nl']));
+    $this->get('/shops/walmart-com?lang=nl')->assertRedirect(route('nl.shops'));
     expect(array_column(SupportedShops::rows(), 'host'))->not->toContain('etos.nl')->not->toContain('walmart.com');
 });
 

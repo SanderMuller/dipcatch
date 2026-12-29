@@ -82,9 +82,9 @@ test('the sitemap lists both representations of every marketing page', function 
     // plus one per use-case page and one per shop, each in two locales.
     expect($matches[1])->toHaveCount((6 + count(UseCases::all()) + count(ShopPages::all())) * 2)
         ->and($matches[1])->toContain(route('home'))
-        ->and($matches[1])->toContain(route('home', ['lang' => 'nl']))
+        ->and($matches[1])->toContain(route('nl.home'))
         ->and($matches[1])->toContain(route('pricing'))
-        ->and($matches[1])->toContain(route('privacy', ['lang' => 'nl']))
+        ->and($matches[1])->toContain(route('nl.privacy'))
         ->and($matches[1])->toContain(route('shops'))
         ->and($matches[1])->toContain(route('shop', ['slug' => 'ah-nl']));
 
@@ -110,7 +110,7 @@ test('the sitemap repeats the hreflang alternates the pages themselves publish',
 
     expect($content)
         ->toContain('hreflang="en" href="' . route('home') . '"')
-        ->toContain('hreflang="nl" href="' . route('home', ['lang' => 'nl']) . '"')
+        ->toContain('hreflang="nl" href="' . route('nl.home') . '"')
         ->toContain('hreflang="x-default" href="' . route('home') . '"');
 });
 

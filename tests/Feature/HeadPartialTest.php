@@ -81,7 +81,7 @@ test('the app shell emits no social card of its own', function (): void {
 });
 
 test('the Dutch homepage names its own locale and the alternate', function (): void {
-    $this->get(route('home', ['lang' => 'nl']))->assertOk()->assertSeeHtml('<meta property="og:locale" content="nl_NL">')->assertSeeHtml('<meta property="og:locale:alternate" content="en_US">');
+    $this->get(route('nl.home'))->assertOk()->assertSeeHtml('<meta property="og:locale" content="nl_NL">')->assertSeeHtml('<meta property="og:locale:alternate" content="en_US">');
 });
 
 test('the English homepage names its own locale and the alternate', function (): void {

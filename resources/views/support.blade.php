@@ -1,9 +1,6 @@
 @php
-    // Marketing locale: `?lang=nl|en` only, English otherwise (MarketingLocale).
     $locale = app()->getLocale();
-    $requestedLang = \App\Http\Middleware\MarketingLocale::requested(request());
-    $langQuery = $requestedLang === null ? [] : ['lang' => $requestedLang];
-    $canonical = $locale === 'nl' ? route('support', ['lang' => 'nl']) : route('support');
+    $canonical = \App\Support\MarketingUrl::current();
     $contactEmail = config('site.contact_email');
     $trialDays = \App\Billing\ProPrice::trialDays();
     $description = __('How to reach DipCatch, what to send with a question, and where to change or cancel a subscription.');
@@ -16,9 +13,7 @@
             'description' => $description,
             'canonical' => $canonical,
         ])
-        <link rel="alternate" hreflang="en" href="{{ route('support') }}">
-        <link rel="alternate" hreflang="nl" href="{{ route('support', ['lang' => 'nl']) }}">
-        <link rel="alternate" hreflang="x-default" href="{{ route('support') }}">
+        <x-marketing-alternates />
         {{ \App\Support\JsonLd::script(\App\Support\StructuredData::support($canonical, $description)) }}
     </head>
     <body class="min-h-dvh bg-linear-to-br from-canvas via-canvas to-soft-blush bg-fixed text-ink antialiased">
@@ -91,14 +86,14 @@
                         <p class="mt-2">{{ __('Records of payments on the website stay for seven years, without your name, because Dutch tax law requires it.') }}</p>
                         <p class="mt-2">
                             {{ __('What we store and why is set out on the privacy page.') }}
-                            <a href="{{ route('privacy', $langQuery) }}" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Privacy') }}</a>
+                            <a href="{{ \App\Support\MarketingUrl::to('privacy') }}" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Privacy') }}</a>
                         </p>
                     </section>
                 </div>
             </main>
 
             <footer class="mx-auto w-full max-w-app px-6 pb-10 lg:px-8">
-                <x-marketing-footer-links :lang-query="$langQuery" :contact-email="$contactEmail" :home="true" />
+                <x-marketing-footer-links :contact-email="$contactEmail" :home="true" />
             </footer>
         </div>
 

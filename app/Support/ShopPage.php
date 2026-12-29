@@ -27,9 +27,12 @@ final readonly class ShopPage
         public array $useCases,
     ) {}
 
-    public function url(?string $lang = null): string
+    /**
+     * The address in the given language, or in the one being rendered.
+     */
+    public function url(?string $locale = null): string
     {
-        return route('shop', $lang === null ? ['slug' => $this->slug] : ['slug' => $this->slug, 'lang' => $lang]);
+        return MarketingUrl::to('shop', ['slug' => $this->slug], $locale);
     }
 
     public function favicon(): string

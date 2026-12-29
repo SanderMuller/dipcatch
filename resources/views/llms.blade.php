@@ -14,7 +14,7 @@ Site: {!! route('home') !!}
 @if (filled($contactEmail))
 Contact: {!! $contactEmail !!}
 @endif
-Languages: English (default), Dutch ({!! route('home', ['lang' => 'nl']) !!})
+Languages: English (default), Dutch ({!! \App\Support\MarketingUrl::to('home', locale: 'nl') !!})
 
 ## What it does
 
@@ -23,6 +23,7 @@ Languages: English (default), Dutch ({!! route('home', ['lang' => 'nl']) !!})
 - Compares pack sizes fairly by working out the price per kilo, litre or piece.
 - Re-checks each shop about every {!! $recheckIntervalHours !!} hours.
 - Alerts by daily email digest, in the app, or browser push.
+- Works from an assistant: a remote MCP server at {!! url('/mcp') !!} lets Claude, or another assistant that can connect to outside tools, add products, compare shops and set price alerts after you sign in. Works on Free and Pro.
 - Gives every product an optional public page with the price per shop and a 90-day chart.
 
 ## Plans

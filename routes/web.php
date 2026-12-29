@@ -30,6 +30,7 @@ use App\Livewire\Products\ProductShow;
 use App\Livewire\ShoppingList\ShoppingListPage;
 use App\Livewire\Stats\StatsPage;
 use App\Livewire\Support\SupportPage;
+use App\Support\MarketingUrl;
 use App\Support\ShopPages;
 use App\Support\UseCases;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
@@ -84,8 +85,8 @@ Route::view('terms-of-service', 'terms')->middleware(MarketingLocale::class)->na
 
 // `/privacy-policy` is the address given to Stripe and to anyone who guessed
 // the conventional path. One canonical page, so it redirects rather than
-// rendering a second copy. The locale query rides along.
-Route::get('privacy-policy', fn (): RedirectResponse => redirect()->route('privacy', request()->query(), 301))
+// rendering a second copy, in the language an old `?lang=` link asks for.
+Route::get('privacy-policy', fn (Request $request): RedirectResponse => redirect()->to(MarketingUrl::withoutLangQuery($request, 'privacy'), 301))
     ->name('privacy-policy');
 
 // The browser extension's store page, so every link to it names one route.
@@ -94,11 +95,7 @@ Route::redirect('extension/chrome', 'https://chromewebstore.google.com/detail/di
 
 Route::view('pricing', 'pricing')->middleware(MarketingLocale::class)->name('pricing');
 
-// One landing page per repeat-purchase category. The slug is constrained to
-// the configured set so an unknown one 404s in the router, and the page never
-// renders empty.
-// One page per supported shop, plus the hub. Both carry the same locale
-// middleware as the other marketing pages, so `?lang=nl` works everywhere.
+// One page per supported shop, plus the hub.
 Route::get('shops', [ShopPageController::class, 'index'])
     ->middleware(MarketingLocale::class)
     ->name('shops');
@@ -112,9 +109,8 @@ Route::get('shops/{slug}', [ShopPageController::class, 'show'])
 // — a domain the chain does not use — to the one its webshop and its adapter
 // actually answer on. The old address was in the sitemap, so it redirects
 // rather than 404s.
-Route::get('shops/poiesz-nl', fn (): RedirectResponse => redirect()->route(
-    'shop',
-    ['slug' => 'poiesz-supermarkten-nl'] + request()->query(),
+Route::get('shops/poiesz-nl', fn (Request $request): RedirectResponse => redirect()->to(
+    MarketingUrl::withoutLangQuery($request, 'shop', ['slug' => 'poiesz-supermarkten-nl']),
     301,
 ))->name('shop.poiesz-legacy');
 
@@ -122,14 +118,31 @@ Route::get('shops/poiesz-nl', fn (): RedirectResponse => redirect()->route(
 // addresses were in the sitemap, so they point at the shops page, which now
 // lists both under the shops that block us.
 foreach (['etos-nl', 'walmart-com'] as $blockedSlug) {
-    Route::get("shops/{$blockedSlug}", fn (): RedirectResponse => redirect()->route('shops', request()->query(), 301))
+    Route::get("shops/{$blockedSlug}", fn (Request $request): RedirectResponse => redirect()->to(MarketingUrl::withoutLangQuery($request, 'shops'), 301))
         ->name("shop.blocked-legacy.{$blockedSlug}");
 }
 
+// One landing page per repeat-purchase category. The slug is constrained to
+// the configured set so an unknown one 404s in the router, and the page never
+// renders empty.
 Route::get('price-alerts/{slug}', UseCasePageController::class)
     ->where('slug', UseCases::slugPattern())
     ->middleware(MarketingLocale::class)
     ->name('use-case');
+
+// The same pages in Dutch, each under the name of its English route behind
+// `nl.`. MarketingUrl relies on that to find one from the other, so a new
+// marketing page needs a route here too.
+Route::prefix('nl')->name('nl.')->middleware(MarketingLocale::class . ':nl')->group(function (): void {
+    Route::view('/', 'welcome')->name('home');
+    Route::view('prijzen', 'pricing')->name('pricing');
+    Route::view('privacy', 'privacy')->name('privacy');
+    Route::view('voorwaarden', 'terms')->name('terms');
+    Route::view('support', 'support')->name('support');
+    Route::get('winkels', [ShopPageController::class, 'index'])->name('shops');
+    Route::get('winkels/{slug}', [ShopPageController::class, 'show'])->where('slug', ShopPages::slugPattern())->name('shop');
+    Route::get('prijsalert/{slug}', UseCasePageController::class)->where('slug', UseCases::slugPattern('nl'))->name('use-case');
+});
 
 // Crawler-facing endpoints. Both drop the session middleware so the response
 // carries no Set-Cookie: Cloudflare will not cache a response that sets one,
