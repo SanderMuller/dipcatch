@@ -11,6 +11,7 @@ use App\Services\TypeSafe\TypeSafeClient;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Livewire\Component;
 
@@ -22,6 +23,9 @@ use Livewire\Component;
 final class DashboardCategorySuggestions extends Component
 {
     private const int SHOWN = 3;
+
+    /** @var array<string, string> The items of the category menu, by locale: see {@see categoryMenu()}. */
+    private static array $categoryMenus = [];
 
     /** @var array<string, string> Why "Suggest a category" found nothing, by product id. */
     public array $suggestionMessages = [];
@@ -85,10 +89,19 @@ final class DashboardCategorySuggestions extends Component
         return view('livewire.dashboard-category-suggestions', [
             'products' => $ready->take(self::SHOWN),
             'hasMore' => $ready->count() > self::SHOWN,
-            'categoryGroups' => ProductCategory::grouped(),
+            'categoryMenu' => self::categoryMenu(),
             'noCategoryFilter' => ProductList::NO_CATEGORY,
             'canSuggest' => $this->canSuggest(),
         ]);
+    }
+
+    /**
+     * Kept for the life of the process: the menu is the same for everyone, and
+     * its fifty-odd items took most of this card's time.
+     */
+    private static function categoryMenu(): HtmlString
+    {
+        return new HtmlString(self::$categoryMenus[app()->getLocale()] ??= view('partials.category-menu', ['categoryGroups' => ProductCategory::grouped()])->render());
     }
 
     private function canSuggest(): bool
