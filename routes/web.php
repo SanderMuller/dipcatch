@@ -10,6 +10,7 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LlmsTxtController;
 use App\Http\Controllers\NameSearchPhotoController;
 use App\Http\Controllers\OpenaiAppsChallengeController;
+use App\Http\Controllers\ProductCardDetailsController;
 use App\Http\Controllers\ProductMarkdownController;
 use App\Http\Controllers\PublicProductController;
 use App\Http\Controllers\PushSubscriptionController;
@@ -284,6 +285,8 @@ Route::prefix('app')
         // also matches `<uuid>.md`, and the markdown route below is never reached.
         Route::livewire('products/{product}', ProductShow::class)->whereUuid('product')->name('products.show');
         Route::get('products/{product}.md', ProductMarkdownController::class)->whereUuid('product')->name('products.markdown');
+        // The hover panel of a product card, loaded when it opens.
+        Route::get('products/{product}/card-details', ProductCardDetailsController::class)->whereUuid('product')->name('products.card-details');
         Route::livewire('products/{product}/edit', EditProduct::class)->whereUuid('product')->name('products.edit');
         Route::livewire('billing', BillingPage::class)->name('billing');
         Route::livewire('pro', ProPage::class)->name('pro');

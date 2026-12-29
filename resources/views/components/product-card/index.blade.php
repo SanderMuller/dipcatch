@@ -22,8 +22,10 @@
 {{-- Hover shows the fuller story: the discount in full and every shop, on the
      list and on the dashboard alike. A visual extra: the card states its
      discount itself and the product page holds the rest, so the panel stays
-     hidden from screen readers. `contents`, so the wrapper adds no box and the
-     card keeps its grid height. --}}
+     hidden from screen readers. It holds a row per shop, so the page carries
+     only its address: `resources/js/card-details.js` loads it when it opens.
+     `contents`, so the wrapper adds no box and the card keeps its grid
+     height. --}}
 <flux:tooltip position="right" align="start" class="contents">
 <article data-test="product-card" {{ $attributes->class([
     'group relative flex h-full flex-col overflow-hidden rounded-2xl transition',
@@ -177,7 +179,5 @@
     </div>
 </article>
 
-<flux:tooltip.content class="rounded-xl! bg-white! p-4! shadow-lg ring-1 ring-zinc-950/10 dark:border-0! dark:bg-zinc-900! dark:shadow-none dark:ring-white/10">
-    <x-product-card.details :product="$product" :headline="$headline" />
-</flux:tooltip.content>
+<flux:tooltip.content class="rounded-xl! bg-white! p-4! shadow-lg ring-1 ring-zinc-950/10 dark:border-0! dark:bg-zinc-900! dark:shadow-none dark:ring-white/10 not-data-loaded:invisible" wire:ignore data-card-details="{{ route('app.products.card-details', $product) }}" />
 </flux:tooltip>
