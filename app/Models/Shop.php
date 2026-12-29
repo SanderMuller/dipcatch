@@ -80,6 +80,16 @@ final class Shop extends Model
     use HasFactory, HasUuids;
 
     /**
+     * Always false, as `HasUuids` answers too, but without building an array:
+     * Eloquent asks this on every attribute read, tens of thousands of times
+     * on a page with many products.
+     */
+    public function getIncrementing(): bool
+    {
+        return false;
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

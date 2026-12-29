@@ -45,7 +45,7 @@ final readonly class HeadlinePrice
         $packs ??= $product->comparablePacks();
         $eligible = $product->eligibleShops();
         $bestValue = $packs->hasComparisonUnit() ? $packs->cheapestPerUnit($eligible) : null;
-        $lowest = $product->lowestOutlayShop();
+        $lowest = Product::lowestOutlayAmong($eligible);
         $currency = (string) $product->currency;
         $fallbackPrice = $product->cheapest_price === null ? null : (string) $product->cheapest_price;
 
@@ -73,6 +73,24 @@ final readonly class HeadlinePrice
             currency: $currency,
             eligible: $eligible,
         );
+    }
+
+    /**
+     * One headline per product, keyed by product id, for a page that needs
+     * them in more than one place. Resolving the packs is the costly part.
+     *
+     * @param  iterable<Product>  $products  with their shops loaded
+     * @return array<string, self>
+     */
+    public static function forProducts(iterable $products): array
+    {
+        $headlines = [];
+
+        foreach ($products as $product) {
+            $headlines[$product->id] = self::of($product);
+        }
+
+        return $headlines;
     }
 
     /**

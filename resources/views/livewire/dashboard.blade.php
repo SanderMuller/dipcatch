@@ -103,7 +103,7 @@
                         <x-product-card.grid :columns="0" class="@3xl:grid-cols-3">
                             @foreach ($atAlert as $product)
                                 <li class="min-w-0" wire:key="alert-{{ $product->id }}">
-                                    <x-product-card :product="$product" :verdict="$verdicts[$product->id] ?? null" :compare="false" />
+                                    <x-product-card :product="$product" :verdict="$verdicts[$product->id] ?? null" :headline="$headlines[$product->id] ?? null" :compare="false" />
                                 </li>
                             @endforeach
                         </x-product-card.grid>
@@ -134,7 +134,7 @@
                             <x-product-card.grid :columns="0" class="@3xl:grid-cols-3">
                                 @foreach ($dropCards as $product)
                                     <li class="min-w-0" wire:key="drop-{{ $product->id }}">
-                                        <x-product-card :product="$product" :verdict="$verdicts[$product->id] ?? null" :compare="false">
+                                        <x-product-card :product="$product" :verdict="$verdicts[$product->id] ?? null" :headline="$headlines[$product->id] ?? null" :compare="false">
                                             @if ($product->last_notified_at)
                                                 <flux:text size="sm" class="text-zinc-500 dark:text-zinc-400">
                                                     {{ __('Dropped :ago', ['ago' => $product->last_notified_at->diffForHumans()]) }}

@@ -53,14 +53,15 @@ final class PriceVerdicts
      * gets none. The products need their shops loaded.
      *
      * @param  iterable<Product>  $products
+     * @param  array<string, HeadlinePrice>  $headlines  already resolved, by product id: see {@see HeadlinePrice::forProducts()}
      * @return array<string, ShopPriceVerdict>
      */
-    public static function forProducts(iterable $products): array
+    public static function forProducts(iterable $products, array $headlines = []): array
     {
         $leaders = [];
 
         foreach ($products as $product) {
-            $shop = HeadlinePrice::of($product)->buyableShop();
+            $shop = ($headlines[$product->id] ?? HeadlinePrice::of($product))->buyableShop();
 
             if ($shop instanceof Shop) {
                 $leaders[$product->id] = $shop;

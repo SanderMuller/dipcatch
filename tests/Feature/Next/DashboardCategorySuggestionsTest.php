@@ -82,6 +82,29 @@ it('files a product under its suggestion, a chosen category, or none, as the per
     'no category' => ['leaveUncategorised', [], null],
 ]);
 
+it('gives each product a menu that files that product, with every category in it', function (): void {
+    $user = User::factory()->create();
+    $products = Product::factory()->for($user)->count(3)->create();
+
+    $this->actingAs($user);
+
+    $html = livewire(DashboardCategorySuggestions::class)->html();
+    $rows = array_slice(explode('data-test="uncategorised-product"', $html), 1);
+    $expected = array_map(static fn (ProductCategory $category): string => $category->value, array_merge(...array_values(ProductCategory::grouped())));
+
+    expect($rows)->toHaveCount(3);
+
+    foreach ($rows as $row) {
+        preg_match_all("/choose\\('([^']*)', '([^']*)'\\)/", $row, $choices);
+        $ids = array_values(array_unique($choices[1]));
+
+        expect($ids)->toHaveCount(1)
+            ->and($products->modelKeys())->toContain($ids[0])
+            ->and($row)->toContain("leaveUncategorised('{$ids[0]}')")
+            ->and($choices[2])->toBe($expected);
+    }
+});
+
 it('ignores an unknown category', function (): void {
     $user = User::factory()->create();
     $product = Product::factory()->for($user)->create();

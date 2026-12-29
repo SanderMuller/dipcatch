@@ -7,6 +7,10 @@
                 {{ __('With a category, you can filter your product list by it.') }}
             </flux:text>
 
+            {{-- Rendered once and filled in per product: the menu holds every category, and only the id differs. --}}
+            @php
+                $categoryMenu = view('partials.category-menu', ['categoryGroups' => $categoryGroups, 'productId' => 'PRODUCT_ID'])->render();
+            @endphp
             <ul role="list" class="mt-4 grid gap-3">
                 @foreach ($products as $product)
                     @php($suggested = $product->suggested_category)
@@ -43,15 +47,7 @@
                                 <flux:button size="sm" icon:trailing="chevron-down" data-test="uncategorised-choose">
                                     {{ $suggested === null ? __('Choose a category') : __('Something else') }}<span class="sr-only"> {{ __('for :product', ['product' => $product->title]) }}</span>
                                 </flux:button>
-                                <flux:menu>
-                                    @foreach ($categoryGroups as $departmentValue => $categories)
-                                        <flux:menu.submenu :heading="\App\Enums\ProductDepartment::from($departmentValue)->label()">
-                                            @foreach ($categories as $leaf)
-                                                <flux:menu.item wire:click="choose('{{ $product->id }}', '{{ $leaf->value }}')">{{ $leaf->label() }}</flux:menu.item>
-                                            @endforeach
-                                        </flux:menu.submenu>
-                                    @endforeach
-                                </flux:menu>
+                                {!! str_replace('PRODUCT_ID', $product->id, $categoryMenu) !!}
                             </flux:dropdown>
 
                             @if ($suggested === null && $canSuggest)

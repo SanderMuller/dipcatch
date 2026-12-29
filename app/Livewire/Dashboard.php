@@ -6,6 +6,7 @@ use App\Billing\PlanLimits;
 use App\Models\Product;
 use App\Models\User;
 use App\Support\DashboardDigest;
+use App\Support\HeadlinePrice;
 use App\Support\PriceVerdicts;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -25,6 +26,8 @@ final class Dashboard extends Component
         $atAlert = $this->atAlert();
         // Excluded in the query, not after it, so six cards still fill.
         $dropCards = $this->activeDrops(limit: 6, except: $atAlert->modelKeys());
+        $cards = [...$atAlert, ...$dropCards];
+        $headlines = HeadlinePrice::forProducts($cards);
         $watching = $this->watching();
         $digest = DashboardDigest::forUser($this->user());
 
@@ -33,7 +36,8 @@ final class Dashboard extends Component
             'activeDrops' => $activeDrops,
             'atAlert' => $atAlert,
             'dropCards' => $dropCards,
-            'verdicts' => PriceVerdicts::forProducts([...$atAlert, ...$dropCards]),
+            'headlines' => $headlines,
+            'verdicts' => PriceVerdicts::forProducts($cards, $headlines),
             'watching' => $watching,
             'needsSecondShop' => $this->needsSecondShop($watching),
             'canAddProduct' => app(PlanLimits::class)->canAddProduct($this->user()),

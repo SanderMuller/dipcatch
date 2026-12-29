@@ -31,7 +31,14 @@ final readonly class TrackingIdeaChecklist
     {
         $products = Product::query()
             ->where('user_id', $user->getKey())
-            ->get(['title', 'category', 'tracking_idea']);
+            ->get(['title', 'category', 'tracking_idea'])
+            // Read each attribute once per product, not once per idea: a cast runs on every read.
+            ->map(static fn (Product $product): array => [
+                'idea' => $product->tracking_idea,
+                'title' => (string) $product->title,
+                'category' => $product->category,
+            ])
+            ->all();
 
         $marks = $user->trackingIdeaMarks()
             ->get()
@@ -45,8 +52,8 @@ final readonly class TrackingIdeaChecklist
             // A tracked product outranks a hand mark: "not for me" beside a
             // product the person tracks would contradict itself.
             match (true) {
-                $products->contains(static fn (Product $product): bool => $product->tracking_idea === $idea
-                    || $idea->isTrackedBy((string) $product->title, $product->category)) => $tracked[] = $idea,
+                array_any($products, static fn (array $product): bool => $product['idea'] === $idea
+                    || $idea->isTrackedBy($product['title'], $product['category'])) => $tracked[] = $idea,
                 $mark === TrackingIdeaMarkState::Skipped => $skipped[] = $idea,
                 $mark === TrackingIdeaMarkState::Done => $done[] = $idea,
                 default => $open[] = $idea,
