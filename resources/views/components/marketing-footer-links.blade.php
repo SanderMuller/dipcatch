@@ -43,4 +43,6 @@
             @endif
         </nav>
     </div>
+
+    <p class="mt-3 text-center text-xs text-zinc-500 sm:text-start dark:text-zinc-400">{{ __('Built by Sander Muller, freelance Laravel developer at') }} <a href="https://www.scode.nl" class="underline hover:text-brand">Scode</a></p>
 </div>
