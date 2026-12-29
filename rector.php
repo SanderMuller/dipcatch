@@ -10,9 +10,9 @@ use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Pest\Rector\Rules\SimplifyToLiteralBooleanRector;
 use Pest\Rector\Rules\UseToStartWithRector;
+use Rector\CodeQuality\Rector\Catch_\ThrowWithPreviousExceptionRector;
 use Rector\CodeQuality\Rector\FuncCall\InlineIsAInstanceOfRector;
 use Rector\CodeQuality\Rector\If_\SimplifyIfReturnBoolRector;
-use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPublicMethodParameterRector;
 use Rector\DeadCode\Rector\Property\RemoveDefaultValueFromAssignedPropertyRector;
 use Rector\DeadCode\Rector\PropertyProperty\RemoveNullPropertyInitializationRector;
 use Rector\DeadCode\Rector\Stmt\RemoveUnreachableStatementRector;
@@ -27,7 +27,6 @@ use RectorLaravel\Rector\ArrayDimFetch\RequestVariablesToRequestFacadeRector;
 use RectorLaravel\Rector\ArrayDimFetch\ServerVariableToRequestFacadeRector;
 use RectorLaravel\Rector\Class_\TablePropertyToTableAttributeRector;
 use RectorLaravel\Rector\FuncCall\AppToResolveRector;
-use RectorLaravel\Rector\MethodCall\EloquentQueryToModelStaticMethodRector;
 use RectorLaravel\Rector\MethodCall\RedirectRouteToToRouteHelperRector;
 use RectorLaravel\Rector\StaticCall\CarbonToDateFacadeRector;
 use SanderMuller\FluentValidationRector\Rector\SimplifyRuleWrappersRector;
@@ -142,9 +141,6 @@ return Preset::app(typeDeclarationDocblocks: true)
             __DIR__ . '/routes',
             __DIR__ . '/config',
         ],
-        // This app starts every Eloquent query with `::query()`. The rule rewrites only
-        // some of those calls, so it leaves two styles next to each other.
-        EloquentQueryToModelStaticMethodRector::class,
         InlineIsAInstanceOfRector::class,
         RedirectRouteToToRouteHelperRector::class,
         // `assert($x instanceof Foo)` after a container `make()` is what narrows
@@ -159,15 +155,16 @@ return Preset::app(typeDeclarationDocblocks: true)
             __DIR__ . '/tests/*',
         ],
         RenameClassRector::class,
-        RemoveUnusedPublicMethodParameterRector::class => [
-            __DIR__ . '/app/Http/Controllers/*',
-            __DIR__ . '/app/Policies/*',
-        ],
         RequestVariablesToRequestFacadeRector::class => [
             __DIR__ . '/tests/*',
         ],
         ServerVariableToRequestFacadeRector::class => [
             __DIR__ . '/tests/*',
+        ],
+        // The caught message holds the URL, and so the purchase token. A chained
+        // exception carries that token into the logs and Sentry.
+        ThrowWithPreviousExceptionRector::class => [
+            __DIR__ . '/app/Billing/GooglePlay/PlayDeveloperApi.php',
         ],
         // `->not->toBe('')` also narrows the value to `non-empty-string` for
         // PHPStan. `->not->toBeEmpty()` does not, so a later `toStartWith()` on

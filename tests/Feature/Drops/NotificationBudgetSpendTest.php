@@ -126,7 +126,7 @@ test('a unit-price transaction that rolls back spends no slot', function (): voi
     // transaction, after the drop alert. A throw there rolls the
     // claim back, but the cache-backed limiter does not roll back with it.
     try {
-        DB::transaction(function () use ($product): void {
+        DB::transaction(function () use ($product): never {
             app(DetectUnitPriceTarget::class)($product);
 
             throw new RuntimeException('the caller failed after the claim landed');
@@ -188,7 +188,7 @@ test('a drop transaction that rolls back spends no slot', function (): void {
     // database. A caller that fails after the detector ran must not leave a
     // slot spent on an event row that no longer exists.
     try {
-        DB::transaction(function () use ($product, $checkId): void {
+        DB::transaction(function () use ($product, $checkId): never {
             app(DetectDrop::class)($product, $checkId);
 
             throw new RuntimeException('the caller failed after the event row was written');

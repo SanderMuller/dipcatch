@@ -435,7 +435,7 @@ test('a rolled-back check leaves the cached history in place', function (): void
     $shop = shopWithDailyPrices([...prices('2.00', 59), '1.80']);
     $before = verdictFor($shop);
 
-    expect(fn () => DB::transaction(function () use ($shop): void {
+    expect(fn () => DB::transaction(function () use ($shop): never {
         PriceCheck::factory()->for($shop)->create(['price' => '1.80', 'checked_at' => now(), 'seller' => 'New Seller BV']);
 
         throw new RuntimeException('Rolled back.');
