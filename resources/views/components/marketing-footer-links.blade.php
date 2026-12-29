@@ -30,7 +30,7 @@
 
     <div @class(['flex flex-col items-center justify-between gap-3 text-sm text-zinc-500 sm:flex-row dark:text-zinc-400', 'mt-6' => $useCases !== [] || $shops !== []])>
         <p>&copy; {{ date('Y') }} {{ config('app.name') }}</p>
-        <nav class="flex items-center gap-5" aria-label="{{ __('Footer') }}">
+        <nav class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:justify-end" aria-label="{{ __('Footer') }}">
             @if ($home)
                 <a href="{{ route('home', $langQuery) }}" class="hover:text-brand">{{ __('Back to the homepage') }}</a>
             @endif
