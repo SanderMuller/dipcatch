@@ -29,6 +29,13 @@ return [
 
     'entries' => [
         [
+            'date' => '2026-12-29',
+            'category' => 'feature',
+            'title' => 'The Dutch pages have Dutch addresses',
+            'body' => 'The Dutch pages on our website now have addresses of their own, such as dipcatch.eu/nl/prijzen. Links you saved or shared before still work.',
+            'link' => ['route' => 'nl.home', 'label' => 'Open the Dutch homepage'],
+        ],
+        [
             'date' => '2026-12-15',
             'category' => 'feature',
             'title' => 'DipCatch extension for Chrome',
