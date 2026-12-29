@@ -21,7 +21,7 @@ final readonly class ProductPresenter
         $cheapest = $product->cheapestShop;
         $bundle = $cheapest?->liveBundleOffer();
         $packs = $product->comparablePacks();
-        $bestValue = $product->bestValueShop();
+        $bestValue = $product->bestValueShop($packs);
         $headline = HeadlinePrice::of($product, $packs);
 
         return [
@@ -65,8 +65,8 @@ final readonly class ProductPresenter
             'unit_price_target' => self::decimal($product->unit_price_target),
             'unit_price_target_unit' => $product->unit_price_target === null ? null : ($product->unit_price_target_unit ?? $packs->unit()),
             'unit_price_target_shop_id' => $product->unit_price_target_shop_id,
-            'unit_price_target_effective' => self::decimal($product->effectiveUnitPriceTarget()),
-            'unit_price_target_suspended' => $product->isUnitTargetSuspended(),
+            'unit_price_target_effective' => self::decimal($product->effectiveUnitPriceTarget($packs)),
+            'unit_price_target_suspended' => $product->isUnitTargetSuspended($packs),
             // Whether the headline price can actually be bought. Without it a
             // caller has to cross-reference `is_cheapest` against each shop's
             // stock before it can say "cheapest is X" honestly.
@@ -134,7 +134,7 @@ final readonly class ProductPresenter
         // The same live answer the summary reports. Reading the stored column
         // here instead left every row flagged false while the header named a
         // winner, so one payload disagreed with itself.
-        $bestValueId = $product->bestValueShop()?->getKey();
+        $bestValueId = $product->bestValueShop($packs)?->getKey();
 
         foreach ($product->shops as $shop) {
             $pack = $packs->for($shop);

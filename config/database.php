@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Str;
 use Pdo\Mysql;
+use Pdo\Pgsql;
 
 return [
 
@@ -105,6 +106,12 @@ return [
             // A failed query would put its values, such as a push token, in
             // the log and in Sentry.
             'mask_bindings_in_exception_messages' => true,
+            // One round trip per query instead of three. PDO otherwise prepares,
+            // runs and drops a statement for every query, and Laravel never runs
+            // the same one twice. Values still travel apart from the SQL.
+            'options' => extension_loaded('pdo_pgsql') ? [
+                Pgsql::ATTR_DISABLE_PREPARES => true,
+            ] : [],
         ],
 
         'sqlsrv' => [
