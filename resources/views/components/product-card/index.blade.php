@@ -125,7 +125,9 @@
             {{-- Under a pack price, what it comes to per kilo, litre or piece.
                  A drop measured per unit states its old figure here, in its
                  own unit: its old pack price may be another pack's. --}}
-            @php($unitDrop = $product->activeDropPercent() > 0 ? $product->activeDrop() : null)
+            @php
+                $unitDrop = $product->activeDropPercent() > 0 ? $product->activeDrop() : null;
+            @endphp
             <flux:text size="sm" class="text-zinc-500 tabular-nums dark:text-zinc-400" data-test="card-unit-line">
                 {{ $unitLine }}@if ($unitDrop?->comparison_unit !== null && $unitDrop->comparison_unit === $headline->packs->unit() && $unitDrop->reference_unit_price !== null) · {{ __('was :price', ['price' => \App\Support\MoneyFormatter::unitPrice((string) $unitDrop->reference_unit_price, $unitDrop->currency) . ' ' . \App\Support\UnitWord::labelFor($unitDrop->comparison_unit)]) }}@endif
             </flux:text>
@@ -134,7 +136,9 @@
         {{-- The deal behind the figure, in the shop's words: a bundle, or a
              promotion window such as "Bonus until 27 Sep". The dashboard's deal
              box below states a bundle itself, so there the line covers the rest. --}}
-        @php($deal = ($compare || $headline->shop?->liveBundleOffer() === null) ? \App\Support\PromotionLabel::runningDeal($headline->shop) : null)
+        @php
+            $deal = ($compare || $headline->shop?->liveBundleOffer() === null) ? \App\Support\PromotionLabel::runningDeal($headline->shop) : null;
+        @endphp
         @if ($deal)
             <flux:text size="sm" class="mt-1 text-zinc-600 dark:text-zinc-300" data-test="card-deal">
                 <flux:badge size="sm" color="amber" class="me-1">{{ __('Deal') }}</flux:badge>{{ $deal }}
@@ -142,7 +146,9 @@
         @endif
 
         @if ($compare && ($lowest = $headline->lowestShop))
-            @php($lowestDeal = \App\Support\PromotionLabel::runningDeal($lowest))
+            @php
+                $lowestDeal = \App\Support\PromotionLabel::runningDeal($lowest);
+            @endphp
             <flux:text size="sm" class="mt-1 text-zinc-500 dark:text-zinc-400" data-test="lowest-price-note">
                 {{ __('Lowest price :line at :host', ['line' => \App\Support\PackLine::format($lowest->current_price === null ? null : (string) $lowest->current_price, $lowest->currency, $headline->packLine($lowest)?->size), 'host' => $lowest->displayName()]) }}@if ($lowestDeal) · <span class="text-zinc-600 dark:text-zinc-300">{{ $lowestDeal }}</span>@endif
             </flux:text>
@@ -160,7 +166,9 @@
                 @unless ($deal)
                     <x-shop-deal :shop="$headline->shop" :show-source="false" />
                 @endunless
-                @php($hasDeal = $headline->shop->liveBundleOffer() !== null || $headline->shop->promotionWindow() !== null)
+                @php
+                    $hasDeal = $headline->shop->liveBundleOffer() !== null || $headline->shop->promotionWindow() !== null;
+                @endphp
                 <div class="relative z-10 w-fit">
                     <x-shop-row-link :shop="$headline->shop" :deadline="! $hasDeal" />
                 </div>

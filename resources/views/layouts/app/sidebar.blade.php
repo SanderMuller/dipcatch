@@ -131,7 +131,9 @@
 
                     <x-appearance-toggle class="hidden sm:flex" />
 
-                    @php($proPitch = \App\Billing\ProPitch::for(auth()->user()))
+                    @php
+                        $proPitch = \App\Billing\ProPitch::for(auth()->user());
+                    @endphp
                     @if ($proPitch?->canBuy === true)
                         {{-- The one standing way to Pro for a free account: brand blue on the
                              amber bar, so it is findable without shouting. --}}
@@ -206,7 +208,9 @@
                     <a href="{{ route('app.support') }}" wire:navigate class="hover:text-zinc-900 dark:hover:text-zinc-100">{{ __('Support') }}</a>
                 </nav>
             </div>
-            @php($affiliateShops = \App\Support\AffiliateLink::shops())
+            @php
+                $affiliateShops = \App\Support\AffiliateLink::shops();
+            @endphp
             @if ($affiliateShops !== [])
                 @include('partials.affiliate-disclosure', ['shops' => $affiliateShops, 'class' => 'mt-3 text-center sm:text-start'])
             @endif

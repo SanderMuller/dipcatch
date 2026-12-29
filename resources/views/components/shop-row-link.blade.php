@@ -12,7 +12,9 @@
     off when a bundle label above this line already states it.
 --}}
 @if ($shop)
-    @php($window = $deadline ? \App\Support\PromotionLabel::short($shop) : null)
+    @php
+        $window = $deadline ? \App\Support\PromotionLabel::short($shop) : null;
+    @endphp
 
     {{-- A flex row, because the favicon markup is an inline-flex box whose
          baseline is the image's bottom edge: as inline text the deadline sat

@@ -9,22 +9,28 @@
 
     z-10 lifts each shop link above the card's stretched link.
 --}}
-@php($best = $headline->shop)
-@php($packs = $headline->packs)
-@php($perUnit = $headline->isPerUnit())
-@php($comparable = $headline->isComparable(...))
-@php($shops = $product->shops->sortBy(fn ($shop) => [
-    $shop->is($best) ? 0 : 1,
-    $comparable($shop) ? 0 : 1,
-    ($comparable($shop) ? $packs->unitPriceValueOf($shop) : null) ?? ($shop->current_price === null ? PHP_FLOAT_MAX : (float) $shop->current_price),
-]))
+@php
+    $best = $headline->shop;
+    $packs = $headline->packs;
+    $perUnit = $headline->isPerUnit();
+    $comparable = $headline->isComparable(...);
+    $shops = $product->shops->sortBy(fn ($shop) => [
+        $shop->is($best) ? 0 : 1,
+        $comparable($shop) ? 0 : 1,
+        ($comparable($shop) ? $packs->unitPriceValueOf($shop) : null) ?? ($shop->current_price === null ? PHP_FLOAT_MAX : (float) $shop->current_price),
+    ]);
+@endphp
 
 <ul {{ $attributes->class('@container space-y-1 text-sm') }}>
     @foreach ($shops->take($limit) as $shop)
         <li class="flex items-center justify-between gap-3">
-            @php($isBest = $shop->is($best))
+            @php
+                $isBest = $shop->is($best);
+            @endphp
             {{-- The bundle line above the shops already states the best shop's deadline. --}}
-            @php($window = $isBest && \App\Support\BundlePriceLabel::forShop($shop) !== null ? null : \App\Support\PromotionLabel::short($shop))
+            @php
+                $window = $isBest && \App\Support\BundlePriceLabel::forShop($shop) !== null ? null : \App\Support\PromotionLabel::short($shop);
+            @endphp
             {{-- Flex, as in x-shop-row-link: inline, the favicon's baseline pushed
                  the deadline below the host. --}}
             {{-- The host gives way before the prices do: it truncates, they never wrap. --}}

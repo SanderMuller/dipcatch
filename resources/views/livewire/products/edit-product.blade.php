@@ -90,7 +90,9 @@
         <flux:card class="mt-6">
             <flux:heading size="lg" level="2">{{ __('Alerts') }}</flux:heading>
 
-            @php($showsSuggestion = $alertCard !== null && ($alertCard['asksJev'] || $alertCard['suggestion']->unitTarget !== null))
+            @php
+                $showsSuggestion = $alertCard !== null && ($alertCard['asksJev'] || $alertCard['suggestion']->unitTarget !== null);
+            @endphp
             <div class="mt-4 min-w-0">
                 @if ($suspendedUnitTarget !== null)
                     {{-- One button that toggles in place, so keyboard focus stays on it. --}}

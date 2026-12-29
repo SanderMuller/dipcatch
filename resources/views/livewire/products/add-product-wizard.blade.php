@@ -188,7 +188,9 @@
                     </flux:callout>
                 @endif
 
-                @php($pageUrl = $this->previewPageUrl())
+                @php
+                    $pageUrl = $this->previewPageUrl();
+                @endphp
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-start">
                     <x-preview-page-image :images="$imageUrls" :href="$pageUrl" :host="$host" :name="'preview-photos-' . $this->getId()" />
                     <div class="min-w-0 flex-1">
@@ -219,7 +221,9 @@
                                 <flux:badge color="zinc" size="sm" class="ms-2">Stock unknown</flux:badge>
                             @endif
                         </div>
-                        @php($variantNote = is_string($snapshot['variant_note'] ?? null) ? $snapshot['variant_note'] : null)
+                        @php
+                            $variantNote = is_string($snapshot['variant_note'] ?? null) ? $snapshot['variant_note'] : null;
+                        @endphp
                         @if ($variantNote !== null)
                             {{-- Which of the page's variants this price belongs to. A
                                  page selling three flavours used to preview one price
@@ -319,7 +323,9 @@
                 {{ __('We track every price either way. Your alert only decides when we notify you.') }}
             </flux:text>
 
-            @php($showsSuggestion = $packChoices !== [] && ($asksJev || $suggestion->unitTarget !== null))
+            @php
+                $showsSuggestion = $packChoices !== [] && ($asksJev || $suggestion->unitTarget !== null);
+            @endphp
             <div class="min-w-0 max-w-2xl space-y-6">
                 <h3 class="sr-only">{{ __('Your price alert') }}</h3>
                 @if ($packChoices === [] && $pinnablePacks !== [])

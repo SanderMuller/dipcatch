@@ -2,7 +2,9 @@
 {{-- @var int $offset The index of the first row in the wizard's listed results. --}}
 <ul role="list" class="divide-y divide-zinc-200 rounded-xl ring-1 ring-zinc-200 dark:divide-white/10 dark:ring-white/10">
     @foreach ($rows as $row)
-        @php($photo = \App\Support\ImageUrl::safe($row['photoUrl']))
+        @php
+            $photo = \App\Support\ImageUrl::safe($row['photoUrl']);
+        @endphp
         <li>
             <button
                 type="button"

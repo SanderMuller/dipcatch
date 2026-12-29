@@ -6,5 +6,7 @@
     <p>, which the tooltip's own <div> would close. Flux ends the tooltip
     with a newline, so it cannot sit right before a full stop.
 --}}
-@php($name ??= \App\Support\ShopNames::label((string) $host))
+@php
+    $name ??= \App\Support\ShopNames::label((string) $host);
+@endphp
 @if ($name === $host){{ $slot }}@else<flux:tooltip :content="$host" class="inline-flex max-w-full min-w-0">{{ $slot }}</flux:tooltip>@endif

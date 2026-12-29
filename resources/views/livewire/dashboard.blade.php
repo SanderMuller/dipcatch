@@ -201,11 +201,13 @@
                     <flux:heading size="lg" level="2" class="font-semibold! tracking-tight">{{ __('Worth a look') }}</flux:heading>
                     <flux:text size="sm" class="mt-0.5 text-zinc-500 dark:text-zinc-400">{{ __('Deals about to stop, and products DipCatch cannot follow well.') }}</flux:text>
 
-                    @php($worthALook = [
-                        ...array_map(fn (array $row): array => ['key' => 'ending-' . $row['shop']->id, 'product' => $row['product'], 'icon' => 'clock', 'tone' => 'text-chart-line', 'note' => __('Deal at :shop ends :when', ['shop' => $row['shop']->displayName(), 'when' => $row['endsAt']->diffForHumans()]), 'addShop' => false], $digest->endingSoon),
-                        ...array_map(fn (array $row): array => ['key' => 'failing-' . $row['shop']->id, 'product' => $row['product'], 'icon' => 'exclamation-triangle', 'tone' => 'text-alert', 'note' => __('DipCatch cannot read :shop right now. The page may have moved.', ['shop' => $row['shop']->displayName()]), 'addShop' => false], $digest->failing),
-                        ...array_map(fn ($product): array => ['key' => 'single-' . $product->id, 'product' => $product, 'icon' => 'scale', 'tone' => 'text-zinc-500 dark:text-zinc-400', 'note' => __('Tracked at one shop only.'), 'addShop' => true], $digest->singleShop),
-                    ])
+                    @php
+                        $worthALook = [
+                            ...array_map(fn (array $row): array => ['key' => 'ending-' . $row['shop']->id, 'product' => $row['product'], 'icon' => 'clock', 'tone' => 'text-chart-line', 'note' => __('Deal at :shop ends :when', ['shop' => $row['shop']->displayName(), 'when' => $row['endsAt']->diffForHumans()]), 'addShop' => false], $digest->endingSoon),
+                            ...array_map(fn (array $row): array => ['key' => 'failing-' . $row['shop']->id, 'product' => $row['product'], 'icon' => 'exclamation-triangle', 'tone' => 'text-alert', 'note' => __('DipCatch cannot read :shop right now. The page may have moved.', ['shop' => $row['shop']->displayName()]), 'addShop' => false], $digest->failing),
+                            ...array_map(fn ($product): array => ['key' => 'single-' . $product->id, 'product' => $product, 'icon' => 'scale', 'tone' => 'text-zinc-500 dark:text-zinc-400', 'note' => __('Tracked at one shop only.'), 'addShop' => true], $digest->singleShop),
+                        ];
+                    @endphp
                     <ul role="list" class="mt-4 divide-y divide-ink/5 rounded-2xl bg-paper ring-1 ring-line dark:divide-white/10">
                         @foreach ($worthALook as $row)
                             <li class="relative flex items-center gap-3 px-4 py-2.5 hover:bg-canvas/60 dark:hover:bg-white/5" wire:key="list-{{ $row['key'] }}">

@@ -246,7 +246,9 @@
                                             @endif
                                         </div>
                                         <div class="w-full text-left sm:w-auto sm:text-right">
-                                            @php($shopUnitPrice = $packs->hasComparisonUnit() && $shop->notAConsumerPriceReason() === null ? $packs->unitPriceOf($shop) : null)
+                                            @php
+                                                $shopUnitPrice = $packs->hasComparisonUnit() && $shop->notAConsumerPriceReason() === null ? $packs->unitPriceOf($shop) : null;
+                                            @endphp
                                             <div class="flex items-center justify-start gap-1 sm:justify-end">
                                                 <p class="text-sm font-semibold tabular-nums">
                                                     {{-- Per unit first: the figure the shops compare on. --}}
