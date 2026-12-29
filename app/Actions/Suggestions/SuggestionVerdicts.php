@@ -6,7 +6,6 @@ use App\Models\CheckjebonChain;
 use App\Models\CheckjebonPrice;
 use App\Models\Product;
 use App\Models\Shop;
-use App\Models\ShopSuggestionVerdict;
 use App\Services\TypeSafe\TypeSafeClient;
 use Illuminate\Support\Facades\Config;
 
@@ -40,8 +39,9 @@ final class SuggestionVerdicts
     public static function for(Product $product, float $nameMatchFloor): self
     {
         $verdicts = [];
+        $stored = $product->relationLoaded('suggestionVerdicts') ? $product->suggestionVerdicts : $product->suggestionVerdicts()->get();
 
-        foreach (ShopSuggestionVerdict::query()->where('product_id', $product->id)->get(['chain', 'external_id', 'fingerprint', 'same_chance']) as $verdict) {
+        foreach ($stored as $verdict) {
             $verdicts["{$verdict->chain}|{$verdict->external_id}"] = ['fingerprint' => $verdict->fingerprint, 'chance' => $verdict->same_chance];
         }
 

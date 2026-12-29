@@ -14,6 +14,7 @@ use App\Services\ShopDiscovery\DiscoveryReach;
 use App\Services\Suggestions\ShopSuggestion;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder as EloquentQueryBuilder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -119,17 +120,19 @@ final readonly class DashboardSuggestions
         $aiChecked = $user->wantsShopChecks();
         $ids = $this->productIds($user, $aiChecked);
         $products = Product::query()
-            ->with(['user', 'shops', 'cheapestShop'])
+            // Everything the matching reads per product, once for all of them.
+            ->with(['user.hiddenShops', 'shops', 'cheapestShop', 'suggestionDismissals', ...($aiChecked ? ['suggestionVerdicts'] : [])])
             ->whereKey($ids)
             ->get()
             ->sortBy(static fn (Product $product): int|false => array_search($product->id, $ids, strict: true));
 
-        $chances = $aiChecked ? self::storedChances($ids) : [];
+        $chances = $aiChecked ? self::storedChances($products) : [];
+        $findings = $aiChecked ? WebShopFinding::shownForEach($products) : [];
         $rows = [];
         $filled = 0;
 
         foreach ($products as $product) {
-            $productRows = $this->rowsFor($product, $aiChecked, $chances);
+            $productRows = $this->rowsFor($product, $findings[$product->id] ?? [], $chances);
 
             if ($productRows === []) {
                 continue;
@@ -151,10 +154,11 @@ final readonly class DashboardSuggestions
      * One row per shop for a product, the surer of the dataset and the web
      * row, at most {@see ROWS_PER_PRODUCT}, most likely first.
      *
+     * @param  iterable<WebShopFinding>  $findings
      * @param  array<string, float>  $chances
      * @return list<array{product: Product, shop: string, host: string, url: string, name: string, unitPrice: ?string, packPrice: ?string, checkedOn: ?CarbonImmutable, barcode: bool, chance: ?float, score: float, otherSize: ?string, viaKlarna: bool, findingId: ?int, chain: ?string, externalId: ?string}>
      */
-    private function rowsFor(Product $product, bool $aiChecked, array $chances): array
+    private function rowsFor(Product $product, iterable $findings, array $chances): array
     {
         $productRows = [];
 
@@ -166,7 +170,7 @@ final readonly class DashboardSuggestions
             }
         }
 
-        foreach ($aiChecked ? WebShopFinding::shownFor($product) : [] as $finding) {
+        foreach ($findings as $finding) {
             $row = self::webRow($product, $finding);
 
             if (($productRows[$row['host']]['chance'] ?? -1.0) < $row['chance']) {
@@ -267,14 +271,14 @@ final readonly class DashboardSuggestions
     }
 
     /**
-     * @param  list<string>  $productIds
+     * @param  EloquentCollection<int, Product>  $products
      * @return array<string, float>
      */
-    private static function storedChances(array $productIds): array
+    private static function storedChances(EloquentCollection $products): array
     {
         $chances = [];
 
-        foreach (ShopSuggestionVerdict::query()->whereIn('product_id', $productIds)->get(['product_id', 'chain', 'external_id', 'same_chance']) as $verdict) {
+        foreach ($products->flatMap(static fn (Product $product): EloquentCollection => $product->suggestionVerdicts) as $verdict) {
             $chances["{$verdict->product_id}|{$verdict->chain}|{$verdict->external_id}"] = $verdict->same_chance;
         }
 

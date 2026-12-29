@@ -13,6 +13,7 @@ use App\Models\ShopSuggestionVerdict;
 use App\Models\User;
 use App\Models\WebShopFinding;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
@@ -328,3 +329,27 @@ it('prices a suggested shop for kitchenware per litre of the whole set', functio
     'kitchenware' => [ProductCategory::Kitchen, '€16.42'],
     'no category' => [null, '€65.69'],
 ]);
+
+it('reads the catalogue once more per extra product, and nothing else', function (): void {
+    $user = User::factory()->create(['shop_checks' => true]);
+    subscribeUser($user);
+    HiddenShop::hide($user, 'spar.nl');
+
+    $queriesFor = function (int $products) use ($user): int {
+        foreach (range(1, $products) as $index) {
+            $product = dashboardProduct($user, "Beemster Extra belegen 48+ plakken {$index}");
+            dashboardWebFinding($product, "kaas-{$index}.test", 0.9);
+        }
+
+        Cache::flush();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        // A fresh user, as each request has: this one keeps its subscription loaded.
+        suggestedShopRows($user->refresh()->withoutRelations());
+        DB::disableQueryLog();
+
+        return count(array_filter(DB::getQueryLog(), static fn (array $query): bool => ! str_contains($query['query'], 'from "checkjebon_prices" where')));
+    };
+
+    expect($queriesFor(1))->toBe($queriesFor(4));
+});

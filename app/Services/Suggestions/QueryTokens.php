@@ -176,8 +176,9 @@ final readonly class QueryTokens
      * rather than to no suggestions.
      *
      * `lower(name) like ?` rather than a bare `like`: production runs
-     * PostgreSQL, where `like` is case-sensitive. A sum of `CASE`s, because
-     * PostgreSQL does not add booleans.
+     * PostgreSQL, where `like` is case-sensitive. Pairs of `like`s, not a
+     * count of the words that match: only a bare `like` can use the trigram
+     * index on `lower(name)`, and a count reads the whole catalogue.
      *
      * @return array{0: literal-string, 1: list<string>}|null  The condition and its bindings.
      */
@@ -189,15 +190,18 @@ final readonly class QueryTokens
             return null;
         }
 
-        $like = 'CASE WHEN lower(name) like ? THEN 1 ELSE 0 END';
+        $like = 'lower(name) like ?';
+        $patterns = array_map(static fn (string $needle): string => "%{$needle}%", $needles);
+
+        if (count($patterns) < 3) {
+            return [count($patterns) === 1 ? "({$like})" : "({$like} and {$like})", $patterns];
+        }
+
+        [$first, $second, $third] = $patterns;
 
         return [
-            match (count($needles)) {
-                1 => "({$like}) >= 1",
-                2 => "({$like} + {$like}) >= 2",
-                default => "({$like} + {$like} + {$like}) >= 2",
-            },
-            array_map(static fn (string $needle): string => "%{$needle}%", $needles),
+            "(({$like} and {$like}) or ({$like} and {$like}) or ({$like} and {$like}))",
+            [$first, $second, $first, $third, $second, $third],
         ];
     }
 

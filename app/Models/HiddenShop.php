@@ -26,7 +26,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 final class HiddenShop extends Model
 {
     /**
-     * The hosts a person hid, normalized as `shops.host` is.
+     * The hosts a person hid, normalized as `shops.host` is. Read once for
+     * many products by loading `hiddenShops` on their owner first.
      *
      * @return list<string>
      */
@@ -37,7 +38,7 @@ final class HiddenShop extends Model
         }
 
         /** @var list<string> */
-        return self::query()->where('user_id', $user->id)->pluck('host')->all();
+        return ($user->relationLoaded('hiddenShops') ? $user->hiddenShops : $user->hiddenShops())->pluck('host')->all();
     }
 
     /**

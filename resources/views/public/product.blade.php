@@ -49,8 +49,7 @@
     <link rel="icon" href="{{ asset('favicon.png') }}" type="image/png">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
 
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=geist:400,500,600&display=swap" rel="stylesheet" />
+    @fonts
 
     @vite(['resources/css/app.css'])
 
@@ -79,7 +78,7 @@
         <div class="mb-10 flex items-center justify-between py-4">
             <a href="{{ url('/') }}" class="inline-flex items-center gap-2 font-semibold">
                 <span class="flex aspect-square size-8 items-center justify-center rounded-xl bg-white p-0.5">
-                    <img src="{{ asset('images/dipcatch-logo.png') }}" alt="" class="size-7" />
+                    <img src="{{ asset('images/dipcatch-logo-small.webp') }}" alt="" width="112" height="112" class="size-7" />
                 </span>
                 DipCatch
             </a>

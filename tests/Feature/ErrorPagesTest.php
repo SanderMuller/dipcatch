@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Vite;
 
 test('an unmatched URL renders the branded 404 with a way back', function (): void {
     $this->get('/this-route-does-not-exist')
@@ -23,6 +24,8 @@ test('the 404 shows the same links to a signed-in visitor as to a guest', functi
     $guest = (string) $this->get('/this-route-does-not-exist')->getContent();
 
     $this->actingAs(User::factory()->create());
+    // As Octane does between requests: Vite prints each preload once.
+    Vite::flush();
 
     $member = (string) $this->get('/this-route-does-not-exist')->getContent();
 

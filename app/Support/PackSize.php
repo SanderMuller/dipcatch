@@ -463,7 +463,12 @@ final readonly class PackSize
      */
     private static function alternation(array $aliases): string
     {
-        return implode('|', array_map(
+        // Kept per process: the lists are constants, and matching the
+        // catalogue parses thousands of names.
+        /** @var array<string, string> $built */
+        static $built = [];
+
+        return $built[implode('|', $aliases)] ??= implode('|', array_map(
             static fn (string $alias): string => preg_quote($alias, '/'),
             $aliases,
         ));
