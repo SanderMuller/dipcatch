@@ -53,9 +53,9 @@ final class ConnectionsPage extends Component
         return url('/mcp');
     }
 
-    public function claudeInstallUrl(): string
+    public function claudeListingUrl(): string
     {
-        return 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=DipCatch&connectorUrl=' . rawurlencode($this->endpoint());
+        return config()->string('dipcatch.claude_listing_url');
     }
 
     public function chatgptPluginUrl(): ?string
@@ -115,7 +115,7 @@ final class ConnectionsPage extends Component
         return view('livewire.connections.connections-page', [
             'connections' => $this->connections(),
             'endpoint' => $this->endpoint(),
-            'claudeInstallUrl' => $this->claudeInstallUrl(),
+            'claudeListingUrl' => $this->claudeListingUrl(),
             'chatgptPluginUrl' => $this->chatgptPluginUrl(),
         ]);
     }

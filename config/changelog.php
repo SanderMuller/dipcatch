@@ -31,6 +31,13 @@ return [
         [
             'date' => '2026-12-29',
             'category' => 'feature',
+            'title' => 'Add DipCatch from Claude\'s directory',
+            'body' => "DipCatch is now in Claude's directory, so connecting takes fewer steps. Open Connections, choose Connect Claude, and sign in.\n\nAlready connected? Then you don't have to do anything.",
+            'link' => ['route' => 'app.connections', 'label' => 'Connect Claude'],
+        ],
+        [
+            'date' => '2026-12-29',
+            'category' => 'feature',
             'title' => 'The Dutch pages have Dutch addresses',
             'body' => 'The Dutch pages on our website now have addresses of their own, such as dipcatch.eu/nl/prijzen. Links you saved or shared before still work.',
             'link' => ['route' => 'nl.home', 'label' => 'Open the Dutch homepage'],

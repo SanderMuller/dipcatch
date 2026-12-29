@@ -11,9 +11,9 @@
             <dl class="grid divide-y divide-zinc-950/5 @3xl:grid-cols-3 @3xl:divide-x @3xl:divide-y-0 dark:divide-white/10">
                 <div class="flex h-full flex-col p-5">
                     <dt class="text-base font-medium text-balance sm:text-sm">{{ __('Claude') }}</dt>
-                    <dd class="mt-1 text-pretty text-base text-zinc-500 sm:text-sm dark:text-zinc-400">{{ __('Opens Claude with DipCatch filled in. Review the URL, add the connector, then allow access.') }}</dd>
+                    <dd class="mt-1 text-pretty text-base text-zinc-500 sm:text-sm dark:text-zinc-400">{{ __('Opens DipCatch in Claude’s directory. Connect it there, then allow access.') }}</dd>
                     <dd class="mt-auto pt-4">
-                        <flux:button variant="primary" icon:trailing="arrow-top-right-on-square" :href="$claudeInstallUrl" target="_blank" rel="noopener noreferrer">
+                        <flux:button variant="primary" icon:trailing="arrow-top-right-on-square" :href="$claudeListingUrl" target="_blank" rel="noopener noreferrer">
                             {{ __('Connect Claude') }}
                         </flux:button>
                     </dd>

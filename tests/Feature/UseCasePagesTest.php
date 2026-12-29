@@ -204,6 +204,7 @@ test('the ask-your-assistant page explains how to connect, what to ask and what 
     $this->get($case->url($locale))->assertOk()
         ->assertSee($connect)
         ->assertSee($problem)
+        ->assertSeeHtml('href="https://claude.ai/directory/dipcatch"')
         ->assertSee(url('/mcp'));
 })->with([
     'English' => [null, 'Connect DipCatch to Claude', 'If something does not work'],

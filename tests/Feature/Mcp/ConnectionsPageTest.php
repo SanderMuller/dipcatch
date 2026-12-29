@@ -72,20 +72,17 @@ test('the page shows the locked connect copy', function (): void {
     livewire(ConnectionsPage::class)
         ->assertOk()
         ->assertSee('Connect Claude or ChatGPT to this account, or disconnect an app you already allowed.')
-        ->assertSee('Opens Claude with DipCatch filled in. Review the URL, add the connector, then allow access.')
+        ->assertSee('Opens DipCatch in Claude’s directory. Connect it there, then allow access.')
         ->assertSee('ChatGPT needs DipCatch in its plugin directory. That listing is not live yet. Use Claude or this website until it is.')
         ->assertSee('Using a different assistant? Give it this address, then sign in with this account.')
         ->assertDontSee('Developer Mode');
 });
 
-test('the page offers a Claude install link with the encoded mcp url', function (): void {
+test('the page links to DipCatch in the directory of Claude', function (): void {
     $this->actingAs(User::factory()->create());
 
-    $endpoint = url('/mcp');
-    $href = 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=DipCatch&connectorUrl=' . rawurlencode($endpoint);
-
     livewire(ConnectionsPage::class)
-        ->assertOk()->assertSee('Connect Claude')->assertSeeHtml(htmlspecialchars($href, ENT_QUOTES | ENT_HTML5))
+        ->assertOk()->assertSee('Connect Claude')->assertSeeHtml('href="https://claude.ai/directory/dipcatch"')
         ->assertDontSee('Developer Mode');
 });
 

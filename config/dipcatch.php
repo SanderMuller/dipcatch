@@ -320,6 +320,9 @@ return [
         GenericAdapter::class,
     ],
 
+    // DipCatch in Claude's directory. The address is permanent.
+    'claude_listing_url' => 'https://claude.ai/directory/dipcatch',
+
     'chatgpt_plugin_url' => env('DIPCATCH_CHATGPT_PLUGIN_URL'),
 
     'openai_apps_challenge' => env('DIPCATCH_OPENAI_APPS_CHALLENGE_TOKEN'),

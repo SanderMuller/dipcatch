@@ -6,12 +6,11 @@
         <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('Connect DipCatch to Claude') }}</h2>
         <ol class="mt-5 max-w-[64ch] list-decimal space-y-3 pl-6 text-base text-pretty text-zinc-700 marker:font-medium marker:text-brand dark:text-zinc-300">
             <li>{{ __('Create a free DipCatch account and confirm your email address.') }}</li>
-            <li>{{ __('Open the Connections page in your account and choose “Connect Claude”. Claude opens with DipCatch filled in.') }}</li>
-            <li>{{ __('Check that the address is :url and add the connector.', ['url' => url('/mcp')]) }}</li>
-            <li>{{ __('Choose “Connect” in Claude, sign in to DipCatch and choose “Allow”.') }}</li>
+            <li><a href="{{ config('dipcatch.claude_listing_url') }}" class="font-medium text-ink underline underline-offset-4 hover:text-brand">{{ __('Open DipCatch in Claude’s directory') }}</a> {{ __('and connect it.') }}</li>
+            <li>{{ __('Sign in to DipCatch and choose “Allow”.') }}</li>
             <li>{{ __('Start a new chat. Check under + and Connectors that DipCatch is on, then ask your question.') }}</li>
         </ol>
-        <p class="mt-5 max-w-[64ch] text-base text-pretty text-zinc-600 dark:text-zinc-400">{{ __('Using another assistant that can connect to outside tools? Add the same address there and sign in with your DipCatch account.') }}</p>
+        <p class="mt-5 max-w-[64ch] text-base text-pretty text-zinc-600 dark:text-zinc-400">{{ __('Using another assistant that can connect to outside tools? Add :url there and sign in with your DipCatch account.', ['url' => url('/mcp')]) }}</p>
     </section>
 
     <section id="examples">
