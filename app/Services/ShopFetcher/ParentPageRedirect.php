@@ -67,7 +67,7 @@ final readonly class ParentPageRedirect
     /**
      * Whether `$finalUrl` is on the same host as `$requested` and its path is
      * one of the path's parents that no longer names the product: the home
-     * page, or a parent that dropped the product's number, as
+     * page, or a parent that dropped the product's number or name, as
      * `/shop/dogs/402593` landing on `/shop/dogs`. A page that moves deeper or
      * sideways is not one.
      */
@@ -100,8 +100,10 @@ final readonly class ParentPageRedirect
         // A parent that still carries a product number is taken for the
         // product's own page. That lets a numbered category (`/c/dogs-1234`)
         // through, but a canonical redirect to `/p/coffee-123` keeps working.
-        return array_any(array_slice($requestedPath, count($finalPath)), self::namesProduct(...))
-            && ! array_any($finalPath, self::namesProduct(...));
+        $dropped = array_slice($requestedPath, count($finalPath));
+
+        return (array_any($dropped, self::namesProduct(...)) && ! array_any($finalPath, self::namesProduct(...)))
+            || (array_any($dropped, self::isProductSlug(...)) && ! array_any($finalPath, self::mayBeProduct(...)));
     }
 
     /**
@@ -113,5 +115,22 @@ final readonly class ParentPageRedirect
     private static function namesProduct(string $segment): bool
     {
         return preg_match('/^\d{3,}$|-\d{3,}(\.html?)?$/', $segment) === 1;
+    }
+
+    /**
+     * Whether a path segment reads as a product's name: three words or more,
+     * as `/shop/dr-organic-coconut-oil-deodorant-50ml/` landing on `/shop/`
+     * (houseofparfum.nl, 2026-12-30). Fewer words can be a tab of the
+     * product's own page.
+     */
+    private static function isProductSlug(string $segment): bool
+    {
+        return preg_match('/^[^-]+(-[^-]+){2,}$/', $segment) === 1;
+    }
+
+    /** Whether a page the redirect kept can be the product's own: its name, or any code with a digit in it. */
+    private static function mayBeProduct(string $segment): bool
+    {
+        return self::isProductSlug($segment) || preg_match('/\d/', $segment) === 1;
     }
 }

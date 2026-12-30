@@ -176,6 +176,117 @@ it('dismisses a declined web suggestion, only for its own product', function ():
         ->and(WebShopFinding::query()->find($foreign)->dismissed_at)->toBeNull();
 });
 
+/** A proposed web suggestion at `https://kaas.example/shop/beemster-extra-belegen-plakken`. */
+function reviewFinding(Product $product): WebShopFinding
+{
+    return WebShopFinding::query()->forceCreate([
+        'product_id' => $product->id,
+        'url' => 'https://kaas.example/shop/beemster-extra-belegen-plakken',
+        'url_hash' => hash('sha256', 'kaas.example' . $product->id),
+        'host' => 'kaas.example',
+        'search_title' => 'Beemster at kaas.example',
+        'status' => WebFindingStatus::Proposed,
+        'fingerprint' => WebShopFinding::fingerprintFor($product),
+    ]);
+}
+
+it('drops a web suggestion whose page is gone, and says so instead of asking for a selector', function (mixed $answer): void {
+    config()->set('services.typesafe.key', 'test-key');
+    $user = User::factory()->create(['shop_checks' => true]);
+    subscribeUser($user);
+    $product = reviewProduct($user, 'Beemster Extra belegen 48+ plakken');
+    $finding = reviewFinding($product);
+    $this->actingAs($user);
+    expect(dashboardHosts($user, $product))->toBe(['kaas.example']);
+    Http::fake([
+        'https://kaas.example/robots.txt' => Http::response('', 404),
+        $finding->url => $answer,
+        'https://kaas.example/shop/' => Http::response('<html>a list of other products</html>'),
+    ]);
+
+    Livewire::test(AddShop::class, ['product' => $product, 'review' => ['url' => $finding->url, 'shop' => 'kaas.example', 'findingId' => $finding->id, 'chain' => null, 'externalId' => null]])
+        ->call('startReview')
+        ->assertDispatched('suggestion-gone')
+        ->assertSee('This shop no longer sells this product')
+        ->assertDontSee('Price selector')
+        ->assertDontSeeHtml('data-test="review-keep-link"')
+        ->assertDontSeeHtml('data-test="review-skip"')
+        ->call('next')
+        ->assertDispatched('suggestion-reviewed', outcome: 'gone');
+
+    expect($finding->refresh()->status)->toBe(WebFindingStatus::Unreadable)
+        ->and(WebShopFinding::shownFor($product))->toBeEmpty()
+        // Past the list the dashboard keeps for a few minutes.
+        ->and(dashboardHosts($user, $product))->toBeEmpty();
+})->with([
+    'a redirect to the shop page' => [fn () => Http::response('', 302, ['Location' => 'https://kaas.example/shop/'])],
+    'a 404' => [fn () => Http::response('', 404)],
+]);
+
+it('keeps a web suggestion whose shop refuses or has a problem', function (int $status): void {
+    $product = reviewProduct(User::factory()->create(), 'Beemster Extra belegen 48+ plakken');
+    $finding = reviewFinding($product);
+    $this->actingAs($product->user()->sole());
+    Http::fake(['https://kaas.example/robots.txt' => Http::response('', 404), $finding->url => Http::response('', $status)]);
+
+    Livewire::test(AddShop::class, ['product' => $product, 'review' => ['url' => $finding->url, 'shop' => 'kaas.example', 'findingId' => $finding->id, 'chain' => null, 'externalId' => null]])
+        ->call('startReview')
+        ->assertNotDispatched('suggestion-gone')
+        ->assertSee('DipCatch could not read this page');
+
+    expect($finding->refresh()->status)->toBe(WebFindingStatus::Proposed);
+})->with([403, 503]);
+
+it('refreshes the product page\'s suggestions when the one picked there is gone', function (): void {
+    $product = reviewProduct(User::factory()->create(), 'Beemster Extra belegen 48+ plakken');
+    $finding = reviewFinding($product);
+    $this->actingAs($product->user()->sole());
+    Http::fake(['https://kaas.example/robots.txt' => Http::response('', 404), $finding->url => Http::response('', 404)]);
+
+    Livewire::test(AddShop::class, ['product' => $product])
+        ->dispatch('suggest-shop', url: $finding->url, findingId: $finding->id)
+        ->assertDispatched('shop-suggestions-changed')
+        ->assertSee('The shop no longer has this page.');
+
+    expect($finding->refresh()->status)->toBe(WebFindingStatus::Unreadable);
+});
+
+it('counts a suggestion that is gone once, and draws the list again even when the dialog closes on it', function (): void {
+    [, $cheese] = reviewQueueFixture();
+
+    Livewire::test(ReviewSuggestedShops::class)
+        ->dispatch('review-suggested-shop', productId: (string) $cheese->id, host: 'ah.nl')
+        ->dispatch('suggestion-gone')
+        ->assertSee('Suggestion 1 of 3')
+        ->call('finish')
+        ->assertDispatched('suggested-shops-reviewed');
+
+    Livewire::test(ReviewSuggestedShops::class)
+        ->dispatch('review-suggested-shop', productId: (string) $cheese->id, host: 'ah.nl')
+        ->dispatch('suggestion-gone')
+        ->dispatch('suggestion-reviewed', outcome: 'gone')
+        ->assertSee('Suggestion 2 of 3')
+        ->dispatch('suggestion-reviewed', outcome: 'skipped')
+        ->dispatch('suggestion-reviewed', outcome: 'skipped')
+        ->assertSee('1 suggestion was removed, because the shop no longer sells the product.')
+        ->assertSee('2 skipped suggestions stay on the dashboard.');
+});
+
+it('takes a suggestion that is gone off the dashboard at once, past the cached list', function (): void {
+    [$user, $cheese] = reviewQueueFixture();
+    $row = collect(app(DashboardSuggestions::class)->forUser($user))->firstOrFail(fn (array $row): bool => $row['product']->is($cheese) && $row['host'] === 'spar.nl');
+    Http::fake(['*' => Http::response('', 404)]);
+
+    Livewire::test(AddShop::class, ['product' => $cheese, 'review' => ['url' => $row['url'], 'shop' => $row['shop'], 'findingId' => null, 'chain' => $row['chain'], 'externalId' => $row['externalId']]])
+        ->call('startReview')
+        ->assertDispatched('suggestion-gone');
+
+    // The dashboard draws its list again in a request of its own.
+    app()->forgetScopedInstances();
+
+    expect(dashboardHosts($user, $cheese))->not->toContain('spar.nl')->not->toBeEmpty();
+});
+
 it('skips without hiding anything', function (): void {
     $product = reviewProduct(User::factory()->create(), 'Beemster Extra belegen 48+ plakken');
     $this->actingAs($product->user()->sole());
@@ -198,7 +309,7 @@ it('keeps the reviewed suggestion locked', function (): void {
 it('says so when the suggested page cannot be read, and offers no add', function (): void {
     Http::fake([
         'https://shop.example.com/robots.txt' => Http::response('', 404),
-        'https://shop.example.com/p/1' => Http::response('Not found', 404),
+        'https://shop.example.com/p/1' => Http::response('Access denied', 403),
     ]);
     $product = reviewProduct(User::factory()->create(), 'Beemster Extra belegen 48+ plakken');
     $this->actingAs($product->user()->sole());

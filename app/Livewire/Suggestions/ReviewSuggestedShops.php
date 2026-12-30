@@ -42,6 +42,10 @@ final class ReviewSuggestedShops extends Component
     #[Locked]
     public int $skipped = 0;
 
+    /** Suggestions whose product the shop no longer sells. */
+    #[Locked]
+    public int $removed = 0;
+
     /** The chosen suggestion was no longer on the dashboard's list. */
     #[Locked]
     public bool $gone = false;
@@ -88,6 +92,7 @@ final class ReviewSuggestedShops extends Component
         $this->added = 0;
         $this->declined = 0;
         $this->skipped = 0;
+        $this->removed = 0;
         $this->gone = false;
     }
 
@@ -100,16 +105,26 @@ final class ReviewSuggestedShops extends Component
     #[On('suggestion-reviewed')]
     public function reviewed(string $outcome): void
     {
-        $this->advance($outcome === 'declined' ? 'declined' : 'skipped');
+        $this->advance(in_array($outcome, ['declined', 'gone'], strict: true) ? $outcome : 'skipped');
+    }
+
+    /**
+     * The page read found the product gone and dropped the suggestion.
+     * Counted now, so the list also draws again when the dialog closes here.
+     */
+    #[On('suggestion-gone')]
+    public function suggestionGone(): void
+    {
+        $this->removed++;
     }
 
     /**
      * The dialog closed. The dashboard list draws again only when a shop was
-     * added or a suggestion hidden: drawing it matches the catalogue again.
+     * added or a suggestion went: drawing it matches the catalogue again.
      */
     public function finish(): void
     {
-        if ($this->added + $this->declined > 0) {
+        if ($this->added + $this->declined + $this->removed > 0) {
             $this->dispatch('suggested-shops-reviewed');
         }
 
@@ -136,6 +151,7 @@ final class ReviewSuggestedShops extends Component
         match ($outcome) {
             'added' => $this->added++,
             'declined' => $this->declined++,
+            'gone' => null,
             default => $this->skipped++,
         };
 

@@ -92,7 +92,12 @@
                 <div class="mt-3">@include('livewire.shops.partials.variant-chooser')</div>
             @endif
 
-            @if ($state === 'error')
+            @if ($this->pageIsGone())
+                <flux:callout icon="information-circle" class="mt-3" role="status" data-test="review-page-gone">
+                    <flux:callout.heading>{{ __('This shop no longer sells this product') }}</flux:callout.heading>
+                    <flux:callout.text>{{ __('Its page is gone, so we removed this suggestion.') }}</flux:callout.text>
+                </flux:callout>
+            @elseif ($state === 'error')
                 <flux:callout variant="danger" icon="exclamation-triangle" class="mt-3" data-test="review-page-error">
                     <flux:callout.heading>{{ __('DipCatch could not read this page') }}</flux:callout.heading>
                     <flux:callout.text>@include('livewire.shops.partials.probe-error')</flux:callout.text>
@@ -199,18 +204,22 @@
     <div
         class="sticky -bottom-6 -mx-6 -mb-6 grid grid-cols-2 gap-2 border-t border-zinc-950/5 bg-white px-6 pt-4 pb-6 sm:flex sm:items-center sm:gap-3 dark:border-white/10 dark:bg-zinc-800"
         wire:loading.class="pointer-events-none"
-        wire:target="skip,decline,confirm,keepAsLink"
+        wire:target="skip,decline,confirm,keepAsLink,next"
         data-test="review-actions"
     >
-        @if ($state === 'error' && $this->canKeepAsLink())
+        @if ($this->pageIsGone())
+            <flux:button variant="primary" wire:click="next" class="col-span-2 sm:ms-auto" data-test="review-next">{{ __('Continue') }}</flux:button>
+        @elseif ($state === 'error' && $this->canKeepAsLink())
             <flux:button variant="primary" wire:click="keepAsLink" class="col-span-2 sm:order-last" data-test="review-keep-link">{{ __('Keep as a link') }}</flux:button>
         @else
             <flux:button variant="primary" icon="plus" wire:click="confirm" :disabled="$state !== 'preview'" class="col-span-2 sm:order-last" data-test="review-add">
                 {{ __('Add :shop', ['shop' => $shopName]) }}
             </flux:button>
         @endif
-        <flux:button variant="ghost" wire:click="skip" class="sm:order-first sm:me-auto" data-test="review-skip">{{ __('Skip for now') }}</flux:button>
-        <flux:button wire:click="decline" data-test="review-decline">{{ __('Different product') }}</flux:button>
+        @unless ($this->pageIsGone())
+            <flux:button variant="ghost" wire:click="skip" class="sm:order-first sm:me-auto" data-test="review-skip">{{ __('Skip for now') }}</flux:button>
+            <flux:button wire:click="decline" data-test="review-decline">{{ __('Different product') }}</flux:button>
+        @endunless
     </div>
 </div>
     </div>

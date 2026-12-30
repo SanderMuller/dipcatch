@@ -244,6 +244,20 @@ test('a redirect to the category above a slug that ends in its number reports th
         ->toThrow(HttpError::class, 'a page above the one asked for');
 });
 
+test('a redirect that drops a product name without a number reports the product gone', function (): void {
+    // houseofparfum.nl, 2026-12-30: a removed product answers 302 to the shop page.
+    RateLimiter::clear(ShopFetcher::throttleKey('shop.test'));
+
+    Http::fake([
+        'https://shop.test/robots.txt' => Http::response('', 404),
+        'https://shop.test/shop/dr-organic-virgin-coconut-oil-deodorant-roll-on-50ml' => Http::response('', 302, ['Location' => 'https://shop.test/shop/']),
+        'https://shop.test/shop/' => Http::response('<html>a list of other products</html>', 200),
+    ]);
+
+    expect(fn (): mixed => app(ShopFetcher::class)->fetch('https://shop.test/shop/dr-organic-virgin-coconut-oil-deodorant-roll-on-50ml'))
+        ->toThrow(HttpError::class, 'a page above the one asked for');
+});
+
 test('a Decathlon product that redirects out of its product pages is reported gone', function (string $host): void {
     // decathlon.nl, 2026-11-21: a dropped product answers 307 to a category
     // in another branch, whose JSON-LD prices the whole range from €2.69.
@@ -304,6 +318,9 @@ test('a redirect that drops a size or a numbered slug below the product number s
 })->with([
     'a size' => ['https://shop.test/product/kibble/5', 'https://shop.test/product/kibble'],
     'a numbered slug' => ['https://shop.test/p/123/coffee-500', 'https://shop.test/p/123'],
+    'a long name below a code' => ['https://shop.test/p/B00552K0GM/whole-coffee-beans-dark-roast', 'https://shop.test/p/B00552K0GM'],
+    'a long name below another name' => ['https://shop.test/whole-coffee-beans/questions-and-answers', 'https://shop.test/whole-coffee-beans'],
+    'a tab below a short name' => ['https://shop.test/product/kibble/customer-reviews', 'https://shop.test/product/kibble'],
     'a size below a numbered slug' => ['https://shop.test/p/kibble-12345/1000', 'https://shop.test/p/kibble-12345'],
 ]);
 
