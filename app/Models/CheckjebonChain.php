@@ -37,17 +37,15 @@ final class CheckjebonChain extends Model
      * chain's rows when upstream serves none, so a refreshed AH would
      * otherwise make a month-old Jumbo catalogue look current.
      *
+     * Reads the chain's own date, not its newest price row: every import writes
+     * both with the same time, and the newest price takes a scan of 100k+ rows.
+     *
      * Not memoized: each caller keeps its own copy for one request.
      *
      * @return array<string, self>
      */
     public static function freshByKey(): array
     {
-        $freshness = CheckjebonPrice::query()
-            ->selectRaw('supermarket, max(refreshed_at) as chain_refreshed_at')
-            ->groupBy('supermarket')
-            ->pluck('chain_refreshed_at', 'supermarket');
-
         $cutoff = now()->subHours(self::MAX_AGE_HOURS);
         $chains = [];
 
@@ -56,9 +54,7 @@ final class CheckjebonChain extends Model
                 continue;
             }
 
-            $refreshedAt = $freshness->get($chain->chain);
-
-            if (! is_string($refreshedAt) || now()->parse($refreshedAt)->lt($cutoff)) {
+            if ($chain->refreshed_at->lt($cutoff)) {
                 continue;
             }
 

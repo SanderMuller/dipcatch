@@ -283,8 +283,7 @@ test('a second product reuses the chain set without reusing the suggestions', fu
 
     $chainSetQueries = array_filter(
         DB::getQueryLog(),
-        static fn (array $entry): bool => str_contains((string) $entry['query'], 'checkjebon_chains')
-            || str_contains((string) $entry['query'], 'max(refreshed_at)'),
+        static fn (array $entry): bool => str_contains((string) $entry['query'], 'checkjebon_chains'),
     );
 
     expect($chainSetQueries)->toBeEmpty()
