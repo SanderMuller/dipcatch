@@ -55,7 +55,8 @@ final readonly class DashboardSuggestions
      * catalogue scan per product. The key changes when the account adds or
      * removes a shop, pauses a product, hides or shows a shop, dismisses a
      * suggestion, or switches the AI check. Other changes (a title edit, a
-     * new AI answer) show within {@see CACHE_MINUTES} minutes.
+     * new AI answer) show within {@see CACHE_MINUTES} minutes, or at once
+     * after {@see forget()}.
      *
      * @return list<array{product: Product, shop: string, host: string, url: string, name: string, unitPrice: ?string, packPrice: ?string, checkedOn: ?CarbonImmutable, barcode: bool, chance: ?float, score: float, otherSize: ?string, viaKlarna: bool, findingId: ?int, chain: ?string, externalId: ?string}>
      */
@@ -88,6 +89,12 @@ final readonly class DashboardSuggestions
         }
 
         return $rows;
+    }
+
+    /** Lists the account's suggestions again on the next {@see forUser()}. */
+    public static function forget(User $user): void
+    {
+        Cache::forget(self::cacheKey($user));
     }
 
     /** The parts of the account the cache key follows. */

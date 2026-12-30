@@ -11,11 +11,14 @@ use App\Actions\Suggestions\SuggestShops;
 use App\Billing\PlanLimitReached;
 use App\Enums\ProbeFailure;
 use App\Livewire\Concerns\DrivesShopProbe;
+use App\Models\CatalogueLink;
 use App\Models\Product;
 use App\Models\Shop;
+use App\Models\User;
 use App\Models\WebShopFinding;
 use App\Services\ShopDiscovery\WebShopDiscovery;
 use App\Services\TypeSafe\ShopMatchCheck;
+use App\Support\DashboardSuggestions;
 use App\Support\Gtin;
 use App\Support\PackSize;
 use App\Support\UnitWord;
@@ -126,9 +129,42 @@ final class AddShop extends Component
 
         $this->runProbe($probe, variantKey: $finding?->variant_key);
 
+        if ($this->pageIsGone()) {
+            $this->dropSuggestion($finding);
+        }
+
         // Whatever the probe answered, the suggestion's button stops saying
         // "Adding…"; the form now shows the preview or the error.
         $this->dispatch('shop-probe-finished');
+    }
+
+    /** Whether the shop answered that it no longer has the product's page. */
+    public function pageIsGone(): bool
+    {
+        return $this->state === 'error'
+            && ProbeFailure::tryFrom((string) $this->errorCode)?->saysGone($this->errorContext) === true;
+    }
+
+    /** A suggestion whose page is gone leads nowhere for anyone, so it goes without being asked. */
+    private function dropSuggestion(?WebShopFinding $finding): void
+    {
+        $finding?->markGone();
+
+        if (($this->review['chain'] ?? null) !== null && $this->review['externalId'] !== null) {
+            CatalogueLink::record($this->review['chain'], $this->review['externalId'], alive: false);
+        }
+
+        if ($this->product->user instanceof User) {
+            DashboardSuggestions::forget($this->product->user);
+        }
+
+        $this->dispatch($this->review === null ? 'shop-suggestions-changed' : 'suggestion-gone');
+    }
+
+    /** Moves on from a suggestion whose page is gone. */
+    public function next(): void
+    {
+        $this->dispatch('suggestion-reviewed', outcome: 'gone');
     }
 
     protected function probeSubject(): Product

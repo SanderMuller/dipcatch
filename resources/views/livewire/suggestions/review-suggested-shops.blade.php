@@ -30,6 +30,9 @@
                     @if ($declined > 0)
                         {{ trans_choice('{1} :count suggestion is hidden for its product.|[2,*] :count suggestions are hidden for their products.', $declined, ['count' => $declined]) }}
                     @endif
+                    @if ($removed > 0)
+                        {{ trans_choice('{1} :count suggestion was removed, because the shop no longer sells the product.|[2,*] :count suggestions were removed, because the shops no longer sell the products.', $removed, ['count' => $removed]) }}
+                    @endif
                     @if ($skipped > 0)
                         {{ trans_choice('{1} :count skipped suggestion stays on the dashboard.|[2,*] :count skipped suggestions stay on the dashboard.', $skipped, ['count' => $skipped]) }}
                     @endif

@@ -42,7 +42,11 @@
         @endif
         @break
     @case('http_error')
-        The shop answered with an error. Check the link and try again.
+        @if (\App\Enums\ProbeFailure::HttpError->saysGone($errorContext))
+            The shop no longer has this page. It may have stopped selling the product, or moved it to another link.
+        @else
+            The shop answered with an error. Check the link and try again.
+        @endif
         @break
     @case('currency_mismatch')
         That shop sells in {{ $errorContext['actual'] ?? '?' }} but this product is tracked in {{ $errorContext['expected'] ?? '?' }}. Multi-currency tracking is not supported yet.
