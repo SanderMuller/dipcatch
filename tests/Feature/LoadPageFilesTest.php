@@ -2,6 +2,7 @@
 
 use App\Livewire\Dashboard;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Process\Process;
 
@@ -38,7 +39,8 @@ it('has the page code loaded and its views compiled once a worker has started', 
         echo json_encode([$before, $ready()]);
         PHP;
 
-    $process = new Process([PHP_BINARY, '-d', 'opcache.enable_cli=1', '-d', 'opcache.file_update_protection=0', '-r', $script], base_path());
+    // A parallel run keeps its compiled views in a directory of its own.
+    $process = new Process([PHP_BINARY, '-d', 'opcache.enable_cli=1', '-d', 'opcache.file_update_protection=0', '-r', $script], base_path(), ['VIEW_COMPILED_PATH' => Config::string('view.compiled')]);
     $process->mustRun();
 
     expect($process->getOutput())->toBe('[[false,false],[true,true]]');

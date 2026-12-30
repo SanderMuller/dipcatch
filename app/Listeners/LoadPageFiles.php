@@ -9,7 +9,7 @@ use Throwable;
 
 /**
  * Loads the code of the signed-in pages while a worker starts. Every worker
- * is a process of its own, so without this the first visitor of each one
+ * loads its classes for itself, so without this the first visitor of each one
  * waits for a few hundred files, and after a deploy OPcache has yet to
  * compile them too. The old workers still answer while the new ones start,
  * so here nobody waits.
