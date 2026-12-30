@@ -23,7 +23,7 @@
         "shortDescription": "Buy when the price drops",
         "longDescription": "Buy the products you need again and again when their price drops, without checking prices yourself. Give ChatGPT a product link, check the name, price and pack size DipCatch read, and confirm to start tracking.\n\nYou can add more shops that sell the same product, see which one is cheapest, compare the price per kilo, litre or piece, and see how a price has moved. Set the price you want to pay, and DipCatch alerts you by email, in the app or in your browser. You can also keep a shopping list, grouped by the shop where each product is the best buy.\n\nDipCatch reads the product pages you give it. Some shops cannot be read, and you see that before anything is saved. You need a DipCatch account, and ChatGPT only sees and changes the data in that account.",
         "developerName": "Scode",
-        "category": "Shopping",
+        "category": "Other",
         "capabilities": [
           "Track a product from a shop link",
           "Compare shops by price and by price per kilo, litre or piece",
