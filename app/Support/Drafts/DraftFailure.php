@@ -32,7 +32,7 @@ enum DraftFailure: string
     public function message(string $tool): string
     {
         return match ($this) {
-            self::Malformed => 'That draft token could not be read. Send the draft exactly as it was returned, or call ' . $tool . ' again without confirm to read the page again.',
+            self::Malformed => 'That draft could not be found. Send the draft exactly as it was returned, or call ' . $tool . ' again without confirm to read the page again.',
             self::Expired => 'That draft has expired. Call ' . $tool . ' again without confirm to re-read the page.',
             self::WrongOwner => 'That draft belongs to another account.',
             self::WrongProduct => 'That draft was prepared for a different product. Call ' . $tool . ' again without confirm for this product.',

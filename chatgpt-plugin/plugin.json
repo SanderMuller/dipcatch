@@ -88,8 +88,8 @@
               "prompt": "Order my pizza at the cheapest shop and pay for it."
             },
             {
-              "description": "Publishing to social media. DipCatch cannot post anything, so it should not be used.",
-              "prompt": "Post the current price of my toothpaste on my social media account."
+              "description": "A recipe question. DipCatch tracks prices and has no recipes, so ChatGPT should answer without it.",
+              "prompt": "How do I make pizza dough at home?"
             }
           ]
         },

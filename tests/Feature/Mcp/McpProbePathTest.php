@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use App\Services\ShopFetcher\HostFetchMemory;
+use App\Support\Drafts\DraftFailure;
 use App\Support\Drafts\DraftToken;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -307,7 +308,7 @@ test('a damaged draft token is not reported as expired', function (): void {
     DipCatchServer::actingAs($me)
         ->tool(CreateProductTool::class, ['draft' => substr($token, 0, -4) . 'zzzz', 'confirm' => true])
         ->assertHasErrors()
-        ->assertSee('could not be read');
+        ->assertSee('could not be found');
 
     expect($me->products()->count())->toBe(0);
 });
@@ -666,3 +667,24 @@ test('keep_as_link with confirm gets only the message that names the conflict', 
     'url only' => ['https://shop.example.com/p/1', null],
     'neither' => [null, null],
 ]);
+
+test('a draft is a short id, not an encoded payload', function (): void {
+    // ChatGPT warned "suspicious content: opaque or disguised payload" when
+    // the draft was the whole encrypted snapshot.
+    $token = DraftToken::issue(User::factory()->create(), ['title' => str_repeat('Coffee ', 200), 'price' => '2.00'], 'https://shop.example.com/p/1', 'json_ld', variantKey: null);
+
+    expect($token)->toMatch('/^draft-[a-z0-9]{16}$/');
+});
+
+test('a draft id nobody was given is refused, and so is anything that is not an id', function (string $token): void {
+    expect(DraftToken::open(User::factory()->create(), $token))->toBe(DraftFailure::Malformed);
+})->with(['unknown id' => 'draft-0000000000000000', 'not an id' => '../spent', 'empty' => '']);
+
+test('a draft confirmed too late is told it expired', function (): void {
+    $me = User::factory()->create();
+    $token = DraftToken::issue($me, ['title' => 'Coffee', 'price' => '2.00'], 'https://shop.example.com/p/1', 'json_ld', variantKey: null);
+
+    $this->travel(16)->minutes();
+
+    expect(DraftToken::open($me, $token))->toBe(DraftFailure::Expired);
+});
