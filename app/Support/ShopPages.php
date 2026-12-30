@@ -102,7 +102,7 @@ final class ShopPages
             name: $name,
             slug: $row['slug'],
             heading: __('Price alerts for :shop', ['shop' => $name]),
-            description: __('Track what you buy at :shop and hear about it when the price drops. DipCatch re-checks the page for you and compares :shop against the other shops that sell the same thing.', ['shop' => $name]),
+            description: __('Track what you buy at :shop and hear about it when the price drops. DipCatch checks the page for you and compares :shop with other shops.', ['shop' => $name]),
             intro: __('DipCatch keeps an eye on the products you already buy at :shop. It compares them with the other shops that sell the same thing, and tells you when one goes below the price you set.', ['shop' => $name]),
             facts: self::facts($host, $name),
             faq: self::faq($host, $name),

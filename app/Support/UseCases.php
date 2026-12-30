@@ -129,7 +129,7 @@ final class UseCases
             'groceries' => [
                 'heading' => __('Price alerts for your weekly groceries'),
                 'label' => __('your weekly groceries'),
-                'description' => __('Follow the groceries you buy every week at Albert Heijn, Jumbo, Dirk and six more Dutch supermarkets. DipCatch compares them per kilo and tells you when one drops.'),
+                'description' => __('Follow the groceries you buy every week at Albert Heijn, Jumbo, Dirk and six more Dutch supermarkets. DipCatch compares per kilo and tells you when one drops.'),
                 'intro' => __('Supermarket prices move every week. The same pack is on offer at one shop and full price at the next, and the offer is over by the time you notice. DipCatch watches what is already on your list and tells you which week to buy.'),
                 'example' => __('A 200 g bag of Lay’s Naturel is €2.19 at ah.nl and €1.69 on bonus. That is €8.45 per kilo against €10.95, and it is the cheapest of the four shops tracking it. You get one mail instead of nine open tabs.'),
                 'tips' => [
@@ -149,7 +149,7 @@ final class UseCases
             'pet-food' => [
                 'heading' => __('Price alerts for pet food'),
                 'label' => __('pet food'),
-                'description' => __('Cat food, dog food and litter move in price by the sack. DipCatch follows them at Zooplus, Bitiba, Dierapotheker, Pets Place, Medpets, Welkoop, Pets at Home, bol.com, Amazon, Albert Heijn and Jumbo. It compares them per kilo.'),
+                'description' => __('Follow cat food, dog food and litter at Zooplus, Medpets, Pets Place, bol.com and other shops. DipCatch compares per kilo and tells you when a price drops.'),
                 'intro' => __('Pet food comes in big bags, and that is where the price per kilo stops being obvious. A 10 kg sack is not automatically cheaper than two 4 kg sacks, and the order changes as soon as one shop runs an offer. DipCatch does that sum at every price check, so you do not have to do it in the aisle.'),
                 'example' => __('A 10 kg sack of dry cat food is €44.99 at zooplus.nl and €39.95 at bol.com. Per kilo that is €4.50 against €4.00, so the same food costs 11 percent less at the second shop. Pick €38 as your price and you hear about it when either one gets there.'),
                 'tips' => [
@@ -190,7 +190,7 @@ final class UseCases
             'filters' => [
                 'heading' => __('Price alerts for vacuum and water filters'),
                 'label' => __('vacuum and water filters'),
-                'description' => __('Vacuum bags, water filters and cartridges at bol.com and Amazon in the UK, the US and other country sites. DipCatch remembers what you paid last time, so you do not have to.'),
+                'description' => __('Vacuum bags, water filters and cartridges at bol.com and Amazon, in the UK and US too. DipCatch remembers what you paid last time, so you do not have to.'),
                 'intro' => __('Filters are the opposite of groceries. You buy them once or twice a year, so you have no idea what they normally cost. The price can move by a third between two orders and nobody notices. DipCatch remembers, and tells you whether today is a good day to reorder.'),
                 'example' => __('A four-pack of water filter cartridges was €22.95 in March and is €29.95 today. The product page shows the last 90 days. You can see that €22.95 comes back every few months, so you can wait for it instead of paying the top price.'),
                 'tips' => [
@@ -210,7 +210,7 @@ final class UseCases
             'ask-your-assistant' => [
                 'heading' => __('Set price alerts from ChatGPT or Claude'),
                 'label' => __('anything you describe to ChatGPT or Claude'),
-                'description' => __('Connect DipCatch to Claude or ChatGPT through its MCP server and set a price alert by describing the product. Say what you buy, where you buy it now, and the price you want to pay.'),
+                'description' => __('Connect DipCatch to Claude or ChatGPT over MCP and set a price alert by saying what you buy, where you buy it now and what you want to pay.'),
                 'intro' => __('Adding a product by hand means a tab for every shop and a link copied from each one. If Claude or ChatGPT is already open, ask there. Connect DipCatch once and the assistant finds the pages and adds them for you.'),
                 'example' => __('You type one message. Something like: follow this cat food, I buy it at zooplus.nl and bol.com, find two more shops, and tell me when it is under €40. The assistant finds the pages, and DipCatch reads each one back with the name, the price and the pack size. Nothing is saved until you say yes.'),
                 'tips' => [
@@ -232,7 +232,7 @@ final class UseCases
             'beauty' => [
                 'heading' => __('Price alerts for skincare and makeup'),
                 'label' => __('skincare and makeup'),
-                'description' => __('CeraVe, La Roche-Posay, Cetaphil, The Ordinary and the rest of the cabinet. Watched at Lookfantastic, Cult Beauty, Ulta, bol.com, Amazon, Albert Heijn and Jumbo. DipCatch compares them per kilo or litre and tells you when a tub drops.'),
+                'description' => __('Follow CeraVe, La Roche-Posay and The Ordinary at Lookfantastic, bol.com and other shops. DipCatch compares per kilo or litre and tells you when one drops.'),
                 'intro' => __('A serum and a moisturiser run out on a schedule, which is exactly where a shelf price starts to lie. A 454 g tub is not simply cheaper than a 340 g tub, and the ranking changes whenever one shop runs an offer. DipCatch does that sum so you reorder the size that actually costs less.'),
                 'example' => __('A 454 g tub of CeraVe moisturising cream is €23.00 at bol.com. Per kilo that is €50.66. The 340 g tub at €18.85 is €55.44 per kilo, so the larger tub wins until the small one goes on offer. Pick your price and you hear about it when either one gets there.'),
                 'tips' => [
@@ -252,7 +252,7 @@ final class UseCases
             'electronics' => [
                 'heading' => __('Price alerts for electronics'),
                 'label' => __('electronics'),
-                'description' => __('Follow headphones, laptops, SSDs and kitchen appliances at MediaMarkt, Expert, Megekko, bol.com and Amazon.nl. DipCatch keeps the price history and tells you when a price really drops.'),
+                'description' => __('Follow headphones, laptops, SSDs and kitchen appliances at MediaMarkt, bol.com, Amazon.nl and more. DipCatch tells you when a price really drops.'),
                 'intro' => __('Electronics prices move with launches, sales weeks and rival shops. A "was" price on the page does not say what the shop charged last month. DipCatch reads the price every day, keeps the history, and tells you when a product reaches the price you want.'),
                 'example' => __('A pair of wireless earbuds is €99.95 at mediamarkt.nl, and the page shows "was €129". DipCatch read €94 there two weeks before the offer, so the product page says so beside the claim. Set €89 as your price and you hear about it the day any of your shops gets there.'),
                 'tips' => [
@@ -272,7 +272,7 @@ final class UseCases
             'toys' => [
                 'heading' => __('Price alerts for toys and baby gear'),
                 'label' => __('toys and baby gear'),
-                'description' => __('Follow LEGO sets, games, dummies and nappies at Intertoys, Prénatal, bol.com and Amazon.nl. DipCatch tells you when a price drops before Sinterklaas and the holidays.'),
+                'description' => __('Follow LEGO sets, games, dummies and nappies at Intertoys, Prénatal, bol.com and Amazon.nl. Hear when a price drops before Sinterklaas and the holidays.'),
                 'intro' => __('Toy prices change through the year, and the list for Sinterklaas is usually known in October. Put the wish list in DipCatch early. It watches every item at the shops you choose and tells you when one reaches your price.'),
                 'example' => __('A LEGO City bus is €24.99 at intertoys.nl and €29.99 at bol.com. Set €22 as your price in October, and you hear about it the week one of them gets there, not after the presents are bought.'),
                 'tips' => [
@@ -292,7 +292,7 @@ final class UseCases
             'diy' => [
                 'heading' => __('Price alerts for DIY and tools'),
                 'label' => __('DIY and tools'),
-                'description' => __('Follow paint, screws, drills and garden tools at Hubo, Toolstation, bol.com and Amazon.nl. DipCatch compares paint per litre, screws per piece where the page gives the count, and tells you when a price drops.'),
+                'description' => __('Follow paint, screws, drills and garden tools at Hubo, Toolstation, bol.com and Amazon.nl. DipCatch compares paint per litre and tells you when a price drops.'),
                 'intro' => __('DIY stores run promotions in waves, and the same tin of paint or box of screws can cost a quarter more at the next shop. DipCatch reads the price every day and, where the page states the size, does the sum per litre or per piece, so you know which shop and which week.'),
                 'example' => __('A 10 litre tin of wall paint is €23.09 at hubo.nl, which is €2.31 per litre. A 5 litre tin elsewhere at €14.99 is €3.00 per litre. DipCatch shows both per litre, so the bigger tin wins on the page and not only in your head.'),
                 'tips' => [

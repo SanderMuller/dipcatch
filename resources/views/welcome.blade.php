@@ -1,7 +1,7 @@
 @php
     $locale = app()->getLocale();
     $canonical = \App\Support\MarketingUrl::current();
-    $description = __('Buy your regular products when the price drops, without checking prices yourself. DipCatch helps you find more shops, compares per kilo, litre or piece, and lets you know.');
+    $description = __('Buy your regular products when the price drops, without checking prices yourself. DipCatch compares shops per kilo, litre or piece and lets you know.');
     $h1 = __('Same product, every shop, one alert.');
     $sub = __('You already buy coffee, cat food, skincare and vacuum filters. DipCatch keeps an eye on them at Albert Heijn, Jumbo, bol.com, Zooplus and more. It compares the price per kilo or per piece, and tells you when one gets cheaper.');
     $authed = auth()->check();

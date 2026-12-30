@@ -51,6 +51,20 @@ it('has a Dutch route for every page in the sitemap', function (): void {
     }
 });
 
+it('gives every page a description that fits in a search result', function (): void {
+    $lengths = [];
+
+    foreach (array_column(MarketingPages::all(), 'loc') as $url) {
+        $html = (string) $this->get($url)->assertOk()->getContent();
+        preg_match('/<meta name="description" content="([^"]*)">/', $html, $matches);
+        $lengths[$url] = mb_strlen(html_entity_decode($matches[1] ?? '', ENT_QUOTES | ENT_HTML5));
+    }
+
+    // Search engines cut a longer one off, and replace a shorter one with text of their own.
+    expect(array_filter($lengths, static fn (int $length): bool => $length < 25 || $length > 160))->toBeEmpty()
+        ->and($lengths)->toHaveKeys([route('home'), route('nl.home')]);
+});
+
 it('spells every category slug back to the one it came from', function (): void {
     $dutch = array_map(static fn (string $slug): string => UseCases::localSlug($slug, 'nl'), UseCases::slugs());
 

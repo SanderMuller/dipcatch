@@ -2,7 +2,7 @@
     $locale = app()->getLocale();
     $canonical = \App\Support\MarketingUrl::current();
     $contactEmail = config('site.contact_email');
-    $description = __('The biggest shops we know well, each with a page of its own. Each one says what DipCatch can see there: the price, how much is in the pack, and how long an offer lasts.');
+    $description = __('The biggest shops we know well, each with its own page. See what DipCatch can read there: the price, the pack size and how long an offer lasts.');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth bg-canvas">
