@@ -207,6 +207,10 @@ final class RefreshCheckjebonDatasetCommand extends Command
             // Permanent, not a gap that closes: prices keep arriving and no
             // chain row is ever written, so `freshChains()` never yields the
             // chain and nothing suggests it. Silence here reads as success.
+            // A chain stored earlier keeps its base URL, and its date follows
+            // the prices: `CheckjebonChain::freshByKey()` reads that date.
+            DB::table('checkjebon_chains')->where('chain', $supermarket)->update(['refreshed_at' => $refreshedAt]);
+
             Log::warning('Checkjebon refresh: chain has no base URL upstream; it cannot be suggested.', [
                 'supermarket' => $supermarket,
             ]);

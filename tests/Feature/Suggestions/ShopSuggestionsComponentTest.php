@@ -209,6 +209,7 @@ test('the copy under the section heading stays silent when nothing matches; the 
 });
 
 test('it stays silent when every chain is stale — that is not an answer about this product', function (): void {
+    CheckjebonChain::query()->update(['refreshed_at' => now()->subHours(97)]);
     seedRow('spar', 'Beemster Extra belegen 48+ plakken', '150 g', '3.69', refreshedAt: now()->subHours(97), link: 'beemster-spar-1/');
 
     $product = suggestionProduct();
@@ -220,6 +221,8 @@ test('it stays silent when every chain is stale — that is not an answer about 
 });
 
 test('it stays silent when the catalogue itself is empty', function (): void {
+    // An import keeps no chain without prices.
+    CheckjebonChain::query()->delete();
     $product = suggestionProduct();
     $this->actingAs($product->user()->sole());
 

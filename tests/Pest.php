@@ -514,6 +514,11 @@ function seedRow(string $chain, string $name, ?string $size, string $price = '1.
 {
     $externalId = $link ?? ($chain . '-' . hash('xxh128', $name));
 
+    if ($refreshedAt instanceof DateTimeInterface) {
+        // As an import does: the chain carries the date of its prices.
+        CheckjebonChain::query()->where('chain', $chain)->update(['refreshed_at' => $refreshedAt]);
+    }
+
     return CheckjebonPrice::query()->create([
         'supermarket' => $chain,
         'external_id' => $externalId,
