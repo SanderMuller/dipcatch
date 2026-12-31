@@ -30,7 +30,7 @@ test('extracts price, title, image, pack size and EAN from the Nuxt payload', fu
         ->and($result->snapshot?->price)->toBe('1.99')
         ->and($result->snapshot?->currency)->toBe('EUR')
         ->and($result->snapshot?->title)->toBe("Ella's Kitchen Aardbeien met Appel 4+ Mnd.")
-        ->and($result->snapshot?->imageUrl)->toBe('https://images.poiesz-supermarkten.nl/artikelen/278550.jpg')
+        ->and($result->snapshot?->imageUrl)->toBe('https://images.poiesz-supermarkten.nl/artikelen/278550.png')
         ->and($result->snapshot?->packSize)->toBe('120.00 Gram')
         ->and($result->snapshot?->packSizeAuthoritative)->toBeTrue()
         ->and($result->snapshot?->gtin)->toBe('5060503500747')
@@ -38,7 +38,7 @@ test('extracts price, title, image, pack size and EAN from the Nuxt payload', fu
 });
 
 test('reads the struck-through price as the price before the offer', function (): void {
-    $result = $this->adapter->extract(poieszUrl(), poieszPage(price: '2.49', strikeThroughPrice: '2.99'));
+    $result = $this->adapter->extract(poieszUrl(), poieszPage(price: '2.49', regular: '2.99'));
 
     expect($result->snapshot?->price)->toBe('2.49')
         ->and($result->snapshot?->claimedRegularPrice)->toBe('2.99')
@@ -53,7 +53,7 @@ test('a product without a struck-through price claims no discount', function ():
 });
 
 test('a struck-through price not above the price claims no discount', function (): void {
-    $result = $this->adapter->extract(poieszUrl(), poieszPage(price: '2.99', strikeThroughPrice: '2.99'));
+    $result = $this->adapter->extract(poieszUrl(), poieszPage(price: '2.99', regular: '2.99'));
 
     expect($result->snapshot?->claimedRegularPrice)->toBeNull();
 });
@@ -61,22 +61,25 @@ test('a struck-through price not above the price claims no discount', function (
 test('a product on offer takes its period from the offers feed', function (): void {
     Http::fake([PoieszOffers::URL => Http::response(poieszOffers([['productIDs' => [560066, 278550]]]))]);
 
-    $window = $this->adapter->extract(poieszUrl(), poieszPage(strikeThroughPrice: '2.99', promotionLabel: 'aanbieding'))->snapshot?->promotionWindow;
+    $window = $this->adapter->extract(poieszUrl(), poieszPage(regular: '2.99', promotionLabel: 'aanbieding'))->snapshot?->promotionWindow;
 
     expect($window?->startsAt->setTimezone('Europe/Amsterdam')->toDateTimeString())->toBe('2026-10-04 00:00:00')
         ->and($window?->endsAt->setTimezone('Europe/Amsterdam')->toDateTimeString())->toBe('2026-10-10 23:59:59')
         ->and($window?->label)->toBe('aanbieding');
 });
 
-test('a 1+1 label is read as a bundle', function (): void {
+test('a multi-buy label is read as a bundle', function (string $label, string $price, string $total, string $tracked): void {
     Http::fake([PoieszOffers::URL => Http::response(poieszOffers([['productIDs' => [278550]]]))]);
 
-    $snapshot = $this->adapter->extract(poieszUrl(), poieszPage(price: '4.99', promotionLabel: '1+1 gratis'))->snapshot;
+    $snapshot = $this->adapter->extract(poieszUrl(), poieszPage(price: $price, promotionLabel: $label))->snapshot;
 
     expect($snapshot?->bundleOffer?->quantity)->toBe(2)
-        ->and($snapshot?->bundleOffer?->totalPrice)->toBe('4.99')
-        ->and($snapshot?->trackedPrice())->toBe('2.50');
-});
+        ->and($snapshot?->bundleOffer?->totalPrice)->toBe($total)
+        ->and($snapshot?->trackedPrice())->toBe($tracked);
+})->with([
+    'free item' => ['1+1 GRATIS', '4.99', '4.99', '2.50'],
+    'fixed total' => ['2 VOOR 5,00', '2.99', '5.00', '2.50'],
+]);
 
 test('a product not on offer asks the feed nothing and clears a stored period and bundle', function (): void {
     Http::fake();
@@ -93,7 +96,7 @@ test('a product not on offer asks the feed nothing and clears a stored period an
 test('a feed that cannot be read still prices the product and leaves the stored period alone', function (Closure $feed): void {
     Http::fake([PoieszOffers::URL => $feed]);
 
-    $snapshot = $this->adapter->extract(poieszUrl(), poieszPage(price: '2.49', strikeThroughPrice: '2.99', promotionLabel: 'aanbieding'))->snapshot;
+    $snapshot = $this->adapter->extract(poieszUrl(), poieszPage(price: '2.49', regular: '2.99', promotionLabel: 'aanbieding'))->snapshot;
 
     expect($snapshot?->price)->toBe('2.49')
         ->and($snapshot?->claimedRegularPrice)->toBe('2.99')
@@ -147,37 +150,16 @@ test('a feed read is not kept past the end of its offers', function (): void {
     Http::assertSentCount(2);
 });
 
-test('a label without an offer is ignored and asks the feed nothing', function (): void {
-    Http::fake();
-
-    $snapshot = $this->adapter->extract(poieszUrl(), poieszPage(price: '4.99', promotionLabel: '1+1 gratis', promotion: false))->snapshot;
-
-    Http::assertNothingSent();
-    expect($snapshot?->bundleOffer)->toBeNull()
-        ->and($snapshot?->bundleOfferAuthoritative)->toBeTrue()
-        ->and($snapshot?->trackedPrice())->toBe('4.99');
-});
-
 test('a payload without the offer fields leaves a stored offer alone', function (): void {
     Http::fake();
 
-    // The recommended record carries no promotion or strike-through field.
+    // The recommended record carries no offer label or regular price.
     $snapshot = $this->adapter->extract(poieszUrl('503642'), poieszPage())->snapshot;
 
     Http::assertNothingSent();
     expect($snapshot?->promotionWindowAuthoritative)->toBeFalse()
         ->and($snapshot?->bundleOfferAuthoritative)->toBeFalse()
         ->and($snapshot?->claimAuthoritative)->toBeFalse();
-});
-
-test('an offer without a label leaves a stored bundle alone', function (): void {
-    Http::fake([PoieszOffers::URL => Http::response(poieszOffers([['productIDs' => [278550]]]))]);
-
-    $snapshot = $this->adapter->extract(poieszUrl(), poieszPage(promotion: true))->snapshot;
-
-    expect($snapshot?->bundleOffer)->toBeNull()
-        ->and($snapshot?->bundleOfferAuthoritative)->toBeFalse()
-        ->and($snapshot?->promotionWindowAuthoritative)->toBeTrue();
 });
 
 test('a feed whose offers carry no readable period is logged', function (): void {
@@ -215,7 +197,7 @@ test('one feed read serves the next check', function (): void {
     Http::fake([PoieszOffers::URL => Http::response(poieszOffers([['productIDs' => [278550, 560069]]]))]);
 
     $this->adapter->extract(poieszUrl(), poieszPage(promotionLabel: 'aanbieding'));
-    $window = $this->adapter->extract(poieszUrl('560069'), poieszPage(productId: '560069', promotionLabel: 'aanbieding'))->snapshot?->promotionWindow;
+    $window = $this->adapter->extract(poieszUrl('560069'), poieszPage(productId: 560069, promotionLabel: 'aanbieding'))->snapshot?->promotionWindow;
 
     Http::assertSentCount(1);
     expect($window?->endsAt->setTimezone('Europe/Amsterdam')->toDateTimeString())->toBe('2026-10-10 23:59:59');
@@ -269,6 +251,15 @@ test('an id the payload does not carry fails rather than guessing', function ():
 
     expect($result->isSuccess())->toBeFalse()
         ->and($result->failureReason)->toBe('poiesz_no_product');
+});
+
+test('a price that is not a record fails rather than guessing', function (): void {
+    $page = str_replace('{"amount":12,"regular":13,"perUnit":15}', '1.99', poieszPage());
+
+    $result = $this->adapter->extract(poieszUrl(), $page);
+
+    expect($result->isSuccess())->toBeFalse()
+        ->and($result->failureReason)->toBe('poiesz_no_price');
 });
 
 test('a page without the payload fails with a Poiesz-specific reason', function (): void {

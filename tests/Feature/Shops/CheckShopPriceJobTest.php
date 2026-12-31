@@ -518,14 +518,14 @@ test('a host adapter that loses its payload fails the check instead of taking a 
         ->and($shop->last_error)->toBe('poiesz_no_payload');
 });
 
-test('a Poiesz offer is stored with its was-price, period and bundle', function (string $label, string $price, ?string $strikeThroughPrice, ?string $claim, ?int $bundleQuantity, string $tracked): void {
+test('a Poiesz offer is stored with its was-price, period and bundle', function (string $label, string $price, ?string $regular, ?string $claim, ?int $bundleQuantity, string $tracked): void {
     $this->travelTo('2026-10-06 12:00:00');
     RateLimiter::clear(ShopFetcher::throttleKey('webwinkel.poiesz-supermarkten.nl'));
 
     Http::fake([
         'https://webwinkel.poiesz-supermarkten.nl/robots.txt' => Http::response('', 404),
         'https://webwinkel.poiesz-supermarkten.nl/boodschappen/producten/278550' => Http::response(
-            poieszPage(price: $price, strikeThroughPrice: $strikeThroughPrice, promotionLabel: $label),
+            poieszPage(price: $price, regular: $regular, promotionLabel: $label),
             200,
             ['Content-Type' => 'text/html'],
         ),

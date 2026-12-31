@@ -20,12 +20,12 @@ use App\Support\NuxtData;
  * Host-specific adapter for the Poiesz webshop. The page carries no JSON-LD,
  * microdata or price meta tags — everything lives in the Nuxt
  * `__NUXT_DATA__` payload, a flat array where object values are indices into
- * that same array. The product record holds `price`, `name`, `image`,
- * `packageDescription` and `ean` (observed 2026-09-01). A product on offer
- * has `promotion` true, its offer in `promotionLabel` ("aanbieding",
- * "1+1 gratis") and, for a price cut, the price it replaces as
- * `strikeThroughPrice` (observed 2026-10-04). The page states no offer
- * period; {@see PoieszOffers} reads it from the offers feed.
+ * that same array. The product record holds `name`, `imageUrl`, `packaging`,
+ * `ean`, `promotionLabel` ("aanbieding", "1+1 GRATIS", null without an
+ * offer) and `price`, a record of its own: `amount`, `regular` (the price an
+ * offer replaces) and `perUnit`, the price per kilo or litre (observed
+ * 2026-12-31). The page states no offer period; {@see PoieszOffers} reads it
+ * from the offers feed.
  *
  * The payload also carries recommended products, so the record is matched on
  * the id in the URL.
@@ -71,7 +71,8 @@ final readonly class PoieszAdapter implements HostSpecificAdapter, OwnsHosts, Sh
             return ExtractionResult::failed('poiesz_no_product');
         }
 
-        $price = PriceNormalizer::fromMixed(NuxtData::value($data, $record, 'price'));
+        $priceRecord = self::child($data, $record, 'price');
+        $price = PriceNormalizer::fromMixed(NuxtData::value($data, $priceRecord, 'amount'));
 
         if ($price === null) {
             return ExtractionResult::failed('poiesz_no_price');
@@ -79,18 +80,17 @@ final readonly class PoieszAdapter implements HostSpecificAdapter, OwnsHosts, Sh
 
         // A payload without the offer fields says nothing about an offer, so
         // it must not clear a stored one.
-        $statesOffer = array_key_exists('promotion', $record);
-        $onOffer = NuxtData::value($data, $record, 'promotion') === true;
+        $statesOffer = array_key_exists('promotionLabel', $record);
         $label = NuxtData::value($data, $record, 'promotionLabel');
-        $label = $onOffer && is_string($label) && $label !== '' ? $label : null;
-        $window = $onOffer ? $this->runningWindow($productId, $label) : null;
+        $label = is_string($label) && $label !== '' ? $label : null;
+        $window = $label === null ? null : $this->runningWindow($productId, $label);
         $bundle = $label === null ? null : BundleOffer::fromLabel($label, $price);
 
         $title = NuxtData::value($data, $record, 'name');
-        $image = NuxtData::value($data, $record, 'image');
-        $packageDescription = NuxtData::value($data, $record, 'packageDescription');
+        $image = NuxtData::value($data, $record, 'imageUrl');
+        $packaging = NuxtData::value($data, $record, 'packaging');
 
-        $content = self::content($data, $record);
+        $content = self::content($data, $priceRecord, $price);
 
         return ExtractionResult::success(new ShopSnapshot(
             title: is_string($title) && $title !== '' ? $title : 'Unknown',
@@ -101,7 +101,7 @@ final readonly class PoieszAdapter implements HostSpecificAdapter, OwnsHosts, Sh
             // lists products it sells, so an extracted product is in stock.
             inStock: true,
             raw: ['source' => 'poiesz'],
-            packSize: is_string($packageDescription) ? $packageDescription : null,
+            packSize: is_string($packaging) ? $packaging : null,
             packSizeAuthoritative: true,
             gtin: Gtin::normalize(NuxtData::value($data, $record, 'ean')),
             gtinAuthoritative: true,
@@ -109,46 +109,76 @@ final readonly class PoieszAdapter implements HostSpecificAdapter, OwnsHosts, Sh
             // An unknown period keeps the stored one, except under a bundle:
             // an ended period from an earlier offer would cancel the bundle
             // the page shows now.
-            promotionWindowAuthoritative: $statesOffer && (! $onOffer || $window !== null || $bundle !== null),
+            promotionWindowAuthoritative: $statesOffer && ($label === null || $window !== null || $bundle !== null),
             bundleOffer: $bundle,
-            bundleOfferAuthoritative: $statesOffer && (! $onOffer || $label !== null),
-            claimedRegularPrice: self::claimedRegularPrice($data, $record, $price),
-            claimAuthoritative: array_key_exists('strikeThroughPrice', $record),
+            bundleOfferAuthoritative: $statesOffer,
+            claimedRegularPrice: self::claimedRegularPrice($data, $priceRecord, $price),
+            claimAuthoritative: array_key_exists('regular', $priceRecord),
             altPackSizes: $content,
-            // A content field in a unit code this reader does not know says
-            // nothing, and must not clear what an earlier read stored.
-            altPackSizesAuthoritative: array_key_exists('volumeCe', $record) && ($content !== [] || NuxtData::value($data, $record, 'volumeCe') === null),
+            // A page without a usable price per kilo or litre says nothing,
+            // and must not clear what an earlier read stored.
+            altPackSizesAuthoritative: $content !== [],
         ));
     }
 
     /**
-     * The pack's content as a number and a unit code apart from the
-     * description: "20.00 Stuks" for Iglo fish fingers, with `volumeCe` 560
-     * and `unitId` GR beside it. Codes verified live on 2026-10-07: GR, ML
-     * and ST. Any other code states nothing.
+     * The pack's content, worked out from the price per kilo or litre: "2.00
+     * Stuks" at 3.29 and 28.36 per kilo is 116 g. That price is rounded to
+     * cents, so it fits a range of contents: the roundest whole number in it
+     * is taken, and none when no whole number fits.
      *
      * @param  list<mixed>  $data
-     * @param  array<string, mixed>  $record
+     * @param  array<string, mixed>  $priceRecord
      * @return list<string>
      */
-    private static function content(array $data, array $record): array
+    private static function content(array $data, array $priceRecord, string $price): array
     {
-        $volume = NuxtData::value($data, $record, 'volumeCe');
-        $unit = match (NuxtData::value($data, $record, 'unitId')) {
-            'GR' => 'g',
-            'ML' => 'ml',
-            'ST' => 'stuks',
+        $perUnit = self::child($data, $priceRecord, 'perUnit');
+        $rate = NuxtData::value($data, $perUnit, 'amount');
+        $unit = match (NuxtData::value($data, $perUnit, 'unit')) {
+            'KG' => 'g',
+            'LT' => 'ml',
             default => null,
         };
 
-        if (! is_numeric($volume) || (float) $volume <= 0 || $unit === null) {
+        if (! is_numeric($rate) || (float) $rate <= 0.005 || $unit === null) {
             return [];
         }
 
-        return [Numeric::trimmed(number_format((float) $volume, 3, '.', '')) . ' ' . $unit];
+        $least = (float) $price * 1000 / ((float) $rate + 0.005);
+        $most = (float) $price * 1000 / ((float) $rate - 0.005);
+
+        foreach ([50, 10, 5, 1] as $step) {
+            $content = (int) round((float) $price * 1000 / (float) $rate / $step) * $step;
+
+            if ($content > 0 && $content >= $least && $content <= $most) {
+                return ["{$content} {$unit}"];
+            }
+        }
+
+        return [];
     }
 
-    private function runningWindow(string $productId, ?string $label): ?PromotionWindow
+    /**
+     * A field that is a record itself, or an empty one when it is not.
+     *
+     * @param  list<mixed>  $data
+     * @param  array<string, mixed>  $record
+     * @return array<string, mixed>
+     */
+    private static function child(array $data, array $record, string $key): array
+    {
+        $child = NuxtData::value($data, $record, $key);
+
+        if (! is_array($child)) {
+            return [];
+        }
+
+        /** @var array<string, mixed> $child */
+        return $child;
+    }
+
+    private function runningWindow(string $productId, string $label): ?PromotionWindow
     {
         $window = $this->offers->windowFor($productId, $label);
 
@@ -157,12 +187,12 @@ final readonly class PoieszAdapter implements HostSpecificAdapter, OwnsHosts, Sh
 
     /**
      * @param  list<mixed>  $data
-     * @param  array<string, mixed>  $record
+     * @param  array<string, mixed>  $priceRecord
      */
-    private static function claimedRegularPrice(array $data, array $record, string $price): ?string
+    private static function claimedRegularPrice(array $data, array $priceRecord, string $price): ?string
     {
-        $strikeThrough = PriceNormalizer::fromMixed(NuxtData::value($data, $record, 'strikeThroughPrice'));
+        $regular = PriceNormalizer::fromMixed(NuxtData::value($data, $priceRecord, 'regular'));
 
-        return $strikeThrough !== null && bccomp(Numeric::str($strikeThrough), Numeric::str($price), 2) > 0 ? $strikeThrough : null;
+        return $regular !== null && bccomp(Numeric::str($regular), Numeric::str($price), 2) > 0 ? $regular : null;
     }
 }
