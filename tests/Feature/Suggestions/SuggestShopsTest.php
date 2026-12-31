@@ -189,6 +189,18 @@ test('a product whose shops carry different pack sizes matches both sizes', func
     expect(collect(suggest($product))->pluck('chain')->sort()->values()->all())->toBe(['dirk', 'spar']);
 });
 
+test('a product in two pack sizes searches the catalogue for its words once', function (): void {
+    seedChains();
+    $product = beemsterProduct();
+    Shop::factory()->for($product)->create(['url' => 'https://shop-b.test/p/2', 'pack_quantity' => '250.00', 'pack_unit' => 'g']);
+    DB::enableQueryLog();
+
+    suggest($product->refresh());
+
+    // The three pairs of the title's longest words, not three per size.
+    expect(substr_count(implode(' ', array_column(DB::getQueryLog(), 'query')), 'lower(name) like'))->toBe(6);
+});
+
 test('matching is case-insensitive — production runs a case-sensitive LIKE', function (): void {
     seedChains();
     seedRow('dirk', 'BEEMSTER EXTRA BELEGEN 48+ PLAKKEN', '150 G', '3.29');

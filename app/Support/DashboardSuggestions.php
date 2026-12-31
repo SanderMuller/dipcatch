@@ -48,23 +48,30 @@ final readonly class DashboardSuggestions
 
     private const int CACHE_MINUTES = 10;
 
+    /**
+     * How long an older list is still shown, while a new one is made after
+     * the response. Two days, so a daily visit does not wait for the matching.
+     */
+    private const int STALE_HOURS = 48;
+
     public function __construct(private SuggestShops $suggest) {}
 
     /**
-     * The rows for the dashboard, kept for a few minutes: matching costs a
-     * catalogue scan per product. The key changes when the account adds or
-     * removes a shop, pauses a product, hides or shows a shop, dismisses a
-     * suggestion, or switches the AI check. Other changes (a title edit, a
-     * new AI answer) show within {@see CACHE_MINUTES} minutes, or at once
-     * after {@see forget()}.
+     * The rows for the dashboard, cached: matching costs a catalogue scan
+     * per product. The key changes when the account adds or removes a shop,
+     * pauses a product, hides or shows a shop, dismisses, gets or loses a web
+     * suggestion, or switches the AI check. After other changes (a title
+     * edit, a new catalogue) a list older than {@see CACHE_MINUTES} minutes is
+     * shown once more, up to {@see STALE_HOURS} hours, while a new one is made
+     * after the response. {@see forget()} skips that.
      *
      * @return list<array{product: Product, shop: string, host: string, url: string, name: string, unitPrice: ?string, packPrice: ?string, checkedOn: ?CarbonImmutable, barcode: bool, chance: ?float, score: float, otherSize: ?string, viaKlarna: bool, findingId: ?int, chain: ?string, externalId: ?string}>
      */
     public function forUser(User $user): array
     {
-        $cached = Cache::remember(
+        $cached = Cache::flexible(
             self::cacheKey($user),
-            now()->addMinutes(self::CACHE_MINUTES),
+            [self::CACHE_MINUTES * 60, self::STALE_HOURS * 3600],
             // Scalars only: the production store unserializes no objects, so
             // a model or a date comes back as an incomplete class.
             fn (): array => array_map(static fn (array $row): array => ['product' => $row['product']->id, 'checkedOn' => $row['checkedOn']?->toIso8601String()] + $row, $this->compute($user)),
@@ -106,12 +113,17 @@ final readonly class DashboardSuggestions
             ->selectRaw('count(*) as shop_count, max(shops.created_at) as last_shop, count(distinct case when products.active then products.id end) as active_products')
             ->first();
         $products = Product::query()->where('user_id', $user->id)->select('id');
+        $findings = WebShopFinding::query()
+            ->whereIn('product_id', $products)
+            ->toBase()
+            ->selectRaw('count(dismissed_at) as dismissed, count(*) filter (where status = ?) as proposed, max(id) filter (where status = ?) as newest_proposed', [WebFindingStatus::Proposed->value, WebFindingStatus::Proposed->value])
+            ->first();
 
         $fingerprint = [
             (array) $shops,
             HiddenShop::query()->where('user_id', $user->id)->orderBy('id')->pluck('id')->all(),
             ShopSuggestionDismissal::query()->whereIn('product_id', $products)->max('id'),
-            WebShopFinding::query()->whereIn('product_id', $products)->whereNotNull('dismissed_at')->count(),
+            (array) $findings,
             $user->wantsShopChecks(),
         ];
 

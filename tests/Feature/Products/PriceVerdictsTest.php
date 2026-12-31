@@ -4,6 +4,7 @@ use App\Enums\ConsumerPriceIssue;
 use App\Enums\PriceVerdict;
 use App\Enums\ScrapeStatus;
 use App\Enums\ShopKind;
+use App\Jobs\CheckShopPrice;
 use App\Livewire\Products\ProductShow;
 use App\Models\PriceCheck;
 use App\Models\Product;
@@ -15,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 
 use function Pest\Livewire\livewire;
 
@@ -372,6 +374,21 @@ test('a new check clears the cached history', function (): void {
     PriceCheck::factory()->for($shop)->create(['price' => '1.80', 'checked_at' => now(), 'seller' => 'New Seller BV']);
 
     expect(verdictFor($shop))->toBeNull();
+});
+
+test('a check leaves the history ready, so no page has to read it before the next one', function (): void {
+    $shop = shopWithDailyPrices([...prices('2.00', 59), '1.80'], shopAttributes: ['url' => 'https://shop.test/p/1', 'currency' => 'EUR']);
+    Http::fake(['https://shop.test/robots.txt' => Http::response('', 404), 'https://shop.test/p/1' => Http::response(jsonLdPage('1.70'))]);
+
+    dispatch_sync(new CheckShopPrice($shop));
+    $shop->refresh();
+    $this->travel(25)->hours();
+    DB::enableQueryLog();
+    $verdict = PriceVerdicts::forShops(new Collection([$shop]))[$shop->id] ?? null;
+
+    expect(DB::getQueryLog())->toBeEmpty()
+        ->and((string) $shop->current_price)->toBe('1.70')
+        ->and($verdict?->verdict)->toBe(PriceVerdict::Good);
 });
 
 test('a new pack size on the shop clears the cached history', function (): void {

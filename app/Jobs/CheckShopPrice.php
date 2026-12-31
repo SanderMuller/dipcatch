@@ -29,6 +29,7 @@ use App\Support\AltPackSize;
 use App\Support\ImageUrl;
 use App\Support\Iso4217;
 use App\Support\PackSize;
+use App\Support\PriceVerdicts;
 use App\Support\RecheckJitter;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -373,6 +374,8 @@ final class CheckShopPrice implements ShouldBeUnique, ShouldQueue
                 app(DetectUnitPriceTarget::class)($product);
             }
         });
+
+        PriceVerdicts::warm((string) $shop->id);
 
         ConfirmPackSize::afterRead((string) $shop->id, (string) $shop->url, $outcome);
         ConfirmAltPackSize::afterRead((string) $shop->id, (string) $shop->url, $outcome, $pairKey);
