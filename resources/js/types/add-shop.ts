@@ -66,6 +66,8 @@ export type ShopComparison = {
 export type ProbeError = {
     code: string;
     message: string;
+    /** The shop no longer has the page, so DipCatch dropped the suggestion it came from. */
+    gone: boolean;
     /** Whether asking for support for this shop makes sense. */
     offersRequest: boolean;
     /** The shops a pasted Klarna page lists. */

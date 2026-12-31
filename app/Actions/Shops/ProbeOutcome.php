@@ -153,4 +153,10 @@ final readonly class ProbeOutcome
     {
         return $this->state === self::STATE_AMBIGUOUS;
     }
+
+    /** {@see ProbeFailure::saysGone()} */
+    public function saysGone(): bool
+    {
+        return $this->errorCode?->saysGone($this->context) === true;
+    }
 }

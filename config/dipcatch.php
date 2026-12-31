@@ -228,6 +228,9 @@ return [
         'poll_seconds' => (int) env('DIPCATCH_WEB_DISCOVERY_POLL_SECONDS', 15),
         'poll_for_seconds' => (int) env('DIPCATCH_WEB_DISCOVERY_POLL_FOR', 300),
         'search_max_age_days' => (int) env('DIPCATCH_WEB_DISCOVERY_SEARCH_MAX_AGE_DAYS', 90),
+        // A suggested page is read again after this many days, so a product
+        // the shop no longer sells stops being suggested.
+        'recheck_after_days' => (int) env('DIPCATCH_WEB_DISCOVERY_RECHECK_AFTER_DAYS', 7),
         // Paid searches app-wide per day. Zero or less lifts the cap.
         'daily_search_limit' => (int) env('DIPCATCH_WEB_DISCOVERY_DAILY_SEARCH_LIMIT', 300),
         // New title and barcode searches one account may start per day, out

@@ -61,6 +61,40 @@ final readonly class WebPageReads
         return null;
     }
 
+    /**
+     * Reads a suggested page again, so a suggestion does not outlive the
+     * product it points at. Only a page that is gone takes it away: a wall or
+     * a failure says nothing about the product, and waits for the next time.
+     */
+    public function recheck(WebShopFinding $finding): void
+    {
+        $product = $finding->product;
+        $owner = $product?->user;
+
+        if (! $product instanceof Product || ! $owner instanceof User || $finding->status !== WebFindingStatus::Proposed) {
+            return;
+        }
+
+        // One checked against an older title or pack size is not shown, and
+        // starts over on the next discovery run.
+        $outcome = $finding->fingerprint === WebShopFinding::fingerprintFor($product)
+            ? ($this->probe)($product, $finding->add_url ?? $finding->url, $owner, variantKey: $finding->variant_key, spendBudget: false)
+            : null;
+
+        if ($outcome?->saysGone() === true) {
+            $finding->markGone();
+
+            return;
+        }
+
+        $read = $outcome?->isSuccess() === true
+            ? array_intersect_key(self::result($product, $outcome), array_flip(['page_price', 'page_currency', 'page_pack_quantity', 'page_pack_unit', 'read_at']))
+            : [];
+        $retryIn = in_array($outcome?->errorCode, self::RETRYABLE, strict: true) ? 1 : Config::integer('dipcatch.web_discovery.recheck_after_days');
+
+        $finding->writeIfUnchanged(WebFindingStatus::Proposed, $read + ['next_attempt_at' => now()->addDays($retryIn)]);
+    }
+
     /** A read that gave up for good: out of tries, or the worker failed. */
     public function giveUp(WebShopFinding $finding, string $failure): void
     {

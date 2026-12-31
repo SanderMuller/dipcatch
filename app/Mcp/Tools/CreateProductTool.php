@@ -111,7 +111,7 @@ final class CreateProductTool extends Tool
     {
         return [
             'url' => $schema->string()->description('A product page at a shop. Required unless confirm is true.'),
-            'draft' => $schema->string()->description('The draft token from the previous call. Send it only alongside confirm: true; on its own it is refused.'),
+            'draft' => $schema->string()->description('The draft id from the previous call, such as "draft-7k3m9q2x5w8r1t4z". Send it only alongside confirm: true; on its own it is refused.'),
             'confirm' => $schema->boolean()->description('Set true, with a draft, to actually create the product.'),
             'title' => $schema->string()->description('Overrides the title read from the page. DipCatch already strips the shop name, "kopen" and Shopify\'s "- Default Title"; pass this when what is left still is not the product\'s name — brand, product, flavour, pack size, nothing else.'),
             'variant_key' => $schema->string()->description('Which variant to track, when the previous call reported several.'),

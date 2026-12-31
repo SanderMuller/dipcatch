@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use App\Enums\WebFindingStatus;
+use App\Models\CatalogueLink;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\ShopSuggestionDismissal;
@@ -136,4 +137,87 @@ it('dismisses a declined web suggestion, only for its own product', function ():
 
     expect(WebShopFinding::query()->findOrFail($own)->dismissed_at)->not->toBeNull()
         ->and(WebShopFinding::query()->findOrFail($foreign)->dismissed_at)->toBeNull();
+});
+
+/** A proposed web suggestion at `https://kaas.example/shop/beemster-extra-belegen-plakken`. */
+function reviewFinding(Product $product): WebShopFinding
+{
+    return WebShopFinding::query()->forceCreate([
+        'product_id' => $product->id,
+        'url' => 'https://kaas.example/shop/beemster-extra-belegen-plakken',
+        'url_hash' => hash('sha256', 'kaas.example' . $product->id),
+        'host' => 'kaas.example',
+        'search_title' => 'Beemster at kaas.example',
+        'status' => WebFindingStatus::Proposed,
+        'fingerprint' => WebShopFinding::fingerprintFor($product),
+    ]);
+}
+
+it('drops a web suggestion whose page is gone, and says so instead of asking for a selector', function (mixed $answer): void {
+    config()->set('services.typesafe.key', 'test-key');
+    $user = User::factory()->create(['shop_checks' => true]);
+    subscribeUser($user);
+    $product = reviewProduct($user, 'Beemster Extra belegen 48+ plakken');
+    $finding = reviewFinding($product);
+    $this->actingAs($user);
+    expect(dashboardHosts($user, $product))->toBe(['kaas.example']);
+    Http::fake([
+        'https://kaas.example/robots.txt' => Http::response('', 404),
+        $finding->url => $answer,
+        'https://kaas.example/shop/' => Http::response('<html>a list of other products</html>'),
+    ]);
+
+    probeShop($finding->url, $product, ['finding_id' => $finding->id])->assertOk()
+        ->assertJsonPath('state', 'error')
+        ->assertJsonPath('error.gone', true)
+        ->assertJsonPath('error.message', 'The shop no longer has this page. It may have stopped selling the product, or moved it to another link.');
+
+    expect($finding->refresh()->status)->toBe(WebFindingStatus::Unreadable)
+        ->and(WebShopFinding::shownFor($product))->toBeEmpty()
+        // Past the list the dashboard keeps for a few minutes.
+        ->and(dashboardHosts($user, $product))->toBeEmpty();
+})->with([
+    'a redirect to the shop page' => [fn () => Http::response('', 302, ['Location' => 'https://kaas.example/shop/'])],
+    'a 404' => [fn () => Http::response('', 404)],
+]);
+
+it('keeps a web suggestion whose shop refuses or has a problem', function (int $status): void {
+    $product = reviewProduct(User::factory()->create(), 'Beemster Extra belegen 48+ plakken');
+    $finding = reviewFinding($product);
+    $this->actingAs($product->user()->sole());
+    Http::fake(['https://kaas.example/robots.txt' => Http::response('', 404), $finding->url => Http::response('', $status)]);
+
+    probeShop($finding->url, $product, ['finding_id' => $finding->id])->assertOk()
+        ->assertJsonPath('state', 'error')
+        ->assertJsonPath('error.gone', false);
+
+    expect($finding->refresh()->status)->toBe(WebFindingStatus::Proposed);
+})->with([403, 503]);
+
+it('takes a dataset suggestion that is gone off the dashboard at once, past the cached list', function (): void {
+    [$user, $cheese] = reviewQueueFixture();
+    $row = collect(app(DashboardSuggestions::class)->forUser($user))->firstOrFail(fn (array $row): bool => $row['product']->is($cheese) && $row['host'] === 'spar.nl');
+    Http::fake(['*' => Http::response('', 404)]);
+
+    probeShop($row['url'], $cheese)->assertOk()->assertJsonPath('error.gone', true);
+
+    // The dashboard draws its list again in a request of its own.
+    app()->forgetScopedInstances();
+
+    expect(dashboardHosts($user, $cheese))->not->toContain('spar.nl')->not->toBeEmpty()
+        ->and(CatalogueLink::query()->where('chain', 'spar')->where('external_id', 'beemster-spar')->sole()->alive)->toBeFalse();
+});
+
+it('leaves the suggestions of others alone when a pasted link is gone', function (): void {
+    [$user, $cheese] = reviewQueueFixture();
+    $foreign = reviewFinding(reviewProduct(User::factory()->create(), 'Someone else\'s cheese'));
+    $hosts = dashboardHosts($user, $cheese);
+    Http::fake(['*' => Http::response('', 404)]);
+
+    probeShop('https://shop.example.com/p/1', $cheese, ['finding_id' => $foreign->id])->assertOk()->assertJsonPath('error.gone', true);
+    app()->forgetScopedInstances();
+
+    expect($foreign->refresh()->status)->toBe(WebFindingStatus::Proposed)
+        ->and(CatalogueLink::query()->count())->toBe(0)
+        ->and(dashboardHosts($user, $cheese))->toBe($hosts);
 });

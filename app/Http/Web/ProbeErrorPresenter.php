@@ -14,7 +14,7 @@ use App\Support\ShopNames;
 final class ProbeErrorPresenter
 {
     /**
-     * @return array{code: string, message: string, offersRequest: bool, leads: list<array{shop: string, price: string, title: string}>, lookingUpLeads: bool, linkToken: ?string}
+     * @return array{code: string, message: string, gone: bool, offersRequest: bool, leads: list<array{shop: string, price: string, title: string}>, lookingUpLeads: bool, linkToken: ?string}
      */
     public static function of(ProbeOutcome $outcome, bool $lookingUpLeads = false, ?string $linkToken = null): array
     {
@@ -23,6 +23,7 @@ final class ProbeErrorPresenter
         return [
             'code' => $code,
             'message' => self::message($outcome),
+            'gone' => $outcome->saysGone(),
             'offersRequest' => $outcome->errorCode === ProbeFailure::ExtractionFailed && $outcome->extractionReason !== 'amazon_no_featured_offer',
             'leads' => self::leads($outcome),
             'lookingUpLeads' => $lookingUpLeads,
@@ -50,7 +51,9 @@ final class ProbeErrorPresenter
             ProbeFailure::TemporaryFailure => self::persists($outcome)
                 ? 'This shop hasn\'t answered our last ' . self::fact($outcome, 'failures', '0') . ' requests. Trying again now won\'t help.'
                 : 'The shop is having a server problem (HTTP ' . self::fact($outcome, 'status', '5xx') . '). Try again later.',
-            ProbeFailure::HttpError => 'The shop answered with an error. Check the link and try again.',
+            ProbeFailure::HttpError => $outcome->saysGone()
+                ? 'The shop no longer has this page. It may have stopped selling the product, or moved it to another link.'
+                : 'The shop answered with an error. Check the link and try again.',
             ProbeFailure::CurrencyMismatch => 'That shop sells in ' . self::fact($outcome, 'actual', '?') . ' but this product is tracked in ' . self::fact($outcome, 'expected', '?') . '. Multi-currency tracking is not supported yet.',
             ProbeFailure::ShopNotServable => 'This shop builds its prices in the browser, so there is nothing for DipCatch to read on the page. It cannot be tracked.',
             ProbeFailure::NotAShop => 'This is a comparison site, not a shop. Paste the link of the shop that sells it.',

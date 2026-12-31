@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import type { MockInstance } from 'vitest';
-import { catalogueRow, comparisonWith, errorResult, previewResult, suggestionsWith } from '@/test/addShop';
+import { catalogueRow, comparisonWith, errorResult, goneResult, previewResult, suggestionsWith } from '@/test/addShop';
 import { answerWith, renderOnPage } from '@/test/render';
 import type { ProbeResult, ShopComparison } from '@/types/add-shop';
 import { AddShopPanel } from './AddShopPanel';
@@ -259,4 +259,16 @@ test('a shop that is being added cannot be cancelled any more', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Different product' }));
 
     expect(screen.queryByLabelText('Add another shop')).toBeNull();
+});
+
+test('the list of suggestions loads again when the page of one is gone', async () => {
+    answerWith(goneResult());
+    const reload = vi.spyOn(router, 'reload').mockImplementation(() => undefined);
+    renderOnPage(<AddShopPanel product={product} suggestions={suggestions} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Spar' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('The shop no longer has this page.');
+    expect(reload).toHaveBeenCalledOnce();
+    expect(reload.mock.calls[0]?.[0]).toMatchObject({ only: ['shopSuggestions'] });
 });

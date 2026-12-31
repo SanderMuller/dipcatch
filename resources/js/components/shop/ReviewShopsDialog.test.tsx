@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import type { MockInstance } from 'vitest';
-import { errorResult, previewResult, reviewItem, reviewProduct } from '@/test/addShop';
+import { errorResult, goneResult, previewResult, reviewItem, reviewProduct } from '@/test/addShop';
 import { renderOnPage } from '@/test/render';
 import type { ProbeResult, ReviewItem } from '@/types/add-shop';
 import { ReviewShopsDialog } from './ReviewShopsDialog';
@@ -198,4 +198,60 @@ test('a price filled in by hand starts in the currency of the product', async ()
     open();
 
     expect(await screen.findByRole('button', { name: 'Currency GBP' })).toBeDefined();
+});
+
+test('a page that is gone takes its suggestion away, and offers the next one only', async () => {
+    serve([cheese, coffee], goneResult());
+    const post = answerForms();
+    const onChanged = open();
+
+    expect((await screen.findByTestId('review-page-gone')).textContent).toBe('This shop no longer sells this productIts page is gone, so we removed this suggestion.');
+    expect(screen.getByTestId('review-status').textContent).toBe('This shop no longer sells this product. Its page is gone, so we removed this suggestion.');
+
+    for (const test of ['review-page-error', 'review-keep-link', 'review-add', 'review-skip', 'review-decline']) {
+        expect(screen.queryByTestId(test)).toBeNull();
+    }
+
+    await press('review-next');
+    await position('Suggestion 2 of 2');
+    await press('review-next');
+
+    expect((await screen.findByTestId('review-done')).textContent).toContain('You added no shops. 2 suggestions were removed, because the shops no longer sell the products.');
+    expect(post).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onChanged).toHaveBeenCalledOnce();
+});
+
+test('the dashboard loads again when the dialog closes on a page that is gone', async () => {
+    serve([cheese, coffee], goneResult());
+    const onChanged = open();
+
+    await screen.findByTestId('review-page-gone');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+    expect(onChanged).toHaveBeenCalledOnce();
+});
+
+test('the focus stays in the dialog when the page turns out to be gone', async () => {
+    let answerPage = (): void => undefined;
+    const answer = serve([cheese], goneResult());
+    const answers = answer.getMockImplementation() as typeof fetch;
+    answer.mockImplementation(async (input, init) => {
+        if ((input as string).includes('shop-probe')) {
+            await new Promise<void>((resolve) => {
+                answerPage = resolve;
+            });
+        }
+
+        return answers(input, init);
+    });
+    open();
+    const skipButton = await screen.findByTestId('review-skip');
+    skipButton.focus();
+
+    answerPage();
+    await screen.findByTestId('review-page-gone');
+
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
 });

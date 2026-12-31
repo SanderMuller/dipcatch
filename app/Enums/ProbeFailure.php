@@ -68,6 +68,19 @@ enum ProbeFailure: string
     case NotListedOnline = 'not_listed_online';
 
     /**
+     * Whether the shop said the product's page is gone: a 404 or a 410, a
+     * redirect away from it, or the shop's own "not on our site". Any other
+     * failure says nothing about the product.
+     *
+     * @param  array<string, mixed>|null  $context  The probe's context for this failure.
+     */
+    public function saysGone(?array $context): bool
+    {
+        return $this === self::NotListedOnline
+            || ($this === self::HttpError && in_array($context['status'] ?? null, [404, 410], strict: true));
+    }
+
+    /**
      * Whether this wall is one worth keeping the URL behind.
      *
      * A page that cannot be read today is still a page that sells the thing,

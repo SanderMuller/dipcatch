@@ -190,7 +190,7 @@ final class AddShopTool extends Tool
         return [
             'product_id' => $schema->string()->format('uuid')->description('The product to add this shop to.')->required(),
             'url' => $schema->string()->description('A product page at another shop. Required unless confirm is true.'),
-            'draft' => $schema->string()->description('The draft token from the previous call. Send it only alongside confirm: true; on its own it is refused.'),
+            'draft' => $schema->string()->description('The draft id from the previous call, such as "draft-7k3m9q2x5w8r1t4z". Send it only alongside confirm: true; on its own it is refused.'),
             'confirm' => $schema->boolean()->description('Set true, with a draft, to actually add the shop.'),
             'variant_key' => $schema->string()->description('Which variant to track, when the previous call reported several.'),
             'keep_as_link' => $schema->boolean()->description('Set true with a url to keep a page DipCatch cannot read — one this tool has already refused, or one a shop blocks. It is saved as a link, never priced, and never counts towards cheapest or best value. No draft and no confirm: there is no price to check. DipCatch retries it weekly and starts tracking it by itself if the page ever becomes readable, so a blocked shop is worth keeping rather than discarding.'),

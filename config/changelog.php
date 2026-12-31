@@ -29,6 +29,12 @@ return [
 
     'entries' => [
         [
+            'date' => '2026-12-30',
+            'category' => 'fix',
+            'title' => 'Suggested shops without the product are removed',
+            'body' => "Some suggested shops no longer sold the product, and opening one asked you for technical details. DipCatch now says that the product is gone, removes the suggestion and offers you the next one.\n\nIt also checks older suggestions again, so you should run into fewer of these.",
+        ],
+        [
             'date' => '2026-12-29',
             'category' => 'feature',
             'title' => 'Add DipCatch from Claude\'s directory',

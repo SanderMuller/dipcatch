@@ -228,6 +228,12 @@ final class WebShopFinding extends Model
             ->update(array_map(static fn (mixed $value): mixed => is_array($value) ? json_encode($value) : $value, $columns));
     }
 
+    /** The shop no longer sells it: the suggestion goes, for every place that shows it. */
+    public function markGone(): void
+    {
+        $this->writeIfUnchanged(WebFindingStatus::Proposed, ['status' => WebFindingStatus::Unreadable, 'failure' => 'gone', 'next_attempt_at' => null]);
+    }
+
     public function isLead(): bool
     {
         return $this->lead_url !== null;

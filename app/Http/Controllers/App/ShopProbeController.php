@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App;
 
 use App\Actions\Shops\ProbeOutcome;
 use App\Actions\Shops\ShopDraft;
+use App\Actions\Suggestions\SuggestShops;
 use App\Actions\Tracking\PreviewNewProduct;
 use App\Actions\Tracking\PreviewShopForProduct;
 use App\Actions\Tracking\ShopPreview;
@@ -15,11 +16,14 @@ use App\Http\Web\ProbeErrorPresenter;
 use App\Http\Web\ProbePresenter;
 use App\Http\Web\ShopComparisonPresenter;
 use App\Jobs\PrewarmShopSearches;
+use App\Models\CatalogueLink;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use App\Models\WebShopFinding;
 use App\Services\ShopDiscovery\WebShopDiscovery;
+use App\Services\Suggestions\ShopSuggestion;
+use App\Support\DashboardSuggestions;
 use App\Support\Drafts\LinkToken;
 use App\Support\UrlNormalizer;
 use Illuminate\Database\Eloquent\Builder as EloquentQueryBuilder;
@@ -37,6 +41,7 @@ final class ShopProbeController extends Controller
         private readonly PreviewNewProduct $previewNewProduct,
         private readonly PreviewShopForProduct $previewShop,
         private readonly WebShopDiscovery $discovery,
+        private readonly SuggestShops $suggest,
     ) {}
 
     public function __invoke(ProbeShopRequest $request): JsonResponse
@@ -89,8 +94,11 @@ final class ShopProbeController extends Controller
     private function forProduct(ProbeShopRequest $request, User $user, Product $product): array
     {
         $input = $request->safe();
-        [$url, $variantKey] = $this->suggested($product, $input->nullableInteger('finding_id'))
-            ?? [$input->string('url')->toString(), $input->nullableString('variant_key')];
+        $finding = $this->suggested($product, $input->nullableInteger('finding_id'));
+        // The address comes from the finding, so the browser's own is not used.
+        [$url, $variantKey] = $finding instanceof WebShopFinding
+            ? [$finding->add_url ?? $finding->url, $finding->variant_key]
+            : [$input->string('url')->toString(), $input->nullableString('variant_key')];
         $preview = ($this->previewShop)(
             $user,
             $product->load('shops'),
@@ -102,6 +110,10 @@ final class ShopProbeController extends Controller
         );
 
         if ($preview->draft === null) {
+            if ($preview->outcome->saysGone()) {
+                $this->dropSuggestion($user, $product, $url, $finding);
+            }
+
             return $this->notRead($preview->outcome, $variantKey, $user, $product, $url);
         }
 
@@ -127,17 +139,32 @@ final class ShopProbeController extends Controller
         return $product->category?->department()->countsItems() === true;
     }
 
-    /**
-     * The page a web suggestion names, with the variant its read picked. The
-     * address comes from the finding, so the browser's own is not used.
-     *
-     * @return array{0: string, 1: ?string}|null
-     */
-    private function suggested(Product $product, ?int $findingId): ?array
+    /** The web suggestion the person picked, on this product only. */
+    private function suggested(Product $product, ?int $findingId): ?WebShopFinding
     {
-        $finding = $findingId === null ? null : WebShopFinding::query()->where('product_id', $product->id)->find($findingId);
+        return $findingId === null ? null : WebShopFinding::query()->where('product_id', $product->id)->find($findingId);
+    }
 
-        return $finding instanceof WebShopFinding ? [$finding->add_url ?? $finding->url, $finding->variant_key] : null;
+    /**
+     * A suggestion whose page is gone leads nowhere for anyone, so it goes
+     * without being asked. The record of a dataset row counts for every
+     * account, so the row is looked up by the address that was read: the
+     * browser does not get to name it.
+     */
+    private function dropSuggestion(User $user, Product $product, string $url, ?WebShopFinding $finding): void
+    {
+        $finding?->markGone();
+
+        $listed = $finding instanceof WebShopFinding ? null : array_find(
+            ($this->suggest)($product, verify: false),
+            static fn (ShopSuggestion $suggestion): bool => $suggestion->url === $url,
+        );
+
+        if ($listed instanceof ShopSuggestion) {
+            CatalogueLink::record($listed->chain, $listed->externalId, alive: false);
+        }
+
+        DashboardSuggestions::forget($user);
     }
 
     /**

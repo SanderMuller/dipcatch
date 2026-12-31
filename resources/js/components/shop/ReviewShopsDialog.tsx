@@ -1,4 +1,4 @@
-import { ExclamationTriangleIcon, PlusIcon, ScaleIcon } from '@heroicons/react/20/solid';
+import { ExclamationTriangleIcon, InformationCircleIcon, PlusIcon, ScaleIcon } from '@heroicons/react/20/solid';
 import { router } from '@inertiajs/react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
@@ -15,7 +15,7 @@ import { route } from '@/lib/routes';
 import { useLast } from '@/lib/useLast';
 import { useShopProbe } from '@/lib/useShopProbe';
 import type { ShopProbe } from '@/lib/useShopProbe';
-import type { ReviewItem, ReviewProduct, ShopComparison, ShopPreview, TitleWord } from '@/types/add-shop';
+import type { ProbeResult, ReviewItem, ReviewProduct, ShopComparison, ShopPreview, TitleWord } from '@/types/add-shop';
 import { PreviewPhotos } from './PreviewPhotos';
 import { PreviewSignals } from './PreviewSignals';
 import { ProbeErrorMessage, ProbeFeedback } from './ProbeFeedback';
@@ -31,15 +31,16 @@ type Props = {
     /** The suggestion the person picked; null keeps the dialog closed. */
     chosen: SuggestionToReview | null;
     onClose: () => void;
-    /** Once the dialog is closed: a shop was added or a suggestion hidden, so the list needs to load again. */
+    /** Once the dialog is closed: a shop was added or a suggestion went, so the list needs to load again. */
     onChanged: () => void;
 };
 
-type Outcome = 'added' | 'declined' | 'skipped';
+/** `removed`: the shop no longer sells it, so DipCatch dropped the suggestion itself. */
+type Outcome = 'added' | 'declined' | 'removed' | 'skipped';
 
 type Counts = Record<Outcome, number>;
 
-const NONE: Counts = { added: 0, declined: 0, skipped: 0 };
+const NONE: Counts = { added: 0, declined: 0, removed: 0, skipped: 0 };
 
 /**
  * The dashboard's suggested shops one by one, each beside the product it
@@ -65,7 +66,7 @@ export function ReviewShopsDialog({ chosen, onClose, onChanged }: Props): ReactE
     const close = (): void => {
         onClose();
 
-        if (counts.added + counts.declined > 0) {
+        if (counts.added + counts.declined + counts.removed > 0) {
             onChanged();
         }
     };
@@ -110,7 +111,11 @@ function Review({ chosen, counts, onReviewed, onClose }: { chosen: SuggestionToR
                     onReviewed(outcome);
                     next();
                 }}
-                onGone={next}
+                onRemoved={() => {
+                    // Counted now: the dialog can close before "Continue".
+                    onReviewed('removed');
+                }}
+                onPass={next}
             />
         );
     }
@@ -169,11 +174,15 @@ function useReviewItems({ productId, host }: SuggestionToReview, onFailed: () =>
     return { items, total, next };
 }
 
-function summaryOf({ added, declined, skipped }: Counts): string {
+function summaryOf({ added, declined, removed, skipped }: Counts): string {
     const parts = [added === 0 ? 'You added no shops.' : `You added ${added} ${added === 1 ? 'shop' : 'shops'}.`];
 
     if (declined > 0) {
         parts.push(declined === 1 ? '1 suggestion is hidden for its product.' : `${declined} suggestions are hidden for their products.`);
+    }
+
+    if (removed > 0) {
+        parts.push(removed === 1 ? '1 suggestion was removed, because the shop no longer sells the product.' : `${removed} suggestions were removed, because the shops no longer sell the products.`);
     }
 
     if (skipped > 0) {
@@ -183,14 +192,33 @@ function summaryOf({ added, declined, skipped }: Counts): string {
     return parts.join(' ');
 }
 
-function Step({ item, position, total, onReviewed, onGone }: { item: ReviewItem; position: number; total: number; onReviewed: (outcome: Outcome) => void; onGone: () => void }): ReactElement {
+type StepProps = {
+    item: ReviewItem;
+    position: number;
+    total: number;
+    onReviewed: (outcome: Exclude<Outcome, 'removed'>) => void;
+    onRemoved: () => void;
+    /** On to the next one, with nothing to count. */
+    onPass: () => void;
+};
+
+function Step({ item, position, total, onReviewed, onRemoved, onPass }: StepProps): ReactElement {
     const { productId, url, findingId, shop } = item;
-    const { product, retry } = useReviewProduct(productId, onGone);
-    const probe = useShopProbe({ productId });
+    const { product, retry } = useReviewProduct(productId, onPass);
+    const [declining, setDeclining] = useState(false);
+    const probe = useShopProbe({
+        productId,
+        onGone: () => {
+            // "Different product" is on its way and counts already.
+            if (! declining) {
+                onRemoved();
+            }
+        },
+    });
     const { check, result } = probe;
     const comparison = result?.state === 'preview' ? result.preview.comparison : null;
+    const pageGone = isGone(result);
     const heading = useRef<HTMLDivElement>(null);
-    const [declining, setDeclining] = useState(false);
     const { sending, add, keepLink } = useAddShop({
         productId,
         probe,
@@ -258,7 +286,7 @@ function Step({ item, position, total, onReviewed, onGone }: { item: ReviewItem;
             </div>
 
             {/* Always in the step: one that comes with its text is not announced. */}
-            <p role="status" className="sr-only" data-test="review-status">{result?.state === 'preview' ? spokenPreview(result.preview) : ''}</p>
+            <p role="status" className="sr-only" data-test="review-status">{spokenResult(result)}</p>
 
             <div className="mt-6 space-y-5" data-test="review-shop">
                 <div className="grid gap-4 md:grid-cols-2">
@@ -272,42 +300,63 @@ function Step({ item, position, total, onReviewed, onGone }: { item: ReviewItem;
                     className="sticky bottom-0 -mx-6 -mb-6 grid grid-cols-2 gap-2 rounded-b-xl border-t border-zinc-950/5 bg-white px-6 pt-4 pb-6 sm:flex sm:items-center sm:gap-3 dark:border-white/10 dark:bg-zinc-800"
                     data-test="review-actions"
                 >
-                    <Button
-                        variant="ghost"
-                        aria-disabled={busy || undefined}
-                        onClick={() => {
-                            if (! busy) {
-                                onReviewed('skipped');
-                            }
-                        }}
-                        className="order-1 sm:order-none sm:me-auto"
-                        data-test="review-skip"
-                    >
-                        Skip for now
-                    </Button>
-                    <Button
-                        loading={declining}
-                        onClick={() => {
-                            if (! busy) {
-                                decline();
-                            }
-                        }}
-                        className="order-1 sm:order-none"
-                        data-test="review-decline"
-                    >
-                        Different product
-                    </Button>
-                    {result?.state === 'error' && result.error.linkToken !== null
-                        ? (
-                            <Button variant="primary" loading={sending === 'link'} onClick={declining ? undefined : keepLink} className="col-span-2" data-test="review-keep-link">Keep as a link</Button>
-                        )
+                    {pageGone
+                        ? <Button variant="primary" loading={declining} onClick={onPass} className="col-span-2 sm:ms-auto" data-test="review-next">Continue</Button>
                         : (
-                            <Button variant="primary" icon={PlusIcon} loading={sending === 'shop'} disabled={result?.state !== 'preview'} onClick={declining ? undefined : add} className="col-span-2" data-test="review-add">Add {shop.name}</Button>
+                            <>
+                                <Button
+                                    variant="ghost"
+                                    aria-disabled={busy || undefined}
+                                    onClick={() => {
+                                        if (! busy) {
+                                            onReviewed('skipped');
+                                        }
+                                    }}
+                                    className="order-1 sm:order-none sm:me-auto"
+                                    data-test="review-skip"
+                                >
+                                    Skip for now
+                                </Button>
+                                <Button
+                                    loading={declining}
+                                    onClick={() => {
+                                        if (! busy) {
+                                            decline();
+                                        }
+                                    }}
+                                    className="order-1 sm:order-none"
+                                    data-test="review-decline"
+                                >
+                                    Different product
+                                </Button>
+                                {result?.state === 'error' && result.error.linkToken !== null
+                                    ? (
+                                        <Button variant="primary" loading={sending === 'link'} onClick={declining ? undefined : keepLink} className="col-span-2" data-test="review-keep-link">Keep as a link</Button>
+                                    )
+                                    : (
+                                        <Button variant="primary" icon={PlusIcon} loading={sending === 'shop'} disabled={result?.state !== 'preview'} onClick={declining ? undefined : add} className="col-span-2" data-test="review-add">Add {shop.name}</Button>
+                                    )}
+                            </>
                         )}
                 </div>
             </div>
         </div>
     );
+}
+
+function isGone(result: ProbeResult | null): boolean {
+    return result?.state === 'error' && result.error.gone;
+}
+
+const GONE_TITLE = 'This shop no longer sells this product';
+const GONE_TEXT = 'Its page is gone, so we removed this suggestion.';
+
+function spokenResult(result: ProbeResult | null): string {
+    if (isGone(result)) {
+        return `${GONE_TITLE}. ${GONE_TEXT}`;
+    }
+
+    return result?.state === 'preview' ? spokenPreview(result.preview) : '';
 }
 
 /** The product as it is now, with the shops added in the steps before. Null while it loads; `retry` is there once that failed. */
@@ -448,7 +497,9 @@ function ShopPage({ item: { shop }, probe, currency }: { item: ReviewItem; probe
 
             {(result?.state === 'manual_selector' || result?.state === 'variant_chooser') && <div className="mt-3"><ProbeFeedback probe={probe} currency={currency} /></div>}
 
-            {result?.state === 'error' && (
+            {isGone(result) && <Callout icon={InformationCircleIcon} heading={GONE_TITLE} className="mt-3" data-test="review-page-gone">{GONE_TEXT}</Callout>}
+
+            {result?.state === 'error' && ! result.error.gone && (
                 <>
                     <Callout variant="danger" icon={ExclamationTriangleIcon} heading="DipCatch could not read this page" className="mt-3" role="alert" data-test="review-page-error">
                         <ProbeErrorMessage probe={probe} />

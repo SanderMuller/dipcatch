@@ -124,12 +124,16 @@ test('it can say so when the catalogue holds no match for this product', functio
 });
 
 test('it stays silent when every chain is stale — that is not an answer about this product', function (): void {
+    CheckjebonChain::query()->update(['refreshed_at' => now()->subHours(97)]);
     seedRow('spar', 'Beemster Extra belegen 48+ plakken', '150 g', '3.69', refreshedAt: now()->subHours(97), link: 'beemster-spar-1/');
 
     expect(shopSuggestions(suggestionProduct()))->toMatchArray(['catalogue' => [], 'catalogueUsable' => false]);
 });
 
 test('it stays silent when the catalogue itself is empty', function (): void {
+    // An import keeps no chain without prices.
+    CheckjebonChain::query()->delete();
+
     expect(shopSuggestions(suggestionProduct()))->toMatchArray(['catalogue' => [], 'catalogueUsable' => false]);
 });
 

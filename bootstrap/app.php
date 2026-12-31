@@ -14,6 +14,7 @@ use App\Console\Commands\PruneOldChecksCommand;
 use App\Console\Commands\PruneUnusedOAuthClientsCommand;
 use App\Console\Commands\PruneWebSearchesCommand;
 use App\Console\Commands\RecheckActiveShopsCommand;
+use App\Console\Commands\RecheckSuggestedShopsCommand;
 use App\Console\Commands\RefreshBolOffersCommand;
 use App\Console\Commands\RefreshCheckjebonDatasetCommand;
 use App\Console\Commands\RetryReferenceShopsCommand;
@@ -169,6 +170,12 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $schedule->command(DiscoverWebShopsCommand::class)
             ->dailyAt('02:40')
+            ->withoutOverlapping(60)
+            ->onOneServer();
+
+        // After discovery, which starts stale suggestions over by itself.
+        $schedule->command(RecheckSuggestedShopsCommand::class)
+            ->dailyAt('02:50')
             ->withoutOverlapping(60)
             ->onOneServer();
 

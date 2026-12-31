@@ -1,4 +1,5 @@
 import { ExclamationTriangleIcon, ScaleIcon } from '@heroicons/react/20/solid';
+import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { AiFeaturePrompt } from '@/components/ai/AiFeaturePrompt';
@@ -13,6 +14,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { Heading } from '@/components/ui/Text';
 import { useShopProbe } from '@/lib/useShopProbe';
 import type { ShopProbe } from '@/lib/useShopProbe';
+import { besideOthers } from '@/lib/visits';
 import type { ShopComparison, ShopPreview, ShopSuggestionsData } from '@/types/add-shop';
 import { PreviewSignals } from './PreviewSignals';
 import { ProbeErrorMessage, ProbeFeedback } from './ProbeFeedback';
@@ -42,7 +44,12 @@ type Props = {
 export function AddShopPanel({ product, suggestions, start = null, onAdded }: Props): ReactElement {
     const [url, setUrl] = useState('');
     const [added, setAdded] = useState('');
-    const probe = useShopProbe({ productId: product.id });
+    const probe = useShopProbe({
+        productId: product.id,
+        onGone: () => {
+            router.reload({ ...besideOthers, only: ['shopSuggestions'] });
+        },
+    });
     const stage = stageOf(probe);
     const urlInput = useRef<HTMLInputElement>(null);
     const root = useFocusOnStage(stage, urlInput);

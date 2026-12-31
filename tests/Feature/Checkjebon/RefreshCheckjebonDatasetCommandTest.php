@@ -118,6 +118,28 @@ test('a chain the app has never heard of is imported from the payload alone', fu
         ->and(CheckjebonChain::query()->where('chain', 'newchain')->value('base_url'))->toBe('https://www.newchain.nl/p/');
 });
 
+test('a stored chain whose base URL is gone upstream stays fresh while its prices do', function (): void {
+    seedChains(now()->subHours(CheckjebonChain::MAX_AGE_HOURS + 1));
+    Http::fake([checkjebonUrl() => Http::response(json_encode([
+        ['n' => 'jumbo', 'c' => 'Jumbo', 'd' => [['n' => 'New item', 'l' => 'new-item-1', 'p' => 1.99, 's' => '100 g']]],
+    ], JSON_THROW_ON_ERROR))]);
+
+    expect(CheckjebonChain::freshByKey())->toBeEmpty();
+
+    $this->artisan(RefreshCheckjebonDatasetCommand::class)->assertSuccessful();
+
+    expect(array_keys(CheckjebonChain::freshByKey()))->toBe(['jumbo'])
+        ->and(CheckjebonChain::query()->where('chain', 'jumbo')->value('base_url'))->toBe('https://www.jumbo.com/producten/');
+});
+
+test('finding the fresh chains does not read the prices', function (): void {
+    seedChains();
+    DB::enableQueryLog();
+
+    expect(CheckjebonChain::freshByKey())->toHaveKey('ah')
+        ->and(collect(DB::getQueryLog())->pluck('query')->implode(' '))->not->toContain('checkjebon_prices');
+});
+
 test('an empty chain gets no metadata, so an empty upstream records no chain', function (): void {
     Http::fake([checkjebonUrl() => Http::response(checkjebonFixture())]);
 

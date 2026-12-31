@@ -20,15 +20,23 @@ use JsonException;
  *
  * It carries the snapshot rather than a decomposed draft so the confirm path
  * rebuilds through `ShopDraft::fromSnapshot()`, the same reader the web uses.
- * Encrypted, so a client cannot read or edit a price; stamped, so a stale
- * draft is refused instead of quietly writing an old one; and bound to the
- * account it was issued for, so it means what it claims — that this user saw
- * this and agreed to it. And spent on first use, so a replayed confirm cannot
- * write the same product twice.
+ * The snapshot stays in the cache and the client gets a short id for it, so it
+ * cannot read or edit a price. The whole encrypted snapshot used to be the
+ * token: ChatGPT warned its users about it as "suspicious content: opaque or
+ * disguised payload", and an assistant had to copy a thousand characters
+ * without a mistake. Stamped, so a stale draft is refused instead of quietly
+ * writing an old one; and bound to the account it was issued for, so it means
+ * what it claims — that this user saw this and agreed to it. And spent on
+ * first use, so a replayed confirm cannot write the same product twice.
  */
 final readonly class DraftToken
 {
     private const int TTL_SECONDS = 900;
+
+    /** Longer than the draft is valid, so a late confirm hears that it expired and not that it is unreadable. */
+    private const int KEPT_SECONDS = 86400;
+
+    private const string PREFIX = 'draft-';
 
     /**
      * @param  array<string, mixed>  $snapshot
@@ -36,11 +44,11 @@ final readonly class DraftToken
      */
     public static function issue(User $owner, array $snapshot, string $url, string $adapterKey, ?string $variantKey, ?string $productId = null, ?string $titleOverride = null, array $selectors = []): string
     {
-        return Crypt::encryptString(json_encode([
-            'v' => 1,
+        // Not a secret on its own: `open()` also checks the account.
+        $id = self::PREFIX . Str::lower(Str::random());
+
+        Cache::put(self::cacheKey($id), Crypt::encryptString(json_encode([
             'at' => CarbonImmutable::now()->getTimestamp(),
-            // Spent on first use, so one approval writes one product or shop.
-            'n' => Str::random(32),
             'uid' => self::ownerKey($owner),
             'pid' => $productId,
             'snapshot' => $snapshot,
@@ -52,7 +60,14 @@ final readonly class DraftToken
             'titleOverride' => $titleOverride,
             // Only what the price was read with: another reader needs none.
             'selectors' => $adapterKey === 'user-selector' ? $selectors : [],
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR)), self::KEPT_SECONDS);
+
+        return $id;
+    }
+
+    private static function cacheKey(string $id): string
+    {
+        return 'mcp:draft:' . $id;
     }
 
     private static function ownerKey(User $owner): string
@@ -69,8 +84,14 @@ final readonly class DraftToken
      */
     public static function open(User $owner, string $token, ?string $productId = null, bool $countsItems = false): ShopDraft|DraftFailure
     {
+        $stored = preg_match('/^' . self::PREFIX . '[a-z0-9]{16}$/D', $token) === 1 ? Cache::get(self::cacheKey($token)) : null;
+
+        if (! is_string($stored)) {
+            return DraftFailure::Malformed;
+        }
+
         try {
-            $payload = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
+            $payload = json_decode(Crypt::decryptString($stored), true, 512, JSON_THROW_ON_ERROR);
         } catch (DecryptException|JsonException) {
             return DraftFailure::Malformed;
         }
@@ -102,12 +123,6 @@ final readonly class DraftToken
             return DraftFailure::WrongProduct;
         }
 
-        $nonce = $payload['n'] ?? null;
-
-        if (! is_string($nonce) || $nonce === '') {
-            return DraftFailure::Malformed;
-        }
-
         $snapshot = $payload['snapshot'] ?? null;
         $url = $payload['url'] ?? null;
         $adapterKey = $payload['adapterKey'] ?? null;
@@ -121,7 +136,7 @@ final readonly class DraftToken
         // Last, so a token refused for any other reason stays usable once
         // that is fixed. `add` is atomic: two confirms sent at once cannot
         // both pass.
-        if (! Cache::add('mcp:draft-spent:' . $nonce, true, self::TTL_SECONDS)) {
+        if (! Cache::add('mcp:draft-spent:' . $token, true, self::TTL_SECONDS)) {
             return DraftFailure::Spent;
         }
 

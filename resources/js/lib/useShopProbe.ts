@@ -36,6 +36,12 @@ type Check = {
 
 type State = Pick<ShopProbe, 'url' | 'checking' | 'result' | 'errors'>;
 
+type Options = {
+    productId: string | null;
+    /** The shop no longer has the page: the suggestion it came from is dropped. */
+    onGone?: (() => void) | undefined;
+};
+
 const NOTHING: State = { url: '', checking: false, result: null, errors: {} };
 
 /**
@@ -43,10 +49,15 @@ const NOTHING: State = { url: '', checking: false, result: null, errors: {} };
  * answer of an earlier check never replaces a later one: starting a check
  * stops the one before it.
  */
-export function useShopProbe({ productId }: { productId: string | null }): ShopProbe {
+export function useShopProbe({ productId, onGone }: Options): ShopProbe {
     const [state, setState] = useState<State>(NOTHING);
     const running = useRef<AbortController | null>(null);
     const last = useRef<Check | null>(null);
+    const gone = useRef(onGone);
+
+    useEffect(() => {
+        gone.current = onGone;
+    }, [onGone]);
 
     const stop = useCallback((): void => {
         running.current?.abort();
@@ -71,7 +82,15 @@ export function useShopProbe({ productId }: { productId: string | null }): ShopP
 
         postJson<ProbeResult>(route('app.shop-probe'), { ...check, ...(productId === null ? {} : { product_id: productId }) }, request.signal)
             .then((result) => {
+                if (running.current !== request) {
+                    return;
+                }
+
                 answer({ result });
+
+                if (result.state === 'error' && result.error.gone) {
+                    gone.current?.();
+                }
             })
             .catch((error: unknown) => {
                 if (running.current !== request || isAborted(error)) {
@@ -157,6 +176,7 @@ function failed(error: unknown): ProbeResult {
         error: {
             code: 'request_failed',
             message: refused ?? 'DipCatch could not check this page. Try it again.',
+            gone: false,
             offersRequest: false,
             leads: [],
             lookingUpLeads: false,

@@ -53,7 +53,12 @@ export function previewResult(change: Partial<ShopPreview> = {}, draft = 'draft-
 }
 
 export function errorResult(message: string, linkToken: string | null = null): ProbeResult {
-    return { state: 'error', error: { code: 'blocked', message, offersRequest: false, leads: [], lookingUpLeads: false, linkToken } };
+    return { state: 'error', error: { code: 'blocked', message, gone: false, offersRequest: false, leads: [], lookingUpLeads: false, linkToken } };
+}
+
+/** The shop no longer has the page. */
+export function goneResult(): ProbeResult {
+    return { state: 'error', error: { code: 'http_error', message: 'The shop no longer has this page.', gone: true, offersRequest: false, leads: [], lookingUpLeads: false, linkToken: 'link-1' } };
 }
 
 export function catalogueRow(name: string, change: Partial<CatalogueSuggestion> = {}): CatalogueSuggestion {
