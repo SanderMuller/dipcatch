@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import { renderOnPage } from '@/test/render';
 import type { PlanComparisonData } from '@/types/billing';
@@ -84,6 +84,24 @@ test.each([
     expect(screen.getByRole('link', { name: 'Manage subscription' }).getAttribute('href')).toBe('/billing/portal');
 });
 
+test('goes to Stripe and Google Play as other sites, the first also from a late payment', () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined);
+    show({ isPro: true, notice: ['past-due'], portalUrl: '/billing/portal', playUrl: 'https://play.google.com/store/account/subscriptions' });
+    const stay = (event: Event): void => {
+        event.preventDefault();
+    };
+    window.addEventListener('click', stay);
+
+    for (const [name, href] of [['Update payment details', '/billing/portal'], ['Manage subscription', '/billing/portal'], ['Manage in Google Play', 'https://play.google.com/store/account/subscriptions']] as const) {
+        const link = screen.getByRole('link', { name });
+        expect(link.getAttribute('href')).toBe(href);
+        fireEvent.click(link);
+    }
+
+    window.removeEventListener('click', stay);
+    expect(visit).not.toHaveBeenCalled();
+});
+
 test('shows how much of the plan is used', () => {
     show({ usage: { ...free.usage, products: { count: 24, max: 20, usedPercent: 100, note: 'Full. Pro holds up to 250.' }, shops: null } });
 
@@ -148,6 +166,12 @@ describe('after a checkout', () => {
 
         expect(within(screen.getByRole('status')).getByTestId('checkout-welcome')).toBeDefined();
         expect(reload).not.toHaveBeenCalled();
+    });
+
+    test('does not welcome an account that is paused after a chargeback', () => {
+        show({ isPro: true, notice: ['blocked'] }, true);
+
+        expect(screen.queryByTestId('checkout-welcome')).toBeNull();
     });
 
     test('says nothing about a checkout that was not', () => {

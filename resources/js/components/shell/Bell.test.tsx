@@ -47,6 +47,14 @@ test('opening an alert marks it read', async () => {
     expect(fetch.mock.calls[0]?.[0]).toBe('/app/alerts/n1/read');
 });
 
+test('"Mark all read" marks them, and draws the bell again only', async () => {
+    const post = vi.spyOn(router, 'post').mockImplementation(() => undefined);
+    await openBell([alert]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark all read' }));
+
+    expect(post.mock.calls[0]).toMatchObject(['/app/alerts/read', {}, { only: ['bell'] }]);
+});
+
 test('an alert without a link is text to mark read, not a dead link', async () => {
     const post = vi.spyOn(router, 'post').mockImplementation(() => undefined);
     await openBell([{ ...alert, url: null, price: null, body: 'Pro was withdrawn.' }]);

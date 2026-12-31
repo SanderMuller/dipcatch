@@ -114,6 +114,25 @@ test('the selectors form stays while they are tried, with what is wrong by field
     expect(result.current).toMatchObject({ checking: false, result: { state: 'manual_selector' } });
 });
 
+test('a variant or selectors keep the suggestion the page comes from', async () => {
+    const asked = holdChecks();
+    const { result } = renderHook(() => useShopProbe({ productId: 'p1' }));
+
+    act(() => {
+        result.current.check('https://a.example/p', 7);
+    });
+    act(() => {
+        result.current.chooseVariant('a');
+    });
+    act(() => {
+        result.current.submitSelectors(selectors);
+    });
+
+    expect(asked[1]?.body).toEqual({ url: 'https://a.example/p', finding_id: 7, variant_key: 'a', product_id: 'p1' });
+    expect(asked[2]?.body).toMatchObject({ finding_id: 7, selectors: { price: '.cost' } });
+    expect(asked[2]?.body).not.toHaveProperty('variant_key');
+});
+
 test('goes back from a picked variant to all of them without asking the shop again', async () => {
     const asked = holdChecks();
     const variants = [{ key: 'a', label: '3 kg', description: '' }, { key: 'b', label: '10 kg', description: '' }];

@@ -8,6 +8,7 @@ use App\Models\ShopSuggestionDismissal;
 use App\Models\User;
 use App\Models\WebShopFinding;
 use App\Support\DashboardSuggestions;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -179,7 +180,21 @@ it('drops a web suggestion whose page is gone, and says so instead of asking for
 })->with([
     'a redirect to the shop page' => [fn () => Http::response('', 302, ['Location' => 'https://kaas.example/shop/'])],
     'a 404' => [fn () => Http::response('', 404)],
+    'a 410' => [fn () => Http::response('', 410)],
 ]);
+
+it('reads the address of the finding, not the one the browser sends', function (): void {
+    $product = reviewProduct(User::factory()->create(), 'Beemster Extra belegen 48+ plakken');
+    $finding = reviewFinding($product);
+    $finding->forceFill(['add_url' => 'https://kaas.example/shop/beemster-plakken'])->save();
+    $this->actingAs($product->user()->sole());
+    Http::fake(['https://kaas.example/robots.txt' => Http::response('', 404), 'https://kaas.example/shop/beemster-plakken' => Http::response('', 503), '*' => Http::response('', 404)]);
+
+    probeShop('https://kaas.example/shop/something-else', $product, ['finding_id' => $finding->id])->assertOk()->assertJsonPath('error.gone', false);
+
+    Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'something-else'));
+    expect($finding->refresh()->status)->toBe(WebFindingStatus::Proposed);
+});
 
 it('drops a web suggestion whose page is gone once a variant is chosen on it', function (): void {
     $product = reviewProduct(User::factory()->create(), 'Beemster Extra belegen 48+ plakken');
@@ -205,10 +220,10 @@ it('keeps a web suggestion whose shop refuses or has a problem', function (int $
     expect($finding->refresh()->status)->toBe(WebFindingStatus::Proposed);
 })->with([403, 503]);
 
-it('takes a dataset suggestion that is gone off the dashboard at once, past the cached list', function (): void {
+it('takes a dataset suggestion that is gone off the dashboard at once, past the cached list', function (Closure $answer): void {
     [$user, $cheese] = reviewQueueFixture();
     $row = collect(app(DashboardSuggestions::class)->forUser($user))->firstOrFail(fn (array $row): bool => $row['product']->is($cheese) && $row['host'] === 'spar.nl');
-    Http::fake(['*' => Http::response('', 404)]);
+    Http::fake([$row['url'] => $answer(dirname((string) $row['url']) . '/'), 'https://www.spar.nl/robots.txt' => Http::response('', 404), '*' => Http::response('<html>a list of other products</html>')]);
 
     probeShop($row['url'], $cheese)->assertOk()->assertJsonPath('error.gone', true);
 
@@ -217,7 +232,10 @@ it('takes a dataset suggestion that is gone off the dashboard at once, past the 
 
     expect(dashboardHosts($user, $cheese))->not->toContain('spar.nl')->not->toBeEmpty()
         ->and(CatalogueLink::query()->where('chain', 'spar')->where('external_id', 'beemster-spar')->sole()->alive)->toBeFalse();
-});
+})->with([
+    'a 404' => [fn (string $parent) => Http::response('', 404)],
+    'a redirect to the page above it' => [fn (string $parent) => Http::response('', 302, ['Location' => $parent])],
+]);
 
 it('leaves the suggestions of others alone when a pasted link is gone', function (): void {
     [$user, $cheese] = reviewQueueFixture();

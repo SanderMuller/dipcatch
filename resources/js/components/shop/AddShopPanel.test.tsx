@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import type { MockInstance } from 'vitest';
-import { catalogueRow, comparisonWith, errorResult, goneResult, previewResult, suggestionsWith } from '@/test/addShop';
+import { catalogueRow, comparisonWith, errorResult, goneResult, previewResult, suggestionsWith, webRow } from '@/test/addShop';
 import { answerWith, renderOnPage } from '@/test/render';
 import type { ProbeResult, ShopComparison } from '@/types/add-shop';
 import { AddShopPanel } from './AddShopPanel';
@@ -117,6 +117,16 @@ test('checks a suggestion picked elsewhere on the page, once per pick', async ()
     expect(JSON.parse(asked.mock.calls[0]?.[1]?.body as string)).toEqual({ url: 'https://start.example/p', finding_id: 7, product_id: 'p1' });
     expect(asked).toHaveBeenCalledOnce();
     unmount();
+});
+
+test('checks a web suggestion of the list as that suggestion', async () => {
+    const asked = answerWith(previewResult());
+    renderOnPage(<AddShopPanel product={product} suggestions={suggestionsWith({ web: [webRow(7, 'Beans')] })} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Beans' }));
+
+    await screen.findByTestId('preview-compare');
+    expect(JSON.parse(asked.mock.calls[0]?.[1]?.body as string)).toEqual({ url: 'https://beans.example/p/1', finding_id: 7, product_id: 'p1' });
 });
 
 test('a page that cannot be read says why, next to the form, and can be kept as a link', async () => {

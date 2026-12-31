@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import type { MockInstance } from 'vitest';
-import { errorResult, goneResult, previewResult, reviewItem, reviewProduct } from '@/test/addShop';
+import { comparisonWith, errorResult, goneResult, previewResult, reviewItem, reviewProduct } from '@/test/addShop';
 import { renderOnPage } from '@/test/render';
 import type { ProbeResult, ReviewItem } from '@/types/add-shop';
 import { ReviewShopsDialog } from './ReviewShopsDialog';
@@ -98,6 +98,38 @@ test('walks the suggestions, sums up at the end, and tells the dashboard that so
 
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onChanged).toHaveBeenCalledOnce();
+});
+
+test('checks a web suggestion as that suggestion', async () => {
+    const asked = serve([beans]);
+    open();
+    await screen.findByTestId('review-page-price');
+
+    const probe = asked.mock.calls.find(([url]) => (url as string).includes('shop-probe'));
+    expect(JSON.parse(probe?.[1]?.body as string)).toEqual({ url: beans.url, finding_id: 7, product_id: 'cheese' });
+});
+
+test('shows the price of the page, and every reason to doubt it', async () => {
+    serve([cheese], previewResult({ price: '€3.29', unitPrice: '€6.58 /kg', comparison: comparisonWith({ doubtsSameProduct: true, otherPack: 'This page sells 300 g.', alreadyTracked: 'You already track this page.' }) }));
+    open();
+
+    expect((await screen.findByTestId('review-page-price')).textContent).toBe('€3.29 · €6.58 /kg');
+    const shop = within(screen.getByTestId('review-shop'));
+    expect(shop.getByTestId('same-product-warning').textContent).toContain('This may be a different product');
+    expect(shop.getByTestId('other-pack-note').textContent).toBe('This page sells 300 g.');
+    expect(shop.getByText('You already track this page.')).toBeDefined();
+});
+
+test('goes on when the suggestion to hide was gone already', async () => {
+    serve([cheese, coffee]);
+    vi.spyOn(router, 'post').mockImplementation((_url, _data, options) => {
+        expect(options?.onHttpException?.({ status: 404 } as never)).toBe(false);
+    });
+    open();
+    await screen.findByTestId('review-decline');
+    await press('review-decline');
+
+    await position('Suggestion 2 of 2');
 });
 
 test('closing after skips only leaves the dashboard as it is', async () => {
@@ -235,7 +267,7 @@ test('the dashboard loads again when the dialog closes on a page that is gone', 
     expect(onChanged).toHaveBeenCalledOnce();
 });
 
-test('the focus stays in the dialog when the page turns out to be gone', async () => {
+test.each(['review-skip', 'review-decline'])('the focus stays in the dialog when the page turns out to be gone, from %s', async (button) => {
     let answerPage = (): void => undefined;
     const answer = serve([cheese], goneResult());
     const answers = answer.getMockImplementation() as typeof fetch;
@@ -249,8 +281,7 @@ test('the focus stays in the dialog when the page turns out to be gone', async (
         return answers(input, init);
     });
     open();
-    const skipButton = await screen.findByTestId('review-skip');
-    skipButton.focus();
+    (await screen.findByTestId(button)).focus();
 
     answerPage();
     await screen.findByTestId('review-page-gone');

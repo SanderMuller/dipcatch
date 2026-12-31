@@ -9,7 +9,6 @@ use App\Models\Shop;
 use App\Models\ShopSuggestionVerdict;
 use App\Models\User;
 use App\Models\WebShopFinding;
-use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -291,12 +290,9 @@ it('shows an older list once more while it makes the new one after the response'
     seedRow('dirk', 'Beemster Extra belegen 48+ plakken', '150 g', '3.59', link: 'beemster-dirk');
     $this->travel(20)->hours();
     app()->forgetScopedInstances();
-    DB::enableQueryLog();
+    // Each call is a request of its own, and the first one makes the new list once it has answered.
     expect(suggestedShopRows($user))->toHaveCount(1)
-        ->and(collect(DB::getQueryLog())->pluck('query')->implode(' '))->not->toContain('checkjebon_prices');
-
-    app(DeferredCallbackCollection::class)->invoke();
-    expect(suggestedShopRows($user))->toHaveCount(2);
+        ->and(suggestedShopRows($user))->toHaveCount(2);
 });
 
 it('does not show an older list with a web suggestion that is gone, or without a new one', function (): void {
