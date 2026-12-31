@@ -244,7 +244,9 @@ final class SuggestShops
      */
     private function candidateRows(Product $product, array $chains, array $queries, array $gtins): Collection
     {
-        $conditions = array_values(array_filter(array_map(static fn (QueryTokens $query): ?array => $query->prefilter(), $queries)));
+        // Once per distinct condition: the queries of a product differ in pack
+        // size only, which the prefilter leaves out.
+        $conditions = array_values(array_unique(array_filter(array_map(static fn (QueryTokens $query): ?array => $query->prefilter(), $queries)), SORT_REGULAR));
 
         if ($conditions === []) {
             /** @var Collection<int, CheckjebonPrice> $empty */

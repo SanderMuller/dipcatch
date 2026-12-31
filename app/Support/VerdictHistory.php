@@ -9,7 +9,7 @@ use Closure;
 /**
  * What {@see PriceVerdicts} needs from each shop's last 90 days, as scalars:
  * the cache store unserializes no objects. Only its 90-day window depends on
- * the time, and it may lag the read by up to the cache hour.
+ * the time, and it may lag the read by as long as the entry is cached.
  *
  * @phpstan-type History array{
  *     newest: array{lastAt: int, price: numeric-string|null, isEvidence: bool}|null,
