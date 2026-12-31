@@ -17,7 +17,7 @@ final class UnitLineCoverage
     public const float READABLE = 0.25;
 
     /**
-     * @param  list<array<string, mixed>>  $rows  Rows from {@see PriceHistoryFluxChart}, oldest first.
+     * @param  list<array<string, mixed>>  $rows  Rows from {@see PriceHistoryChart}, oldest first.
      */
     public static function of(array $rows): float
     {

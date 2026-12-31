@@ -1,10 +1,8 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Products\ProductShow;
 use App\Models\Product;
 use App\Models\User;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function (): void {
     // The public page is throttled through Redis, whose counters outlive the
@@ -20,9 +18,7 @@ it('creates a public link and serves the page behind it', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('generateShareLink')
-        ->assertSet('shareMessage', 'Public link created.');
+    $this->post(route('app.products.share-link.store', $product))->assertInertiaFlash('message', 'Public link created.');
 
     $slug = $product->fresh()?->share_slug;
 
@@ -38,7 +34,7 @@ it('replaces the link and kills the old one', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])->call('rotateShareLink');
+    $this->put(route('app.products.share-link.update', $product), ['url' => $product->publicShareUrl()]);
 
     $slug = $product->fresh()?->share_slug;
 
@@ -54,9 +50,8 @@ it('withdraws the link so the page stops answering', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('stopSharing')
-        ->assertSet('shareMessage', 'Public sharing stopped. The link now returns a 404.');
+    $this->delete(route('app.products.share-link.destroy', $product), ['url' => $product->publicShareUrl()])
+        ->assertInertiaFlash('message', 'Public sharing stopped. The link now returns a 404.');
 
     expect($product->fresh()?->share_slug)->toBeNull();
 
@@ -70,14 +65,14 @@ it('does not overwrite a link another tab just created', function (): void {
 
     $this->actingAs($user);
 
-    $component = livewire(ProductShow::class, ['product' => $product]);
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('sharing.url', null));
 
-    // The other tab shares it while this component still believes it is not
-    // shared. The conditional update is what stops the second write.
+    // The other tab shares it while this page still offers to create a link.
+    // The conditional update is what stops the second write.
     Product::query()->whereKey($product->id)->update(['share_slug' => str_repeat('c', 32)]);
 
-    $component->call('generateShareLink')
-        ->assertSet('shareMessage', 'This product was already shared in another tab.');
+    $this->post(route('app.products.share-link.store', $product))
+        ->assertInertiaFlash('message', 'This product was already shared in another tab.');
 
     expect($product->fresh()?->share_slug)->toBe(str_repeat('c', 32));
 });
@@ -88,31 +83,40 @@ it('acts on the link the page is showing, not on a remembered one', function ():
 
     $this->actingAs($user);
 
-    $component = livewire(ProductShow::class, ['product' => $product]);
+    $shown = openProductPage($product)->inertiaProps('sharing.url');
 
-    // Another tab replaces the link. Livewire re-reads the product on the next
-    // round trip, so this page is showing the new link by the time anyone can
-    // click Stop — and stopping takes down the link they were looking at.
+    // Another tab replaces the link. Stopping or replacing the old one from
+    // this page must not take down a link its reader has never seen.
     Product::query()->whereKey($product->id)->update(['share_slug' => str_repeat('e', 32)]);
 
-    $component->call('stopSharing')
-        ->assertSet('shareMessage', 'Public sharing stopped. The link now returns a 404.');
+    $this->delete(route('app.products.share-link.destroy', $product), ['url' => $shown])
+        ->assertInertiaFlash('message', 'The link changed in another tab, so nothing was withdrawn.');
+    $this->put(route('app.products.share-link.update', $product), ['url' => $shown])
+        ->assertInertiaFlash('message', 'The link changed in another tab, so nothing was rotated.');
+
+    expect($product->fresh()?->share_slug)->toBe(str_repeat('e', 32));
+
+    // The answer shows the new link, and that one can be stopped.
+    $this->delete(route('app.products.share-link.destroy', $product), ['url' => openProductPage($product)->inertiaProps('sharing.url')])
+        ->assertInertiaFlash('message', 'Public sharing stopped. The link now returns a 404.');
 
     expect($product->fresh()?->share_slug)->toBeNull();
 });
 
-it('refuses to share somebody elses product', function (): void {
+it('refuses to share, replace or stop somebody elses link', function (): void {
     $user = User::factory()->create();
-    $mine = Product::factory()->create(['user_id' => $user->id]);
-    $stranger = Product::factory()->create(['share_slug' => null]);
+    subscribeUser($user);
+    $unshared = Product::factory()->create(['share_slug' => null]);
+    $shared = Product::factory()->create(['share_slug' => str_repeat('h', 32)]);
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $stranger])->assertForbidden();
+    $this->post(route('app.products.share-link.store', $unshared))->assertNotFound();
+    $this->put(route('app.products.share-link.update', $shared), ['url' => $shared->publicShareUrl()])->assertNotFound();
+    $this->delete(route('app.products.share-link.destroy', $shared), ['url' => $shared->publicShareUrl()])->assertNotFound();
 
-    // And the component bound to my own product cannot reach theirs.
-    expect($stranger->fresh()?->share_slug)->toBeNull()
-        ->and($mine->fresh()?->share_slug)->toBeNull();
+    expect($unshared->fresh()?->share_slug)->toBeNull()
+        ->and($shared->fresh()?->share_slug)->toBe(str_repeat('h', 32));
 });
 
 it('offers sharing on the product page to a Pro account', function (): void {
@@ -122,8 +126,8 @@ it('offers sharing on the product page to a Pro account', function (): void {
 
     $this->actingAs($user);
 
-    $this->get(route('app.products.show', $product))
-        ->assertOk()->assertSee('Public sharing')->assertSeeHtml('generateShareLink');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('sharing', ['url' => null, 'canShare' => true]));
 });
 
 it('shows the link itself once the product is shared', function (): void {
@@ -132,8 +136,8 @@ it('shows the link itself once the product is shared', function (): void {
 
     $this->actingAs($user);
 
-    $this->get(route('app.products.show', $product))->assertOk()->assertSeeHtml(route('product.public', ['slug' => str_repeat('f', 32)]))
-        ->assertSee('Stop sharing');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('sharing.url', route('product.public', ['slug' => str_repeat('f', 32)])));
 });
 
 it('offers a free account Pro instead of a new public link', function (): void {
@@ -144,11 +148,11 @@ it('offers a free account Pro instead of a new public link', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSeeHtml('data-test="sharing-pro-hint"')
-        ->assertDontSeeHtml('wire:click="generateShareLink"')
-        ->call('generateShareLink')
-        ->assertSet('shareMessage', 'Public sharing is part of Pro.');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('sharing', ['url' => null, 'canShare' => false])
+        ->where('proPitch.canBuy', true));
+
+    $this->post(route('app.products.share-link.store', $product))->assertInertiaFlash('message', 'Public sharing is part of Pro.');
 
     expect($product->fresh()?->share_slug)->toBeNull();
 });
@@ -161,21 +165,21 @@ it('keeps a link a free account made before, which it can still replace or stop'
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertDontSeeHtml('data-test="sharing-pro-hint"')
-        ->call('rotateShareLink')
-        ->assertSet('shareMessage', 'Public link replaced. The old one stops working now.')
-        ->call('stopSharing')
-        ->assertSet('shareMessage', 'Public sharing stopped. The link now returns a 404.');
+    $this->put(route('app.products.share-link.update', $product), ['url' => $product->publicShareUrl()])
+        ->assertInertiaFlash('message', 'Public link replaced. The old one stops working now.');
+    $this->delete(route('app.products.share-link.destroy', $product), ['url' => $product->fresh()?->publicShareUrl()])
+        ->assertInertiaFlash('message', 'Public sharing stopped. The link now returns a 404.');
+
+    expect($product->fresh()?->share_slug)->toBeNull();
 });
 
-it('does not let a free account create a first link by replacing one it does not have', function (): void {
+it('does not let a free account create a first link by replacing one it does not have', function (?string $url): void {
     $user = User::factory()->create();
     $product = Product::factory()->create(['user_id' => $user->id, 'share_slug' => null]);
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])->call('rotateShareLink');
+    $this->put(route('app.products.share-link.update', $product), ['url' => $url]);
 
     expect($product->fresh()?->share_slug)->toBeNull();
-});
+})->with(['no link' => [null], 'a made-up link' => ['https://dipcatch.test/p/abc']]);

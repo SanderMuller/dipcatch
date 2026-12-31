@@ -81,7 +81,7 @@ final readonly class WebPageReads
             ? ($this->probe)($product, $finding->add_url ?? $finding->url, $owner, variantKey: $finding->variant_key, spendBudget: false)
             : null;
 
-        if ($outcome instanceof ProbeOutcome && $outcome->errorCode?->saysGone($outcome->context) === true) {
+        if ($outcome?->saysGone() === true) {
             $finding->markGone();
 
             return;

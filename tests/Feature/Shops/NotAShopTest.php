@@ -5,7 +5,6 @@ use App\Console\Commands\RetryReferenceShopsCommand;
 use App\Enums\ProbeFailure;
 use App\Enums\ShopKind;
 use App\Jobs\CheckShopPrice;
-use App\Livewire\Shops\AddShop;
 use App\Mcp\Servers\DipCatchServer;
 use App\Mcp\Tools\AddShopTool;
 use App\Models\Product;
@@ -18,7 +17,6 @@ use App\Services\ShopDiscovery\WebResultFilter;
 use App\Services\ShopFetcher\ShopFetcher;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Livewire\Livewire;
 
 beforeEach(function (): void {
     Cache::flush();
@@ -29,13 +27,11 @@ test('a pasted comparison-site link is refused with a message and no keep-as-lin
     $product = Product::factory()->create(['currency' => 'EUR']);
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', $url)
-        ->call('probe')
-        ->assertSet('state', 'error')
-        ->assertSet('errorCode', 'not_a_shop')
-        ->assertSee('This is a comparison site, not a shop. Paste the link of the shop that sells it.')
-        ->assertDontSee('Keep as a link');
+    probeShop($url, $product)
+        ->assertJsonPath('state', 'error')
+        ->assertJsonPath('error.code', 'not_a_shop')
+        ->assertJsonPath('error.message', 'This is a comparison site, not a shop. Paste the link of the shop that sells it.')
+        ->assertJsonPath('error.linkToken', null);
 
     Http::assertNothingSent();
     expect(ProbeFailure::NotAShop->isWorthKeepingAsLink())->toBeFalse();

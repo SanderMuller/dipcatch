@@ -122,7 +122,5 @@
                 <x-marketing-footer-links :contact-email="$contactEmail" :home="true" />
             </footer>
         </div>
-
-        @fluxScripts
     </body>
 </html>

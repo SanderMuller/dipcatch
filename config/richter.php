@@ -52,7 +52,7 @@ return [
      * A directory that belongs here but is absent gets a stderr note: the commands report an
      * app/ directory holding classes of which none reach the graph at all.
      */
-    'entry_point_roots' => ['Jobs', 'Listeners', 'Console/Commands', 'Filament', 'Helpers', 'Http/Middleware', 'Livewire', 'Observers'],
+    'entry_point_roots' => ['Jobs', 'Listeners', 'Console/Commands', 'Filament', 'Helpers', 'Http/Middleware', 'Observers'],
 
     /*
      * Read the bodies of statically-called methods.

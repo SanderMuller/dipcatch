@@ -9,8 +9,10 @@ use App\Http\Mobile\MobileScope;
 use App\Models\MobileDevice;
 use App\Models\OAuthClient;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Passport\AccessToken;
 use Laravel\Passport\ApiTokenCookieFactory;
 use Laravel\Passport\Bridge\ClientRepository as BridgeClientRepository;
@@ -21,32 +23,6 @@ use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Token;
 use League\OAuth2\Server\Entities\ScopeEntityInterface;
-
-function mobileClient(): Client
-{
-    test()->artisan('dipcatch:mobile-client')->assertSuccessful();
-    $client = Client::query()->where('name', MobileClientCommand::CLIENT_NAME)->sole();
-    Config::set('dipcatch.mobile.oauth_client_id', $client->getKey());
-
-    return $client;
-}
-
-/**
- * @param  array<string, string>  $overrides
- */
-function mobileAuthorizeUrl(Client $client, array $overrides = []): string
-{
-    return '/oauth/authorize?' . http_build_query([
-        'client_id' => $client->getKey(),
-        'redirect_uri' => MobileClientCommand::REDIRECT_URI,
-        'response_type' => 'code',
-        'scope' => MobileScope::NAME,
-        'state' => 'state-1',
-        'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', str_repeat('v', 64), true)), '+/', '-_'), '='),
-        'code_challenge_method' => 'S256',
-        ...$overrides,
-    ]);
-}
 
 /** Signs in as the app does, through the consent screen, and returns the access token. */
 function mobileAccessToken(Client $client, User $user): string
@@ -240,17 +216,16 @@ test('another client with a live token still skips the consent screen', function
 });
 
 test('the sign-in pages link to the home page, except during a sign-in from the app', function (): void {
-    $home = 'href="' . route('home') . '"';
     $this->get(route('login'))
         ->assertOk()
-        ->assertSeeHtml($home);
+        ->assertInertia(fn (AssertableInertia $inertia): AssertableInertia => $inertia->where('linkHome', true));
 
     $this->get(mobileAuthorizeUrl(mobileClient()))->assertRedirect(route('login'));
 
     foreach (['login', 'register', 'password.request'] as $page) {
         $this->get(route($page))
             ->assertOk()
-            ->assertDontSeeHtml($home);
+            ->assertInertia(fn (AssertableInertia $inertia): AssertableInertia => $inertia->where('linkHome', false));
     }
 });
 
@@ -260,7 +235,9 @@ test('logging out on the verify-email page returns to the app sign-in', function
 
     $this->get(route('verification.notice'))
         ->assertOk()
-        ->assertSeeHtml('name="' . LogoutResponse::FIELD . '"');
+        ->assertInertia(fn (AssertableInertia $inertia): AssertableInertia => $inertia
+            ->component('auth/verify-email')
+            ->where('appSignIn', Request::create(url($url))->fullUrl()));
 
     $this->post(route('logout'), [LogoutResponse::FIELD => url($url)])->assertRedirect(url($url));
     $this->get($url)->assertRedirect(route('login'));
@@ -291,6 +268,6 @@ test('no client counts as the app while none is configured', function (): void {
     expect(OAuthClient::query()->findOrFail($client->id)->isMobileApp())->toBeFalse();
     $this->get(mobileAuthorizeUrl($client))->assertRedirect(route('login'));
     $this->get(route('login'))
-        ->assertSeeHtml('href="' . route('home') . '"');
+        ->assertInertia(fn (AssertableInertia $inertia): AssertableInertia => $inertia->where('linkHome', true));
     expect(Passport::hasScope(MobileScope::NAME))->toBeTrue();
 });

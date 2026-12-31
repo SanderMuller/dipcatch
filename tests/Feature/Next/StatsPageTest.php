@@ -1,6 +1,5 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Stats\StatsPage;
 use App\Models\PriceDropEvent;
 use App\Models\Product;
 use App\Models\User;
@@ -8,8 +7,7 @@ use App\Notifications\PriceDropNotification;
 use App\Notifications\TestNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 it('plots the savings chart once a drop has fired', function (): void {
     $user = User::factory()->create();
@@ -24,18 +22,19 @@ it('plots the savings chart once a drop has fired', function (): void {
 
     $this->actingAs($user);
 
-    livewire(StatsPage::class)
-        ->assertSee('Savings by month')
-        ->assertSeeHtml('<ui-chart')
-        ->assertDontSee('<canvas', false);
+    $this->get(route('app.stats'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('stats')
+        ->has('savings.months', 12)
+        ->where('savings.series.0.values.11', 2)
+        ->where('savings.series.0.texts.11', '€2.00'));
 });
 
 it('explains the empty chart on an account that has never had a drop', function (): void {
     $this->actingAs(User::factory()->create());
 
-    livewire(StatsPage::class)
-        ->assertSee('Nothing to plot yet')
-        ->assertDontSeeHtml('<ui-chart');
+    $this->get(route('app.stats'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('stats')
+        ->where('savings', null));
 });
 
 it('is reachable for a verified user and closed to a guest', function (): void {
@@ -43,8 +42,7 @@ it('is reachable for a verified user and closed to a guest', function (): void {
 
     $this->actingAs(User::factory()->create())
         ->get(route('app.stats'))
-        ->assertOk()
-        ->assertSee('Savings by month');
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->component('stats')->where('title', 'Stats'));
 });
 
 it('lists alerts that have already been read', function (): void {
@@ -67,12 +65,12 @@ it('lists alerts that have already been read', function (): void {
 
     $this->actingAs($user);
 
-    livewire(StatsPage::class)
-        ->assertSee('Recent alerts')
-        ->assertSee('Coffee beans 1 kg')
-        ->assertSee('12.3%')
-        ->assertSee('€1.50')
-        ->assertSeeHtml('data-flux-timeline');
+    $this->get(route('app.stats'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('stats')
+        ->where('recentAlerts.0.title', 'Coffee beans 1 kg')
+        ->where('recentAlerts.0.productId', $product->id)
+        ->where('recentAlerts.0.percent', '12.3%')
+        ->where('recentAlerts.0.amount', '€1.50'));
 });
 
 it('writes a whole drop percentage the way the bell does', function (): void {
@@ -86,9 +84,9 @@ it('writes a whole drop percentage the way the bell does', function (): void {
 
     $this->actingAs($user);
 
-    livewire(StatsPage::class)
-        ->assertSee('12%')
-        ->assertDontSee('12.0%');
+    $this->get(route('app.stats'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('stats')
+        ->where('recentAlerts.0.percent', '12%'));
 });
 
 it('states the bundle terms of an alert whose bundle beats the single price', function (): void {
@@ -111,7 +109,9 @@ it('states the bundle terms of an alert whose bundle beats the single price', fu
 
     $this->actingAs($user);
 
-    livewire(StatsPage::class)->assertSee('2 for €4.00');
+    $this->get(route('app.stats'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('stats')
+        ->where('recentAlerts.0.bundle', '2 for €4.00'));
 });
 
 it('leaves out a bundle that costs more per item than the single price', function (): void {
@@ -136,9 +136,10 @@ it('leaves out a bundle that costs more per item than the single price', functio
 
     $this->actingAs($user);
 
-    livewire(StatsPage::class)
-        ->assertSee('Fanta 1.5 l')
-        ->assertDontSee('2 for €6.00');
+    $this->get(route('app.stats'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('stats')
+        ->where('recentAlerts.0.title', 'Fanta 1.5 l')
+        ->where('recentAlerts.0.bundle', null));
 });
 
 it('leaves out a bundle on a row that carries no single item price', function (): void {
@@ -160,9 +161,10 @@ it('leaves out a bundle on a row that carries no single item price', function ()
 
     $this->actingAs($user);
 
-    livewire(StatsPage::class)
-        ->assertSee('Fanta 1.5 l')
-        ->assertDontSee('2 for €4.00');
+    $this->get(route('app.stats'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('stats')
+        ->where('recentAlerts.0.title', 'Fanta 1.5 l')
+        ->where('recentAlerts.0.bundle', null));
 });
 
 it('keeps notifications that are not price alerts out of the history', function (): void {
@@ -178,5 +180,7 @@ it('keeps notifications that are not price alerts out of the history', function 
 
     $this->actingAs($user);
 
-    livewire(StatsPage::class)->assertDontSee('Recent alerts');
+    $this->get(route('app.stats'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('stats')
+        ->has('recentAlerts', 0));
 });

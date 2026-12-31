@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Fortify\CreateNewUser;
+use App\Http\Web\AuthPages;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Support\LocaleCurrency;
@@ -10,7 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
+use Inertia\Response;
 use SanderMuller\FluentValidation\FluentRule;
 use SensitiveParameter;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -18,13 +19,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 final class InvitationController extends Controller
 {
     public function show(#[SensitiveParameter]
-        string $token): View
+        string $token): Response
     {
-        $invitation = $this->resolveInvitation($token);
-
-        return view('auth.invitation', [
-            'invitation' => $invitation,
-        ]);
+        return AuthPages::invitation($this->resolveInvitation($token));
     }
 
     public function redeem(Request $request, #[SensitiveParameter]

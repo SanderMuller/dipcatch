@@ -21,8 +21,7 @@ final class ChartScale
 
     /**
      * The tick values, from the start up to the first one at or above the
-     * highest price. Passed to the chart as given, so Flux does not pick a
-     * step of its own that the start is not a multiple of.
+     * highest price. The chart draws these as given.
      *
      * @param  list<float>  $values
      * @param  int  $decimals  The decimals the labels print: no step is finer, so no two labels read alike.

@@ -1,14 +1,11 @@
 <?php declare(strict_types=1);
 
-use App\Actions\Shops\ProbeShopUrl;
 use App\Enums\WebDiscoveryState;
 use App\Enums\WebFindingStatus;
 use App\Jobs\DiscoverWebShops;
 use App\Jobs\FindKlarnaPage;
 use App\Jobs\LookUpKlarnaLead;
 use App\Jobs\ReadKlarnaLeads;
-use App\Livewire\Shops\AddShop;
-use App\Livewire\Suggestions\ShopSuggestions;
 use App\Models\HiddenShop;
 use App\Models\Product;
 use App\Models\Shop;
@@ -27,7 +24,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 
 function klarnaSourceUrl(): string
 {
@@ -517,12 +513,10 @@ test('a lead in another size reads that size and is shown as another size', func
     expect($medpets->variant_key)->toBe(medpetsLeadUrl() . '?sku=MP29294')
         ->and((float) $medpets->page_pack_quantity)->toBe(7000.0)
         ->and($medpets->otherSizeNote($product))->toBe('Other size: 7 kg — compared per kilo')
-        ->and(WebShopFinding::query()->where('url', brekzLeadUrl())->sole()->otherSizeNote($product))->toBeNull();
-
-    $this->actingAs($product->user()->sole());
-    Livewire::test(ShopSuggestions::class, ['product' => $product])
-        ->assertSee('Other size: 7 kg — compared per kilo')
-        ->assertSee('Found through Klarna');
+        ->and(WebShopFinding::query()->where('url', brekzLeadUrl())->sole()->otherSizeNote($product))->toBeNull()
+        ->and(collect(shopSuggestions($product)['web'])
+            ->firstWhere('id', $medpets->id))
+        ->toMatchArray(['otherSize' => 'Other size: 7 kg — compared per kilo', 'viaKlarna' => true]);
 });
 
 test('a refreshed open search keeps lead findings, and a new Klarna page drops the old page’s ones', function (): void {
@@ -614,10 +608,9 @@ test('adding a Klarna lead suggestion tracks its variant and asks the any-size q
     ]);
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product->refresh()])
-        ->call('useSuggestion', $agradi, app(ProbeShopUrl::class), $finding->id)
-        ->assertSet('chosenVariantKey', '44768357')
-        ->assertSet('snapshot.price', '186.47');
+    probeShop($agradi, $product, ['finding_id' => $finding->id])
+        ->assertJsonPath('preview.variantKey', '44768357')
+        ->assertJsonPath('preview.price', '€186.47');
 
     expect(array_column($questions, 'question'))->toHaveCount(1)
         ->and($questions[0]['question'])->toContain('in any pack size');
@@ -629,9 +622,7 @@ test('a pasted link asks the any-size question too, since a product may track se
     $product = klarnaProduct();
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', brekzLeadUrl())
-        ->call('probe');
+    probeShop(brekzLeadUrl(), $product);
 
     expect($questions[0]['question'] ?? '')->toContain('in any pack size');
 });
@@ -891,11 +882,10 @@ test('a suggestion of another product is ignored: Add probes the link it was giv
     $foreign = storedLeadFinding($other, $agradi, 'agradi.nl', WebFindingStatus::Proposed, ['variant_key' => '44768357', 'add_url' => $agradi . '?variant=44768357']);
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->call('useSuggestion', brekzLeadUrl(), app(ProbeShopUrl::class), $foreign->id)
-        ->assertSet('url', brekzLeadUrl())
-        ->assertSet('chosenVariantKey', null)
-        ->assertSet('snapshot.price', '85.69');
+    probeShop(brekzLeadUrl(), $product, ['finding_id' => $foreign->id])
+        ->assertJsonPath('preview.page.host', 'brekz.nl')
+        ->assertJsonPath('preview.variantKey', null)
+        ->assertJsonPath('preview.price', '€85.69');
 
     Http::assertNotSent(static fn (Request $request): bool => str_contains($request->url(), 'agradi.nl'));
 });

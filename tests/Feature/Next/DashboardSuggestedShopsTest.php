@@ -3,20 +3,16 @@
 use App\Actions\Suggestions\SuggestionVerdicts;
 use App\Enums\ProductCategory;
 use App\Enums\WebFindingStatus;
-use App\Livewire\Dashboard;
-use App\Livewire\DashboardSuggestedShops;
-use App\Livewire\Suggestions\ReviewSuggestedShops;
 use App\Models\HiddenShop;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\ShopSuggestionVerdict;
 use App\Models\User;
 use App\Models\WebShopFinding;
-use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function (): void {
     config()->set('services.typesafe.key', 'test-key');
@@ -74,17 +70,23 @@ function dashboardWebFinding(Product $product, string $host, float $chance): voi
 }
 
 /**
+ * What each suggested shop's row says: the product, the shop, its price and
+ * how sure the match is.
+ *
  * @return list<string>
  */
 function suggestedShopRows(User $user): array
 {
     test()->actingAs($user);
-    app()->forgetScopedInstances();
+    $rows = [];
 
-    $html = Livewire::withoutLazyLoading()->test(DashboardSuggestedShops::class)->html();
-    preg_match_all('/data-test="suggested-shop">(.*?)<\/li>/s', $html, $matches);
+    foreach (rowsOf(dashboardSuggestedShops()['products']) as $product) {
+        foreach (rowsOf($product['shops']) as $shop) {
+            $rows[] = implode(' ', array_filter([$product['title'], data_get($shop, 'shop.name'), $shop['price'], $shop['lead'], data_get($shop, 'match.label')], is_string(...)));
+        }
+    }
 
-    return array_map(static fn (string $row): string => trim((string) preg_replace('/\s+/', ' ', strip_tags($row))), $matches[1]);
+    return $rows;
 }
 
 it('puts the most likely matches first for an account with the AI check, from the dataset and the web', function (): void {
@@ -158,12 +160,12 @@ it('links each shop to its page, and opens the review dialog on this shop from A
     seedRow('ah', 'Beemster Extra belegen 48+ plakken', '150 g', '3.49', link: 'beemster-ah');
     $this->actingAs($user);
 
-    Livewire::withoutLazyLoading()->test(DashboardSuggestedShops::class)
-        ->assertSeeHtml("'review-suggested-shop', { productId: '{$product->id}', host: 'ah.nl' }")
-        ->assertSeeHtml('aria-label="Review AH for Beemster Extra belegen 48+ plakken"')
-        ->assertSeeHtml('aria-label="Open AH in a new tab to check the product"')
-        ->assertSeeHtml('beemster-ah')
-        ->assertSeeLivewire(ReviewSuggestedShops::class);
+    $suggested = dashboardSuggestedShops();
+
+    // What the page hands the review dialog: the product and the shop's host.
+    expect($suggested['products'][0]['id'])->toBe($product->id)
+        ->and($suggested['products'][0]['shops'][0]['shop'])->toMatchArray(['host' => 'ah.nl', 'name' => 'AH'])
+        ->and($suggested['products'][0]['shops'][0]['shop']['href'])->toContain('beemster-ah');
 });
 
 it('says so when there is nothing to suggest', function (): void {
@@ -171,7 +173,7 @@ it('says so when there is nothing to suggest', function (): void {
     dashboardProduct($user, 'Beemster Extra belegen 48+ plakken');
     $this->actingAs($user);
 
-    Livewire::withoutLazyLoading()->test(DashboardSuggestedShops::class)->assertSee('No suggested shops right now.');
+    expect(dashboardSuggestedShops()['products'])->toBe([]);
 });
 
 it('points a free account with nothing to suggest at what Pro finds, and not a Pro account', function (): void {
@@ -181,18 +183,16 @@ it('points a free account with nothing to suggest at what Pro finds, and not a P
     dashboardProduct($free, 'Beemster Extra belegen 48+ plakken');
     $this->actingAs($free);
 
-    Livewire::withoutLazyLoading()->test(DashboardSuggestedShops::class)
-        ->assertSee('No suggested shops right now.')
-        ->assertSeeHtml('data-test="suggestions-pro-hint"');
+    expect(dashboardSuggestedShops())->toMatchArray(['products' => [], 'offersPro' => true])
+        ->and(dashboardProp('proPitch.canBuy'))->toBeTrue();
 
     $pro = User::factory()->create();
     subscribeUser($pro);
     dashboardProduct($pro, 'Beemster Extra belegen 48+ plakken');
     $this->actingAs($pro);
 
-    Livewire::withoutLazyLoading()->test(DashboardSuggestedShops::class)
-        ->assertSee('No suggested shops right now.')
-        ->assertDontSeeHtml('data-test="suggestions-pro-hint"');
+    // Every Pro hint reads this one, and hides without it.
+    expect(dashboardProp('proPitch'))->toBeNull();
 });
 
 it('loads the suggestions lazily in the sidebar, above Worth a look', function (): void {
@@ -201,9 +201,9 @@ it('loads the suggestions lazily in the sidebar, above Worth a look', function (
     dashboardProduct($user, 'Beemster Extra belegen 48+ plakken');
     $this->actingAs($user);
 
-    Livewire::test(Dashboard::class)
-        ->assertSeeInOrder(['Add suggested shops to your products', 'Worth a look'])
-        ->assertSee('Looking for other shops that sell your products…');
+    $this->get(route('app.dashboard'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->missing('suggestedShops')
+        ->loadDeferredProps(fn (AssertableInertia $loaded): AssertableInertia => $loaded->has('suggestedShops.products')));
 });
 
 it('asks Jev nothing while listing', function (): void {
@@ -228,7 +228,7 @@ it('shows one row per shop when the dataset and the web both find it, with the s
     $rows = suggestedShopRows($user);
 
     expect($rows)->toHaveCount(1)
-        ->and($rows[0])->toContain('ah.nl')->toContain('90% match');
+        ->and($rows[0])->toContain('Albert Heijn')->toContain('90% match');
 });
 
 it('shows at most twelve shops, and at most three per product', function (): void {
@@ -256,13 +256,13 @@ it('compares a suggested shop with the product side by side, marking the words t
     dashboardWebFinding($coffee, 'koffie.test', 0.9);
     $this->actingAs($user);
 
-    $html = Livewire::withoutLazyLoading()->test(DashboardSuggestedShops::class)->html();
-    $panel = (string) strstr($html, 'data-test="suggested-shop-comparison"');
-    preg_match_all('/data-test="title-diff-word">([^<]+)</', $panel, $marked);
+    $product = dashboardSuggestedShops()['products'][0];
+    $shop = $product['shops'][0];
 
-    expect($html)->toContain('data-test="suggested-shop-compare"')
-        ->and($panel)->toContain('https://koffie.test/p/1')->toContain('tracked.test · 150 g')
-        ->and($marked[1])->toBe(['at', 'koffie.test']);
+    expect($shop['shop']['href'])->toBe('https://koffie.test/p/1')
+        ->and($product['trackedAt'])->toBe(['tracked.test · 150 g'])
+        ->and(array_keys(array_column(rowsOf($shop['words']), 'differs', 'text'), true, strict: true))->toBe(['at', 'koffie.test'])
+        ->and(array_column(rowsOf($shop['productWords']), 'differs'))->not->toContain(true);
 });
 
 it('keeps the list for a few minutes, and lists again as soon as a shop is hidden', function (): void {
@@ -290,12 +290,9 @@ it('shows an older list once more while it makes the new one after the response'
     seedRow('dirk', 'Beemster Extra belegen 48+ plakken', '150 g', '3.59', link: 'beemster-dirk');
     $this->travel(20)->hours();
     app()->forgetScopedInstances();
-    DB::enableQueryLog();
+    // Each call is a request of its own, and the first one makes the new list once it has answered.
     expect(suggestedShopRows($user))->toHaveCount(1)
-        ->and(collect(DB::getQueryLog())->pluck('query')->implode(' '))->not->toContain('checkjebon_prices');
-
-    app(DeferredCallbackCollection::class)->invoke();
-    expect(suggestedShopRows($user))->toHaveCount(2);
+        ->and(suggestedShopRows($user))->toHaveCount(2);
 });
 
 it('does not show an older list with a web suggestion that is gone, or without a new one', function (): void {

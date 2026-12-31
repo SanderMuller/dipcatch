@@ -1,12 +1,10 @@
 <?php declare(strict_types=1);
 
-use App\Charts\PriceHistoryFluxChart;
-use App\Livewire\Products\ProductShow;
+use App\Charts\PriceHistoryChart;
 use App\Models\Product;
 use App\Models\ProductCheapestHistory;
 use App\Models\User;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 /**
  * Chart data as PriceHistorySeries::data() hands it over, pack prices only.
@@ -31,7 +29,7 @@ beforeEach(function (): void {
 });
 
 it('marks the newest reading as now, and names a fall within the last day', function (): void {
-    $chart = PriceHistoryFluxChart::fromData(nowMarkerData([
+    $chart = PriceHistoryChart::fromData(nowMarkerData([
         now()->subDays(10)->format('Y-m-d H:i:s') => 647.0,
         now()->subDays(3)->format('Y-m-d H:i:s') => 629.0,
         now()->subHours(2)->format('Y-m-d H:i:s') => 587.0,
@@ -45,7 +43,7 @@ it('marks the newest reading as now, and names a fall within the last day', func
 });
 
 it('names no drop when the last change is older than a day, or a rise', function (float $last, string $changedAgo): void {
-    $chart = PriceHistoryFluxChart::fromData(nowMarkerData([
+    $chart = PriceHistoryChart::fromData(nowMarkerData([
         now()->subDays(10)->format('Y-m-d H:i:s') => 600.0,
         now()->sub($changedAgo)->format('Y-m-d H:i:s') => $last,
         now()->subMinutes(5)->format('Y-m-d H:i:s') => $last,
@@ -64,14 +62,14 @@ it('marks the per-unit line too', function (): void {
     ]);
     $data['unit'] = ['unit' => 'ml', 'points' => [15.0, 12.0]];
 
-    $chart = PriceHistoryFluxChart::fromData($data, 'EUR');
+    $chart = PriceHistoryChart::fromData($data, 'EUR');
 
     expect($chart['latest']['unit'])->toBe(['value' => 12.0, 'dropToday' => 20])
         ->and(array_last($chart['rows'])['nowUnit'] ?? null)->toBe(12.0);
 });
 
 it('names no drop when a gap comes between the old price and today\'s', function (): void {
-    $chart = PriceHistoryFluxChart::fromData(nowMarkerData([
+    $chart = PriceHistoryChart::fromData(nowMarkerData([
         now()->subDays(5)->format('Y-m-d H:i:s') => 600.0,
         now()->subDays(2)->format('Y-m-d H:i:s') => null,
         now()->subHour()->format('Y-m-d H:i:s') => 550.0,
@@ -81,7 +79,7 @@ it('names no drop when a gap comes between the old price and today\'s', function
 });
 
 it('puts no now point on a line whose newest reading is a gap', function (): void {
-    $chart = PriceHistoryFluxChart::fromData(nowMarkerData([
+    $chart = PriceHistoryChart::fromData(nowMarkerData([
         now()->subDays(2)->format('Y-m-d H:i:s') => 600.0,
         now()->subHour()->format('Y-m-d H:i:s') => null,
     ]), 'EUR');
@@ -102,9 +100,8 @@ it('labels where the price line ends on the product page', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSeeHtml('data-test="now-callout-price"')
-        ->assertSeeInOrder(['data-test="now-callout-price"', 'Now', '€85.00'], escape: false);
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('history.lines.price.now', ['text' => '€85.00', 'dropToday' => null]));
 });
 
 it('says how much the price fell today on the product page', function (): void {
@@ -114,6 +111,6 @@ it('says how much the price fell today on the product page', function (): void {
     ProductCheapestHistory::factory()->for($product)->create(['cheapest_shop_id' => null, 'cheapest_price' => '85.00', 'started_at' => now()->subHours(2), 'ended_at' => null]);
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSeeInOrder(['data-test="now-callout-price"', 'Now', '15% lower today', '€85.00'], escape: false);
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('history.lines.price.now', ['text' => '€85.00', 'dropToday' => 15]));
 });

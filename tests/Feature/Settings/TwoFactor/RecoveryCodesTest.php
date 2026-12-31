@@ -1,10 +1,8 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Settings\TwoFactor\RecoveryCodes;
 use App\Models\User;
 use Illuminate\Support\Facades\Exceptions;
 use Laravel\Fortify\Features;
-use Livewire\Livewire;
 
 beforeEach(function (): void {
     $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
@@ -13,9 +11,11 @@ beforeEach(function (): void {
         'confirm' => true,
         'confirmPassword' => true,
     ]);
+
+    $this->withSession(['auth.password_confirmed_at' => now()->getTimestamp()]);
 });
 
-test('recovery codes contain the unencrypted stored values', function (): void {
+test('recovery codes come from their own request, never with the page', function (): void {
     $user = User::factory()->create();
 
     $user->forceFill([
@@ -26,8 +26,8 @@ test('recovery codes contain the unencrypted stored values', function (): void {
 
     $this->actingAs($user);
 
-    Livewire::test(RecoveryCodes::class)
-        ->assertSet('recoveryCodes', ['first-code', 'second-code']);
+    $this->get(route('security.edit'))->assertOk()->assertDontSee('first-code');
+    $this->getJson(route('two-factor.recovery-codes'))->assertExactJson(['first-code', 'second-code']);
 });
 
 test('invalid recovery code type reports an error', function (): void {
@@ -41,11 +41,9 @@ test('invalid recovery code type reports an error', function (): void {
         'two_factor_confirmed_at' => now(),
     ])->save();
 
-    $this->actingAs($user);
-
-    Livewire::test(RecoveryCodes::class)
-        ->assertSet('recoveryCodes', [])
-        ->assertHasErrors('recoveryCodes');
+    $this->actingAs($user)
+        ->getJson(route('two-factor.recovery-codes'))
+        ->assertServerError();
 
     Exceptions::assertReported(TypeError::class);
 });

@@ -1,13 +1,10 @@
 <?php declare(strict_types=1);
 
 use App\Enums\AiPromptPlace;
-use App\Livewire\AiFeaturePrompt;
-use App\Livewire\Products\ProductList;
+use App\Http\Web\AiPromptPresenter;
+use App\Http\Web\Data\AiPrompt;
 use App\Models\Product;
 use App\Models\User;
-use Illuminate\View\ViewException;
-
-use function Pest\Livewire\livewire;
 
 beforeEach(function (): void {
     config()->set('services.typesafe.key', 'test-key');
@@ -24,34 +21,35 @@ function proAccountWithAi(array $attributes = []): User
     return $user->refresh();
 }
 
-function promptOnNewPage(string $place): mixed
+/**
+ * The prompt a new page shows at this place.
+ */
+function promptOnNewPage(AiPromptPlace $place, User $user): ?AiPrompt
 {
     app()->forgetScopedInstances();
 
-    return livewire(AiFeaturePrompt::class, ['place' => $place]);
+    return AiPromptPresenter::at($place, $user);
 }
 
 test('a Pro account with the feature off is offered it, and one click switches it on', function (): void {
     $user = proAccountWithAi();
-    $this->actingAs($user);
 
-    promptOnNewPage('add_shop')
-        ->assertSeeHtml('data-test="ai-feature-prompt"')
-        ->assertSee('Shop checks come with your Pro plan.')
-        ->assertSee(AiPromptPlace::AddShop->text())
-        ->call('switchOn')
-        ->assertDispatched('ai-feature-switched-on', feature: 'shop_checks')
-        ->assertSeeHtml('data-test="ai-feature-on"')
-        ->assertDontSeeHtml('data-test="ai-feature-prompt"');
+    expect(promptOnNewPage(AiPromptPlace::AddShop, $user))->toMatchArray([
+        'place' => 'add_shop',
+        'feature' => 'shop_checks',
+        'heading' => 'Shop checks come with your Pro plan.',
+        'text' => AiPromptPlace::AddShop->text(),
+    ]);
+
+    $this->actingAs($user)->post(route('app.ai-prompts.switch-on', 'add_shop'))->assertRedirect();
 
     expect($user->refresh()->shop_checks)->toBeTrue()
-        ->and($user->auto_categories)->toBeFalse();
+        ->and($user->auto_categories)->toBeFalse()
+        ->and(promptOnNewPage(AiPromptPlace::AddShop, $user))->toBeNull();
 });
 
 test('nothing is offered to a free account, an account that has it on, or one that said not now here lately', function (User $user): void {
-    $this->actingAs($user);
-
-    promptOnNewPage('add_shop')->assertDontSeeHtml('data-test="ai-feature-prompt"');
+    expect(promptOnNewPage(AiPromptPlace::AddShop, $user))->toBeNull();
 })->with([
     'free account' => fn (): User => User::factory()->create(),
     'already on' => fn (): User => proAccountWithAi(['shop_checks' => true]),
@@ -60,77 +58,64 @@ test('nothing is offered to a free account, an account that has it on, or one th
 
 test('not now hides only that place, and only for 30 days', function (): void {
     $user = proAccountWithAi();
-    $this->actingAs($user);
+    $this->actingAs($user)->post(route('app.ai-prompts.dismiss', 'add_shop'))->assertNoContent();
+    $user->refresh();
 
-    promptOnNewPage('add_shop')->call('dismiss')->assertDontSeeHtml('data-test="ai-feature-prompt"');
-
-    promptOnNewPage('add_shop')->assertDontSeeHtml('data-test="ai-feature-prompt"');
-    promptOnNewPage('pack_size')->assertSeeHtml('data-test="ai-feature-prompt"');
-    expect($user->refresh()->shop_checks)->toBeFalse();
+    expect(promptOnNewPage(AiPromptPlace::AddShop, $user))->toBeNull()
+        ->and(promptOnNewPage(AiPromptPlace::PackSize, $user))->not->toBeNull()
+        ->and($user->shop_checks)->toBeFalse();
 
     $this->travel(AiPromptPlace::QUIET_DAYS + 1)->days();
 
-    promptOnNewPage('add_shop')->assertSeeHtml('data-test="ai-feature-prompt"');
+    expect(promptOnNewPage(AiPromptPlace::AddShop, $user))->not->toBeNull();
 });
 
 test('a second not now keeps the first place quiet', function (): void {
-    $this->actingAs(proAccountWithAi());
+    $user = proAccountWithAi();
+    $this->actingAs($user);
 
-    promptOnNewPage('add_shop')->call('dismiss');
-    promptOnNewPage('pack_size')->call('dismiss');
+    $this->post(route('app.ai-prompts.dismiss', 'add_shop'))->assertNoContent();
+    $this->post(route('app.ai-prompts.dismiss', 'pack_size'))->assertNoContent();
 
-    promptOnNewPage('add_shop')->assertDontSeeHtml('data-test="ai-feature-prompt"');
+    expect(promptOnNewPage(AiPromptPlace::AddShop, $user->refresh()))->toBeNull();
 });
 
 test('a quiet place does not take the page\'s one prompt for the feature', function (): void {
-    $this->actingAs(proAccountWithAi(['ai_prompt_dismissals' => ['shop_suggestions' => now()->toIso8601String()]]));
+    $user = proAccountWithAi(['ai_prompt_dismissals' => ['shop_suggestions' => now()->toIso8601String()]]);
 
-    promptOnNewPage('shop_suggestions')->assertDontSeeHtml('data-test="ai-feature-prompt"');
-    livewire(AiFeaturePrompt::class, ['place' => 'pack_size'])->assertSeeHtml('data-test="ai-feature-prompt"');
+    expect(promptOnNewPage(AiPromptPlace::ShopSuggestions, $user))->toBeNull()
+        ->and(AiPromptPresenter::at(AiPromptPlace::PackSize, $user))->not->toBeNull();
 });
 
-test('a page offers each feature once, and a switch elsewhere hides the rest', function (): void {
+test('a page offers each feature once', function (): void {
     $user = proAccountWithAi();
     Product::factory()->for($user)->create(['category' => null]);
-    $this->actingAs($user);
 
-    $first = promptOnNewPage('shop_suggestions')->assertSeeHtml('data-test="ai-feature-prompt"');
-    livewire(AiFeaturePrompt::class, ['place' => 'pack_size'])->assertDontSeeHtml('data-test="ai-feature-prompt"');
-    livewire(AiFeaturePrompt::class, ['place' => 'product_category'])->assertSeeHtml('data-test="ai-feature-prompt"');
-
-    $first->dispatch('ai-feature-switched-on', feature: 'categories')->assertSeeHtml('data-test="ai-feature-prompt"');
-    $first->dispatch('ai-feature-switched-on', feature: 'shop_checks')->assertDontSeeHtml('data-test="ai-feature-prompt"');
+    expect(promptOnNewPage(AiPromptPlace::ShopSuggestions, $user))->not->toBeNull()
+        ->and(AiPromptPresenter::at(AiPromptPlace::PackSize, $user))->toBeNull()
+        ->and(AiPromptPresenter::at(AiPromptPlace::ProductCategory, $user))->not->toBeNull();
 });
 
 test('a free account cannot switch it on, while a click on a prompt left open in another tab still counts', function (): void {
     $free = User::factory()->create();
-    $this->actingAs($free);
-    promptOnNewPage('add_shop')->call('switchOn');
+    $this->actingAs($free)->post(route('app.ai-prompts.switch-on', 'add_shop'))->assertForbidden();
     expect($free->refresh()->shop_checks)->toBeFalse();
 
-    $pro = proAccountWithAi();
-    $this->actingAs($pro);
-    $prompt = promptOnNewPage('add_shop');
-    $pro->forceFill(['ai_prompt_dismissals' => ['add_shop' => now()->toIso8601String()]])->save();
-    $prompt->call('switchOn')->assertSeeHtml('data-test="ai-feature-on"');
+    $pro = proAccountWithAi(['ai_prompt_dismissals' => ['add_shop' => now()->toIso8601String()]]);
+    $this->actingAs($pro)->post(route('app.ai-prompts.switch-on', 'add_shop'))->assertRedirect();
     expect($pro->refresh()->shop_checks)->toBeTrue();
 });
 
 test('the categories prompt waits until there is a product without a category', function (): void {
     $user = proAccountWithAi();
-    $this->actingAs($user);
 
-    promptOnNewPage('product_list')->assertDontSeeHtml('data-test="ai-feature-prompt"');
+    expect(promptOnNewPage(AiPromptPlace::ProductList, $user))->toBeNull();
 
     Product::factory()->for($user)->create(['category' => null]);
 
-    promptOnNewPage('product_list')->assertSeeHtml('data-test="ai-feature-prompt"');
-    app()->forgetScopedInstances();
-    livewire(ProductList::class)->assertSeeLivewire(AiFeaturePrompt::class);
+    expect(promptOnNewPage(AiPromptPlace::ProductList, $user))->not->toBeNull();
 });
 
-test('an unknown place cannot be mounted', function (): void {
-    $this->actingAs(proAccountWithAi());
-
-    promptOnNewPage('everywhere');
-})->throws(ViewException::class, 'is not a valid backing value');
+test('an unknown place has no endpoint', function (): void {
+    $this->actingAs(proAccountWithAi())->post('/app/ai-prompts/everywhere/switch-on')->assertNotFound();
+});

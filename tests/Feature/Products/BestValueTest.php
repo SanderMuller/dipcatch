@@ -3,17 +3,13 @@
 use App\Enums\ConsumerPriceIssue;
 use App\Enums\PackProvenance;
 use App\Enums\ShopHealth;
-use App\Livewire\Dashboard;
-use App\Livewire\Products\ProductList;
-use App\Livewire\Products\ProductShow;
 use App\Models\PriceDropEvent;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 /**
  * Shops named by host. `Shop::booted()` derives the host from the URL, so
@@ -94,10 +90,14 @@ test('a cheapest shop with no pack size shows no unit price beside it', function
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSeeText('€0.99')
+    $page = openProductPage($product->refresh());
+
+    expect(shopRowOn($page, 'dataset.test'))
+        ->toHaveKey('pack.price', '€0.99')
+        ->toHaveKey('packSize', null)
+        ->and(data_get(shopRowOn($page, 'dataset.test'), 'unitPrice.kind'))->toBe('note')
         // The best value still stands on its own.
-        ->assertSeeText('€5.38 /kg');
+        ->and(shopRowOn($page, 'lidl.nl'))->toHaveKey('unitPrice.text', '€5.38 /kg');
 });
 
 test('a product whose shops state no size has no best value', function (): void {
@@ -122,14 +122,18 @@ test('the product page leads with the best value and notes the lowest price', fu
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertDontSeeText('Best price now')
-        ->assertSeeTextInOrder(['Best value', '€5.38 /kg', '€1.99 for 370 g', 'Lidl'])
+    $page = openProductPage($product->refresh())->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        // "Best value" rather than "Best price now".
+        ->where('product.headline.perUnit', true)
+        ->where('product.headline.price.text', '€5.38 /kg')
+        ->where('product.headline.pack.text', '€1.99 for 370 g')
+        ->where('product.headline.shop.name', 'Lidl')
         // The lowest pack price is a note under it, with the gap per kilo.
-        ->assertSeeText('Lowest price: €1.69 for 200 g at')
-        ->assertSeeText('That is 57% more per kilo than the best value.')
-        // Both stated per kilo in the shops table, so the gap can be read off.
-        ->assertSeeText('€8.45 /kg');
+        ->where('product.headline.lowest.line', '€1.69 for 200 g')
+        ->where('product.headline.lowest.costsMore', 'That is 57% more per kilo than the best value.'));
+
+    // Both stated per kilo in the shops table, so the gap can be read off.
+    expect(shopRowOn($page, 'ah.nl'))->toHaveKey('unitPrice.text', '€8.45 /kg');
 });
 
 test('the products list shows the best value beside the cheapest price', function (): void {
@@ -148,12 +152,13 @@ test('the products list shows the best value beside the cheapest price', functio
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSeeText('€1.69')
-        ->assertSeeText('€8.45 /kg')
-        ->assertSeeText('€5.38 /kg')
-        // Named, because the best value is usually not the cheapest shop.
-        ->assertSeeText('Lidl');
+    $card = listedCard("Lay's Naturel");
+
+    // Named, because the best value is usually not the cheapest shop.
+    expect($card)->toHaveKey('price.text', '€5.38 /kg')
+        ->and(data_get($card, 'shops.*.shop.name'))->toBe(['Lidl', 'Albert Heijn'])
+        ->and(data_get($card, 'shops.*.unitPrice'))->toBe(['€5.38 /kg', '€8.45 /kg'])
+        ->and(data_get($card, 'shops.*.price.text'))->toBe(['€1.99', '€1.69']);
 });
 
 test('the list reads every shop once, not once per product row', function (): void {
@@ -175,7 +180,8 @@ test('the list reads every shop once, not once per product row', function (): vo
             $queries++;
         });
 
-        livewire(ProductList::class)->assertSeeText('€5.38 /kg');
+        app()->forgetScopedInstances();
+        expect(data_get(productList()->inertiaProps('products.cards'), '*.unitLine'))->toBe(array_fill(0, $products, '370 g · €5.38 /kg'));
 
         return $queries;
     };
@@ -206,10 +212,9 @@ test('the dashboard says how long the drop price lasts', function (): void {
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertSeeText('€1.69')
-        // The shop has its own column, so the price only needs the deadline.
-        ->assertSeeText('until 6 Sep');
+    expect(dashboardProp('overview.drops.0'))
+        ->toHaveKey('price.text', '€1.69')
+        ->toHaveKey('deal', 'Bonus until 6 Sep');
 });
 
 test('the dashboard card leads with the best value and links its shop', function (): void {
@@ -239,14 +244,13 @@ test('the dashboard card leads with the best value and links its shop', function
     // The figure is the best value, and the shop link beneath it names the
     // shop that sells it. The comparison with the lowest pack price stays on
     // the product list and the product page.
-    $card = strip_tags(livewire(Dashboard::class)->html());
-
-    expect($card)->not->toContain('Lowest price')->not->toContain('Albert Heijn');
-
-    livewire(Dashboard::class)
-        ->assertSeeTextInOrder(['€5.38 /kg', '€1.99 for 370 g', 'Lidl'])
-        ->assertSeeHtml('href="https://lidl.nl/p/lay-s/p7"')
-        ->assertDontSeeHtml('href="https://ah.nl/producten/product/wi7/x"');
+    expect(dashboardProp('overview.drops.0'))
+        ->toHaveKey('price.text', '€5.38 /kg')
+        ->toHaveKey('pack.text', '€1.99 for 370 g')
+        ->toHaveKey('bestShop.shop.name', 'Lidl')
+        ->toHaveKey('bestShop.shop.href', 'https://lidl.nl/p/lay-s/p7')
+        ->toHaveKey('lowest', null)
+        ->toHaveKey('shops', []);
 });
 
 test('the list says how long a quoted price lasts', function (): void {
@@ -267,11 +271,9 @@ test('the list says how long a quoted price lasts', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        // The cheapest price is a bonus that runs out; the best value is not.
-        ->assertSeeText('Albert Heijn · until 6 Sep')
-        ->assertSeeText('Lidl')
-        ->assertDontSeeText('Lidl · until');
+    // The cheapest price is a bonus that runs out; the best value is not.
+    expect(data_get(listedCard("Lay's Naturel"), 'shops.*.shop.name'))->toBe(['Lidl', 'Albert Heijn'])
+        ->and(data_get(listedCard("Lay's Naturel"), 'shops.*.deadline'))->toBe([null, 'until 6 Sep']);
 });
 
 test('a shop with no promotion is named without a deadline', function (): void {
@@ -286,9 +288,9 @@ test('a shop with no promotion is named without a deadline', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSeeText('Jumbo')
-        ->assertDontSeeText('Jumbo ·');
+    expect(listedCard($product->title)['shops'][0])
+        ->toHaveKey('shop.name', 'Jumbo')
+        ->toHaveKey('deadline', null);
 });
 
 test('two shops a rounding step apart are ranked on the unrounded figure', function (): void {
@@ -314,9 +316,10 @@ test('the page shows a cheap per-piece price at the precision that separates it'
 
     $this->actingAs($product->user ?? User::factory()->create());
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSeeText('€0.0325')
-        ->assertSeeText('€0.0275');
+    $page = openProductPage($product->refresh());
+
+    expect(shopRowOn($page, 'ah.nl'))->toHaveKey('unitPrice.text', '€0.0325 /piece')
+        ->and(shopRowOn($page, 'benushop.nl'))->toHaveKey('unitPrice.text', '€0.0275 /piece');
 });
 
 test('a price quoted without VAT takes neither answer', function (): void {
@@ -369,8 +372,8 @@ test('the product page says why a VAT-exclusive shop is out', function (): void 
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSeeText('Price excludes VAT — not comparable');
+    expect(shopRowOn(openProductPage($product->refresh()), 'fivestartrading-holland.eu'))
+        ->toHaveKey('unitPrice', ['kind' => 'warning', 'text' => 'Price excludes VAT — not comparable', 'badge' => null]);
 });
 
 test('a trade-only price takes neither answer either', function (): void {

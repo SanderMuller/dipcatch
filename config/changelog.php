@@ -30,6 +30,12 @@ return [
     'entries' => [
         [
             'date' => '2026-12-31',
+            'category' => 'feature',
+            'title' => 'Pages open faster',
+            'body' => "On a computer, products and menu pages now open almost at once when you click them.\n\nYour shopping list also changes as soon as you add, remove or cross off a product. If a change can't be saved, DipCatch undoes it and tells you.",
+        ],
+        [
+            'date' => '2026-12-31',
             'category' => 'fix',
             'title' => 'Poiesz and Vomar prices work again',
             'body' => "Poiesz and Vomar changed their websites, so DipCatch could no longer read their product pages. Prices of products you track at Poiesz stopped updating around 28 December. They update again, deals included.\n\nYou can also add products from both shops again.",

@@ -1,12 +1,9 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Products\ProductList;
-use App\Livewire\Products\ProductShow;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 function shopLimitOwner(int $shops): User
 {
@@ -29,22 +26,20 @@ it('keeps the shop count for the add form rather than showing it beside the butt
 
     // Beside a closed button the count read as a tally of the suggestions
     // underneath it, so it is revealed with the form instead.
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Add a shop')
-        ->assertSee('2 of 4 shops on your plan')
-        ->assertSeeHtml('x-show="addOpen"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.canAdd', true)
+        ->where('shops.limit', 4)
+        ->where('product.shopCount', 2)
+        ->where('addShop.open', false));
 });
 
 it('takes the add button away at the limit rather than refusing on confirm', function (): void {
     $product = shopLimitProduct(shopLimitOwner(4));
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertDontSee('Add a shop')
-        ->assertSee('This product is at its shop limit')
-        ->assertSee('Your plan compares up to 4 shops per product, and this one has 4.')
-        // The promise the limit rests on, said where it matters.
-        ->assertSee('All of them keep being checked')
-        ->assertSee('Compare plans');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.canAdd', false)
+        ->where('shops.limit', 4)
+        ->where('product.shopCount', 4));
 });
 
 it('says so plainly on a product that already sits over the limit', function (): void {
@@ -52,18 +47,18 @@ it('says so plainly on a product that already sits over the limit', function ():
     // legitimately hold more than the limit allows.
     $product = shopLimitProduct(shopLimitOwner(5));
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertDontSee('Add a shop')
-        ->assertSee('and this one has 5.');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.canAdd', false)
+        ->where('product.shopCount', 5));
 });
 
 it('gives a pro account the button with no count', function (): void {
     $user = shopLimitOwner(9);
     subscribeUser($user);
 
-    livewire(ProductShow::class, ['product' => shopLimitProduct($user)])
-        ->assertSee('Add a shop')
-        ->assertDontSee('of 4 shops');
+    openProductPage(shopLimitProduct($user))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.canAdd', true)
+        ->where('shops.limit', null));
 });
 
 it('replaces the create button with a way forward at the product limit', function (): void {
@@ -72,8 +67,7 @@ it('replaces the create button with a way forward at the product limit', functio
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSee('You are following as many products as the free plan allows.');
+    expect(productList()->inertiaProps('canAddProduct'))->toBeFalse();
 });
 
 it('keeps the create button below the product limit', function (): void {
@@ -82,7 +76,5 @@ it('keeps the create button below the product limit', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSee('Track a product')
-        ->assertDontSee('You are following as many products as the free plan allows.');
+    expect(productList()->inertiaProps('canAddProduct'))->toBeTrue();
 });

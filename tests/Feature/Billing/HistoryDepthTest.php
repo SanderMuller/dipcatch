@@ -2,15 +2,13 @@
 
 use App\Billing\HistoryWindow;
 use App\Charts\PriceHistorySeries;
-use App\Livewire\Products\ProductShow;
 use App\Models\PriceDropEvent;
 use App\Models\Product;
 use App\Models\ProductCheapestHistory;
 use App\Models\Shop;
 use App\Models\User;
 use Carbon\CarbonImmutable;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 /**
  * A product whose cheapest price changed 200 days ago and again yesterday,
@@ -63,8 +61,8 @@ it('offers a free account only the ranges it may read', function (): void {
 });
 
 it('clamps a tampered filter to the plan ceiling', function (string $filter): void {
-    // `$filter` is a public Livewire property, so this is the value a free
-    // account can post. The menu is not the enforcement point.
+    // `$filter` comes from the address, so this is the value a free account
+    // can send. The menu is not the enforcement point.
     $start = HistoryWindow::start(90, $filter);
 
     expect($start)->not->toBeNull()
@@ -173,10 +171,13 @@ it('tells a free account why the long ranges are missing', function (): void {
     $product = productWithOldHistory($user);
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Your plan shows the last 90 days')
-        ->assertSee('This product has 6 months of price history')
-        ->assertSeeHtml('href="' . route('app.pro') . '"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('history.notice', 'This product has 6 months of price history. Your plan shows the last 90 days, Pro shows all of it.')
+        ->where('history.ranges', [
+            ['value' => '30', 'label' => 'Last 30 days', 'short' => '1M'],
+            ['value' => '90', 'label' => 'Last 90 days', 'short' => '3M'],
+        ])
+        ->where('proPitch.canBuy', true));
 });
 
 it('says nothing about the limit on a product with no history older than the plan shows', function (): void {
@@ -187,8 +188,7 @@ it('says nothing about the limit on a product with no history older than the pla
     ProductCheapestHistory::create(['product_id' => $product->id, 'cheapest_price' => '1.99', 'started_at' => CarbonImmutable::now()->subDays(20), 'ended_at' => null]);
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertDontSeeHtml('data-test="history-pro-hint"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('history.notice', null));
 });
 
 it('does not advertise pro while the shop is shut', function (): void {
@@ -197,9 +197,9 @@ it('does not advertise pro while the shop is shut', function (): void {
     $product = productWithOldHistory($user);
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Your plan shows the last 90 days')
-        ->assertDontSeeHtml('href="' . route('app.pro') . '"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('history.notice', fn (?string $notice): bool => str_contains((string) $notice, 'Your plan shows the last 90 days'))
+        ->where('proPitch.canBuy', false));
 });
 
 it('says nothing about plans to an account with no ceiling', function (): void {
@@ -208,8 +208,9 @@ it('says nothing about plans to an account with no ceiling', function (): void {
     $product = productWithOldHistory($user);
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertDontSee('Your plan shows the last');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('history.notice', null)
+        ->has('history.ranges', 4));
 });
 
 it('keeps the public shared page at 90 days for a pro owner', function (): void {

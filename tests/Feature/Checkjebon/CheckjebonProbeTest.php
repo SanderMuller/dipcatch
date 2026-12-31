@@ -3,14 +3,12 @@
 use App\Actions\Shops\ProbeBudget;
 use App\Actions\Shops\ProbeShopUrl;
 use App\Enums\ProbeFailure;
-use App\Livewire\Products\AddProductWizard;
 use App\Models\CheckjebonPrice;
 use App\Models\PriceCheck;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
-use Livewire\Livewire;
 
 function seedAhRow(string $externalId = 'wi257', string $name = 'AH Kruiden roomkaas', string $price = '1.25'): void
 {
@@ -117,15 +115,11 @@ test('create-from-URL flow creates product + shop + check from a seeded dataset 
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    Livewire::test(AddProductWizard::class)
-        ->set('url', 'https://www.ah.nl/producten/product/wi257/ah-kruiden-roomkaas')
-        ->call('probe')
-        ->assertSet('state', 'preview')
-        ->assertSet('title', 'AH Kruiden roomkaas')
-        ->assertSet('imageUrl', '')
-        ->call('confirm')
-        ->assertHasNoErrors()
-        ->assertSet('step', 2);
+    $probe = probeShop('https://www.ah.nl/producten/product/wi257/ah-kruiden-roomkaas')
+        ->assertJsonPath('state', 'preview')
+        ->assertJsonPath('preview.title', 'AH Kruiden roomkaas')
+        ->assertJsonPath('preview.imageUrl', null);
+    trackProbedProduct($probe)->assertSessionHasNoErrors();
 
     $product = Product::query()->where('user_id', $user->id)->first();
     expect($product)->not->toBeNull()
@@ -157,15 +151,10 @@ test('the AH probe transports salesUnitSize and confirm stores it', function ():
     Http::preventStrayRequests();
     $this->actingAs(User::factory()->create());
 
-    Livewire::test(AddProductWizard::class)
-        ->set('url', 'https://www.ah.nl/producten/product/wi526381/lay-s-naturel')
-        ->call('probe')
-        ->assertSet('snapshot.pack_size', '200 g')
-        ->assertSet('snapshot.pack_size_authoritative', true)
-        ->assertSee('8.45')
-        ->assertSee('/kg')
-        ->call('confirm')
-        ->assertHasNoErrors();
+    $probe = probeShop('https://www.ah.nl/producten/product/wi526381/lay-s-naturel')
+        ->assertJsonPath('preview.size', '200 g')
+        ->assertJsonPath('preview.unitPrice', '€8.45 /kg');
+    trackProbedProduct($probe)->assertSessionHasNoErrors();
 
     $shop = Shop::query()->firstOrFail();
     expect((string) $shop->pack_quantity)->toBe('200.00')
@@ -179,13 +168,8 @@ test('the dataset probe transports the dataset size and confirm stores it', func
     seedAhRow();
     $this->actingAs(User::factory()->create());
 
-    Livewire::test(AddProductWizard::class)
-        ->set('url', 'https://www.ah.nl/producten/product/wi257/ah-kruiden-roomkaas')
-        ->call('probe')
-        ->assertSet('snapshot.pack_size', '125 g')
-        ->assertSet('snapshot.pack_size_authoritative', true)
-        ->call('confirm')
-        ->assertHasNoErrors();
+    $probe = probeShop('https://www.ah.nl/producten/product/wi257/ah-kruiden-roomkaas')->assertJsonPath('preview.size', '125 g');
+    trackProbedProduct($probe)->assertSessionHasNoErrors();
 
     $shop = Shop::query()->firstOrFail();
     expect((string) $shop->pack_quantity)->toBe('125.00')
@@ -193,29 +177,23 @@ test('the dataset probe transports the dataset size and confirm stores it', func
 });
 
 /**
- * The three `not_in_dataset` reasons each render their own sentence from
- * `livewire/shops/partials/probe-error.blade.php`, and they are the only
- * branch in that partial that picks copy from a context value rather than
- * from the error code. Nothing asserted the rendered text before: the
- * action-level tests above stop at `$outcome->context`, so a reason that
- * stopped reaching the template, or an `@elseif` chain that fell through to
- * the wrong arm, would have passed every one of them.
+ * The three `not_in_dataset` reasons each have their own sentence, and they
+ * are the only ones that come from a context value rather than from the
+ * error code. The action-level tests above stop at `$outcome->context`.
  */
 test('a dataset URL with no product id explains that, not the generic miss', function (): void {
     Http::fake(ahApiDownFakes());
     seedAhRow();
     $this->actingAs(User::factory()->create());
 
-    Livewire::test(AddProductWizard::class)
-        // An AH category page: the host is dataset-served, but no `wi<digits>`
-        // segment means no product id to look up.
-        ->set('url', 'https://www.ah.nl/producten/zuivel')
-        ->call('probe')
-        ->assertSet('state', 'error')
-        ->assertSet('errorCode', 'not_in_dataset')
-        ->assertSet('errorContext.reason', 'unrecognized_url')
-        ->assertSee('No product id found in that URL.')
-        ->assertDontSee('not in the daily price dataset');
+    // An AH category page: the host is dataset-served, but no `wi<digits>`
+    // segment means no product id to look up.
+    $error = probeShop('https://www.ah.nl/producten/zuivel')
+        ->assertJsonPath('state', 'error')
+        ->assertJsonPath('error.code', 'not_in_dataset')
+        ->json('error.message');
+
+    expect($error)->toContain('No product id found in that URL.')->not->toContain('not in the daily price dataset');
 });
 
 test('an unloaded dataset says to load it rather than blaming the product', function (): void {
@@ -224,14 +202,12 @@ test('an unloaded dataset says to load it rather than blaming the product', func
     // not a statement about this product.
     $this->actingAs(User::factory()->create());
 
-    Livewire::test(AddProductWizard::class)
-        ->set('url', 'https://www.ah.nl/producten/product/wi257/ah-kruiden-roomkaas')
-        ->call('probe')
-        ->assertSet('state', 'error')
-        ->assertSet('errorContext.reason', 'dataset_empty')
-        ->assertSee('The daily price dataset has not been loaded yet.')
-        ->assertSee('php artisan dipcatch:refresh-checkjebon')
-        ->assertDontSee('not in the daily price dataset');
+    $error = probeShop('https://www.ah.nl/producten/product/wi257/ah-kruiden-roomkaas')->assertJsonPath('state', 'error')->json('error.message');
+
+    expect($error)
+        ->toContain('The daily price dataset has not been loaded yet.')
+        ->toContain('php artisan dipcatch:refresh-checkjebon')
+        ->not->toContain('not in the daily price dataset');
 });
 
 test('a product missing from a loaded dataset gets the generic miss', function (): void {
@@ -239,12 +215,10 @@ test('a product missing from a loaded dataset gets the generic miss', function (
     seedAhRow();
     $this->actingAs(User::factory()->create());
 
-    Livewire::test(AddProductWizard::class)
-        ->set('url', 'https://www.ah.nl/producten/product/wi999999/unknown')
-        ->call('probe')
-        ->assertSet('state', 'error')
-        ->assertSet('errorContext.reason', 'not_in_dataset')
-        ->assertSee('This product is not in the daily price dataset (checkjebon.nl).')
-        ->assertDontSee('No product id found')
-        ->assertDontSee('has not been loaded yet');
+    $error = probeShop('https://www.ah.nl/producten/product/wi999999/unknown')->assertJsonPath('state', 'error')->json('error.message');
+
+    expect($error)
+        ->toContain('This product is not in the daily price dataset (checkjebon.nl).')
+        ->not->toContain('No product id found')
+        ->not->toContain('has not been loaded yet');
 });

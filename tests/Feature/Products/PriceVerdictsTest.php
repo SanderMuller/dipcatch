@@ -5,7 +5,6 @@ use App\Enums\PriceVerdict;
 use App\Enums\ScrapeStatus;
 use App\Enums\ShopKind;
 use App\Jobs\CheckShopPrice;
-use App\Livewire\Products\ProductShow;
 use App\Models\PriceCheck;
 use App\Models\Product;
 use App\Models\Shop;
@@ -17,8 +16,6 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-
-use function Pest\Livewire\livewire;
 
 beforeEach(function (): void {
     // Late enough that the whole window is after the pack-size cutoff.
@@ -521,11 +518,11 @@ test('the product page shows the verdict, the range and the lowest badge, and no
 
     $this->actingAs($user);
 
-    $html = livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Good price')
-        ->assertSee('Lowest in 90 days')
-        ->assertSee('Usually €1.90 to €2.00 for this pack')
-        ->html();
+    $page = openProductPage($product);
 
-    expect(substr_count($html, 'data-test="price-verdict"'))->toBe(1);
+    expect(shopRowOn($page, 'ah.nl')['verdict'])->toMatchArray([
+        'label' => 'Good price',
+        'range' => 'Usually €1.90 to €2.00 for this pack',
+        'lowestIn90Days' => true,
+    ])->and(shopRowOn($page, 'jumbo.com')['verdict'])->toBeNull();
 });

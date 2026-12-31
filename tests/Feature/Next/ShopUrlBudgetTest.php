@@ -1,14 +1,12 @@
 <?php declare(strict_types=1);
 
 use App\Actions\Shops\ProbeBudget;
-use App\Livewire\Products\ProductShow;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
-
-use function Pest\Livewire\livewire;
+use Inertia\Support\SessionKey;
 
 /**
  * Changing a shop's address fetches the new page, so it spends from the same
@@ -27,9 +25,10 @@ it('refuses a new shop URL once the account has used its fetch budget, and fetch
     Http::fake();
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('saveShopUrl', $shop->id, 'https://shop.example.com/p/2')
-        ->assertSet('shopMessage', fn (string $message): bool => str_starts_with($message, 'You have checked too many links in the last minute.'));
+    $this->patch(route('app.products.shops.url', [$product, $shop]), ['url' => 'https://shop.example.com/p/2'])->assertRedirect();
+
+    expect(session(SessionKey::FLASH_DATA))->toHaveKey('message')
+        ->and(session(SessionKey::FLASH_DATA . '.message'))->toStartWith('You have checked too many links in the last minute.');
 
     Http::assertNothingSent();
     expect($shop->refresh()->url)->toBe('https://shop.example.com/p/1');

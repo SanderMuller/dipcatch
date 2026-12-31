@@ -1,11 +1,9 @@
 <?php declare(strict_types=1);
 
 use App\Analytics\Models\PageView;
-use App\Livewire\Settings\UsageTracking;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Fortify\Features;
-
-use function Pest\Livewire\livewire;
 
 function analyticsSignupUa(): string
 {
@@ -125,11 +123,9 @@ it('shows the switch on, and saving it off unlinks past views', function (): voi
 
     $this->actingAs($user);
 
-    livewire(UsageTracking::class)
-        ->assertSet('usage_tracking', true)
-        ->set('usage_tracking', false)
-        ->call('save')
-        ->assertHasNoErrors();
+    $this->patch(route('profile.usage-tracking'), ['usage_tracking' => false])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast', ['variant' => 'success', 'text' => 'Saved.']);
 
     expect($user->refresh()->usage_tracking_opted_out)->toBeTrue()
         ->and($user->allowsUsageTracking())->toBeFalse()
@@ -144,10 +140,8 @@ it('links only new views after switching back on', function (): void {
 
     $this->actingAs($user);
 
-    livewire(UsageTracking::class)
-        ->assertSet('usage_tracking', false)
-        ->set('usage_tracking', true)
-        ->call('save');
+    $this->get(route('profile.edit'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('usageTracking', false));
+    $this->patch(route('profile.usage-tracking'), ['usage_tracking' => true]);
 
     expect($user->refresh()->allowsUsageTracking())->toBeTrue()
         ->and(PageView::query()->whereNotNull(PageView::USER_ID)->count())->toBe(0);
@@ -157,11 +151,11 @@ it('links only new views after switching back on', function (): void {
     expect(PageView::query()->where(PageView::USER_ID, $user->id)->count())->toBe(1);
 });
 
-it('shows the switch on the profile page', function (): void {
+it('shows the switch on the profile page, on until the person objects', function (): void {
     $this->actingAs(User::factory()->create())
         ->get(route('profile.edit'))
         ->assertOk()
-        ->assertSee('Use my visits to improve DipCatch');
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('usageTracking', true));
 });
 
 it('explains visit counting on the privacy page', function (): void {

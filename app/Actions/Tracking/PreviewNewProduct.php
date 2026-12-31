@@ -19,10 +19,14 @@ final readonly class PreviewNewProduct
 {
     public function __construct(private ProbeShopUrl $probe) {}
 
-    public function __invoke(User $user, string $url, ?string $variantKey = null, ?string $titleOverride = null): NewProductPreview
+    /**
+     * @param  array{price?: ?string, title?: ?string, image?: ?string}  $selectors  The person's own, for a page DipCatch cannot read by itself.
+     * @param  ?string  $manualCurrency  What a price read with those selectors is in.
+     */
+    public function __invoke(User $user, string $url, ?string $variantKey = null, ?string $titleOverride = null, array $selectors = [], ?string $manualCurrency = null): NewProductPreview
     {
-        $outcome = ($this->probe)(null, $url, $user, [], null, $variantKey);
-        FailedShopPage::recordOutcome($url, $outcome, $user);
+        $outcome = ($this->probe)(null, $url, $user, $selectors, $manualCurrency, $variantKey);
+        FailedShopPage::recordOutcome($url, $outcome, $user, $selectors);
 
         if (! $outcome->isSuccess()) {
             return new NewProductPreview($outcome, snapshot: null, alreadyTrackedAs: [], draft: null);
@@ -41,6 +45,7 @@ final readonly class PreviewNewProduct
                 (string) $outcome->adapterKey,
                 $variantKey,
                 titleOverride: $titleOverride,
+                selectors: $selectors,
             ),
         );
     }

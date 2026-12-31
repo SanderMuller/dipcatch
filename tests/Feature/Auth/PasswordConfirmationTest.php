@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use App\Models\User;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Fortify\Features;
 
 test('confirm password screen can be rendered', function (): void {
@@ -10,7 +11,10 @@ test('confirm password screen can be rendered', function (): void {
 
     $response
         ->assertOk()
-        ->assertSee('Confirm with passkey')->assertSee('Or confirm with password')->assertSeeHtml("options: '" . route('passkey.confirm-options') . "'")->assertSeeHtml("submit: '" . route('passkey.confirm') . "'")->assertDontSeeHtml(route('passkey.login-options'));
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->component('auth/confirm-password')
+            ->where('passkeys', true)
+            ->where('auth.user.email', $user->email));
 });
 
 test('confirm password screen omits passkeys when the feature is disabled', function (): void {
@@ -26,5 +30,5 @@ test('confirm password screen omits passkeys when the feature is disabled', func
     $this->actingAs($user)
         ->get(route('password.confirm'))
         ->assertOk()
-        ->assertDontSee('Confirm with passkey');
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('passkeys', false));
 });

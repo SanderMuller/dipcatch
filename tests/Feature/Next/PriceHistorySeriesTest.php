@@ -58,18 +58,18 @@ test('renders cheapest segments as a stepped line', function (): void {
     expect($data['price'])->toContain(100.0)
         ->and($data['price'])->toContain(85.0);
 
-    $flux = makeChartFor($product)->fluxChart();
+    $chart = makeChartFor($product)->chart();
 
-    expect($flux['rows'])->not->toBeEmpty()
-        ->and(collect($flux['rows'])->pluck('price')->all())->toContain(100.0, 85.0)
-        ->and(collect($flux['rows'])->pluck('date')->every(
+    expect($chart['rows'])->not->toBeEmpty()
+        ->and(collect($chart['rows'])->pluck('price')->all())->toContain(100.0, 85.0)
+        ->and(collect($chart['rows'])->pluck('date')->every(
             static fn (mixed $date): bool => is_string($date)
                 && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', $date) === 1,
         ))->toBeTrue()
-        ->and($flux['currency'])->toBe('EUR');
+        ->and($chart['currency'])->toBe('EUR');
 
-    $lastHundred = collect($flux['rows'])->last(fn (array $row): bool => ($row['price'] ?? null) === 100.0);
-    $firstDrop = collect($flux['rows'])->first(fn (array $row): bool => ($row['price'] ?? null) === 85.0);
+    $lastHundred = collect($chart['rows'])->last(fn (array $row): bool => ($row['price'] ?? null) === 100.0);
+    $firstDrop = collect($chart['rows'])->first(fn (array $row): bool => ($row['price'] ?? null) === 85.0);
     $lastDate = is_array($lastHundred) ? ($lastHundred['date'] ?? null) : null;
     $firstDate = is_array($firstDrop) ? ($firstDrop['date'] ?? null) : null;
 
@@ -214,12 +214,12 @@ test('the cheapest price is plotted per unit as well, on its own axis', function
     ]);
 
     $unit = makeChartFor($product)->data()['unit'];
-    $flux = makeChartFor($product)->fluxChart();
+    $chart = makeChartFor($product)->chart();
 
     expect($unit['points'] ?? null)->toBe([10.95, 10.95])
         ->and($unit['unit'] ?? null)->toBe('g')
-        ->and($flux['unit'])->toBe('g')
-        ->and($flux['unitDecimals'])->toBe(2);
+        ->and($chart['unit'])->toBe('g')
+        ->and($chart['unitDecimals'])->toBe(2);
 });
 
 test('the per-unit line follows the best value, not the lowest pack price', function (): void {
@@ -246,13 +246,13 @@ test('the per-unit line follows the best value, not the lowest pack price', func
         'new_price' => '12.99',
     ]);
 
-    $flux = makeChartFor($product)->fluxChart();
-    $notified = collect($flux['rows'])->firstWhere('notified', 12.99);
+    $chart = makeChartFor($product)->chart();
+    $notified = collect($chart['rows'])->firstWhere('notified', 12.99);
 
-    expect($flux['unit'])->toBe('piece')
-        ->and($flux['unitDecimals'])->toBe(4)
-        ->and(collect($flux['rows'])->pluck('price')->unique()->values()->all())->toBe([12.99])
-        ->and(collect($flux['rows'])->pluck('unit')->unique()->values()->all())->toBe([0.0275])
+    expect($chart['unit'])->toBe('piece')
+        ->and($chart['unitDecimals'])->toBe(4)
+        ->and(collect($chart['rows'])->pluck('price')->unique()->values()->all())->toBe([12.99])
+        ->and(collect($chart['rows'])->pluck('unit')->unique()->values()->all())->toBe([0.0275])
         // The alert names a pack price; on the per-unit line it sits on the unit price.
         ->and($notified['notifiedUnit'] ?? null)->toBe(0.0275);
 });
@@ -319,10 +319,9 @@ test('bundle history rows carry purchase condition into chart tooltip data', fun
         'ended_at' => null,
     ]);
 
-    $chart = makeChartFor($product)->fluxChart();
+    $chart = makeChartFor($product)->chart();
 
-    expect($chart['hasBundles'])->toBeTrue()
-        ->and($chart['rows'][0]['bundle'])->toBe('2 for €4.00 · or €2.85 each');
+    expect($chart['rows'][0]['bundle'])->toBe('2 for €4.00 · or €2.85 each');
 });
 
 test('units that cannot share an axis leave gaps rather than wrong numbers', function (): void {
@@ -393,7 +392,7 @@ test('names the shop behind each price point and each best-value point', functio
         'ended_at' => null,
     ]);
 
-    $rows = makeChartFor($product)->fluxChart()['rows'];
+    $rows = makeChartFor($product)->chart()['rows'];
 
     expect(array_column($rows, 'shop'))->each->toBe('cheap.example')
         ->and(array_column($rows, 'unitShop'))->each->toBe('value.example');

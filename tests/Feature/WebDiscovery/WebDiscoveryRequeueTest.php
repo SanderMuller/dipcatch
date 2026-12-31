@@ -5,10 +5,6 @@ use App\Actions\Shops\ShopDraft;
 use App\Enums\WebDiscoveryState;
 use App\Enums\WebFindingStatus;
 use App\Jobs\DiscoverWebShops;
-use App\Livewire\Products\AddProductWizard;
-use App\Livewire\Products\EditProduct;
-use App\Livewire\Products\ProductShow;
-use App\Livewire\Suggestions\ShopSuggestions;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -17,7 +13,7 @@ use App\Models\WebShopFinding;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia;
 
 /**
  * Reported 2026-09-30: two web suggestions showed, adding one of them left
@@ -84,17 +80,17 @@ it('leaves the suggestions alone when the added shop sells the same pack', funct
     expect(WebDiscovery::query()->find($product->id)?->state)->toBe(WebDiscoveryState::Done);
 });
 
-it('re-checks after removing the only shop in a pack size, and tells the panel', function (): void {
+it('re-checks after removing the only shop in a pack size, and the panel shows the new search', function (): void {
     $product = requeueProduct();
     $other = Shop::factory()->for($product)->create(['url' => 'https://other.test/p/1', 'pack_quantity' => '5000.00', 'pack_unit' => 'g']);
     WebShopFinding::query()->update(['fingerprint' => WebShopFinding::fingerprintFor($product->refresh())]);
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(ProductShow::class, ['product' => $product])
-        ->call('removeShop', $other->id)
-        ->assertDispatched('shop-removed');
+    $this->delete(route('app.products.shops.destroy', [$product, $other]))->assertRedirect();
 
     Queue::assertPushed(DiscoverWebShops::class);
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->loadDeferredProps(fn (AssertableInertia $page): AssertableInertia => $page->where('shopSuggestions.discovery.running', true)));
 });
 
 it('re-checks when a removed shop takes a barcode a finding was checked against', function (): void {
@@ -104,7 +100,7 @@ it('re-checks when a removed shop takes a barcode a finding was checked against'
     WebShopFinding::query()->update(['checked_gtins' => json_encode(['8711000000007', '8711000000014'])]);
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(ProductShow::class, ['product' => $product->refresh()])->call('removeShop', $other->id);
+    $this->delete(route('app.products.shops.destroy', [$product, $other]))->assertRedirect();
 
     Queue::assertPushed(DiscoverWebShops::class);
 });
@@ -123,10 +119,7 @@ it('re-checks after the product is renamed', function (): void {
     $product = requeueProduct();
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(EditProduct::class, ['product' => $product])
-        ->set('title', 'Cavalor Hoof Aid Special 1 kg')
-        ->call('save')
-        ->assertHasNoErrors();
+    saveProductForm($product, ['title' => 'Cavalor Hoof Aid Special 1 kg'])->assertSessionHasNoErrors();
 
     Queue::assertPushed(DiscoverWebShops::class);
 });
@@ -135,11 +128,7 @@ it('re-checks after the product is renamed in the add-product wizard', function 
     $product = requeueProduct();
     $this->actingAs($product->user()->sole());
 
-    Livewire::withQueryParams(['product' => (string) $product->id, 'step' => 1])
-        ->test(AddProductWizard::class)
-        ->set('title', 'Cavalor Hoof Aid Special 1 kg')
-        ->call('saveDetails')
-        ->assertHasNoErrors();
+    $this->patch(route('app.products.details.update', $product), ['title' => 'Cavalor Hoof Aid Special 1 kg', 'image_url' => '', 'step' => 2])->assertSessionHasNoErrors();
 
     Queue::assertPushed(DiscoverWebShops::class);
 });
@@ -147,10 +136,15 @@ it('re-checks after the product is renamed in the add-product wizard', function 
 it('polls again for the full window after a shop is added', function (): void {
     $product = requeueProduct();
     $this->actingAs($product->user()->sole());
-    $panel = Livewire::test(ShopSuggestions::class, ['product' => $product]);
+    WebDiscovery::markQueued($product);
+    $before = shopSuggestions($product)['discovery'];
 
     $this->travel(10)->minutes();
-    WebDiscovery::markQueued($product);
+    WebDiscovery::mark($product, WebDiscoveryState::Done);
+    addShopIn($product, '5 kg');
+    $after = shopSuggestions($product)['discovery'];
 
-    $panel->dispatch('shop-added')->assertSeeHtml('wire:poll');
+    // Another `queuedAt` is what makes the open list start its polling over.
+    expect($after)->toMatchArray(['running' => true, 'startedSecondsAgo' => 0])
+        ->and($after['queuedAt'])->not->toBe($before['queuedAt']);
 });

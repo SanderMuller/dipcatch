@@ -9,10 +9,6 @@ use App\Filament\Admin\Resources\Subscribers\Pages\ListSubscribers;
 use App\Filament\Admin\Resources\Subscribers\Tables\SubscribersTable;
 use App\Filament\Admin\Resources\Users\Pages\ListUsers;
 use App\Filament\Admin\Widgets\SubscriptionOverviewWidget;
-use App\Livewire\AppCommandPalette;
-use App\Livewire\Billing\BillingPage;
-use App\Livewire\Billing\ProPage;
-use App\Livewire\Products\ProductList;
 use App\Models\PlaySubscription;
 use App\Models\Product;
 use App\Models\User;
@@ -27,6 +23,7 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
+use Inertia\Testing\AssertableInertia;
 use Symfony\Component\DomCrawler\Crawler;
 
 use function Pest\Livewire\livewire;
@@ -99,12 +96,13 @@ test('the website sells nothing beside a purchase Google may charge for', functi
     $this->actingAs($user);
 
     expect(ProPitch::for($user)?->canBuy)->toBeFalse();
-    livewire(ProPage::class)->assertRedirect(route('app.billing'));
-    livewire(AppCommandPalette::class)->assertDontSee('Upgrade to Pro');
-    livewire(ProductList::class)->set('category', ProductList::NO_CATEGORY)->assertViewHas('showAutoCategoriesPromo', false);
-    livewire(BillingPage::class)
-        ->assertViewHas('canUpgrade', false)
-        ->assertDontSee('Pro is not on sale yet.');
+    $this->get(route('app.pro'))->assertRedirect(route('app.billing'));
+    $this->get(route('app.changelog'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('auth.user.canUpgrade', false));
+    expect(productList(['category' => 'none'])->inertiaProps('autoCategoriesPromo'))->toBeNull();
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.comparison', null)
+        ->where('billing.notOnSale', false));
     $this->get(route('pricing'))
         ->assertOk()
         ->assertDontSeeHtml('/billing/checkout');
@@ -147,26 +145,22 @@ test('a checkout sees a purchase that is confirmed while it starts', function ()
     expect($user->fresh()?->stripe_checkout_session_id)->toBeNull();
 });
 
-test('the billing page says how the account has Pro', function (Closure $give, string $line, bool $managedInPlay): void {
+test('the billing page says how the account has Pro', function (Closure $give, string $line, bool $managedInPlay, array $notice = []): void {
     $this->travelTo('2027-01-10 12:00:00');
     $user = User::factory()->create();
     $give($user);
     $this->actingAs($user->refresh());
 
-    $page = livewire(BillingPage::class)->assertSee($line)->assertDontSee('per month');
-    $link = 'https://play.google.com/store/account/subscriptions?sku=pro&amp;package=eu.dipcatch.app';
-
-    if ($managedInPlay) {
-        $page->assertSeeHtml($link);
-    } else {
-        $page->assertDontSeeHtml($link);
-    }
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('billing.status', $line)
+        ->where('billing.notice', $notice)
+        ->where('billing.playUrl', $managedInPlay ? 'https://play.google.com/store/account/subscriptions?sku=pro&package=eu.dipcatch.app' : null));
 })->with([
     'renews' => [fn (User $user) => PlaySubscription::factory()->for($user)->create(['expires_at' => '2027-02-10 12:00:00']), 'Pro through Google Play, renews on 10 February 2027', true],
     'ends' => [fn (User $user) => PlaySubscription::factory()->for($user)->canceled()->create(['expires_at' => '2027-02-10 12:00:00']), 'Pro through Google Play, ends on 10 February 2027', true],
     'grace period' => [fn (User $user) => PlaySubscription::factory()->for($user)->inGracePeriod()->create(), 'Google Play could not take the payment', true],
-    'on hold' => [fn (User $user) => PlaySubscription::factory()->for($user)->onHold()->create(), 'Your Google Play payment failed', true],
-    'paused' => [fn (User $user) => PlaySubscription::factory()->for($user)->onHold()->create(['state' => PlaySubscription::STATE_PAUSED]), 'Your Google Play subscription is paused', true],
+    'on hold' => [fn (User $user) => PlaySubscription::factory()->for($user)->onHold()->create(), 'Free for 20 products at up to 4 shops each', true, ['play-failed']],
+    'paused' => [fn (User $user) => PlaySubscription::factory()->for($user)->onHold()->create(['state' => PlaySubscription::STATE_PAUSED]), 'Free for 20 products at up to 4 shops each', true, ['play-paused']],
     'account trial' => [fn (User $user) => $user->forceFill(['trial_ends_at' => '2027-01-20 12:00:00'])->save(), 'Trial ends 20 January 2027', false],
 ]);
 

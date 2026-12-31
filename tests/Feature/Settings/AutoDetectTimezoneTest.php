@@ -1,9 +1,7 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Settings\RegionalPreferences;
 use App\Models\User;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function (): void {});
 
@@ -67,32 +65,17 @@ test('unauthenticated requests are redirected away (302)', function (): void {
         ->assertStatus(302);
 });
 
-test('auto-detect view emits the script when the authenticated user has no timezone_detected_at', function (): void {
-    $user = User::factory()->create(['timezone_detected_at' => null]);
-    $this->actingAs($user);
+test('the pages ask for the timezone until one is stored', function (): void {
+    $this->actingAs(User::factory()->create(['timezone_detected_at' => null]))
+        ->get(route('profile.edit'))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('auth.user.needsTimezone', true));
 
-    $rendered = view('partials.timezone-autodetect')->render();
-
-    expect($rendered)->toContain('Intl.DateTimeFormat')
-        ->and($rendered)->toContain('profile/timezone/auto-detect');
+    $this->actingAs(User::factory()->create(['timezone_detected_at' => now()]))
+        ->get(route('profile.edit'))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('auth.user.needsTimezone', false));
 });
 
-test('auto-detect view emits nothing once timezone_detected_at is set', function (): void {
-    $user = User::factory()->create(['timezone_detected_at' => now()]);
-    $this->actingAs($user);
-
-    $rendered = view('partials.timezone-autodetect')->render();
-
-    expect(trim($rendered))->toBeEmpty();
-});
-
-test('auto-detect view emits nothing for an unauthenticated request', function (): void {
-    $rendered = view('partials.timezone-autodetect')->render();
-
-    expect(trim($rendered))->toBeEmpty();
-});
-
-test('RegionalPreferences::save() stamps timezone_detected_at so future auto-detects are no-ops', function (): void {
+test('saving the regional settings stamps timezone_detected_at so future auto-detects are no-ops', function (): void {
     $user = User::factory()->create([
         'timezone' => 'Europe/Amsterdam',
         'timezone_detected_at' => null,
@@ -100,10 +83,8 @@ test('RegionalPreferences::save() stamps timezone_detected_at so future auto-det
     $this->actingAs($user);
 
     // User explicitly saves their preferences (keeping the default tz, even).
-    livewire(RegionalPreferences::class)
-        ->set('timezone', 'Europe/Amsterdam')
-        ->call('save')
-        ->assertHasNoErrors();
+    $this->patch(route('profile.regional'), ['timezone' => 'Europe/Amsterdam', 'country' => 'nl', 'default_currency' => 'EUR'])
+        ->assertSessionHasNoErrors();
 
     $user->refresh();
     expect($user->timezone_detected_at)->not->toBeNull();

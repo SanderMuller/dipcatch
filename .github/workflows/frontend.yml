@@ -11,6 +11,7 @@ on:
       - 'package.json'
       - 'yarn.lock'
       - 'vite.config.js'
+      - 'vitest.config.js'
       - '.oxlintrc.json'
       - '.github/workflows/frontend.yml'
   pull_request:
@@ -20,6 +21,7 @@ on:
       - 'package.json'
       - 'yarn.lock'
       - 'vite.config.js'
+      - 'vitest.config.js'
       - '.oxlintrc.json'
       - '.github/workflows/frontend.yml'
 
@@ -55,3 +57,6 @@ jobs:
 
       - name: Type check
         run: yarn typecheck
+
+      - name: Test
+        run: yarn test:js

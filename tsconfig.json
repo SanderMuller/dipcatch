@@ -1,15 +1,19 @@
 {
     "extends": "./tsconfig.base.json",
     "compilerOptions": {
-        "types": ["node"],
+        "types": ["node", "vite/client", "vitest/globals"],
+        "jsx": "react-jsx",
+        "paths": { "@/*": ["./resources/js/*"] },
         "allowJs": true,
         "checkJs": true
     },
     "include": [
         "resources/js/**/*.js",
         "resources/js/**/*.ts",
+        "resources/js/**/*.tsx",
         "resources/js/**/*.d.ts",
-        "vite.config.js"
+        "vite.config.js",
+        "vitest.config.js"
     ],
     "exclude": ["node_modules", "public", "vendor", "storage"]
 }

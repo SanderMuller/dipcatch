@@ -5,8 +5,6 @@ use App\Enums\ConsumerPriceIssue;
 use App\Enums\PackExclusion;
 use App\Enums\PriceDisplay;
 use App\Enums\ProductCategory;
-use App\Livewire\Products\ProductList;
-use App\Livewire\Products\ProductShow;
 use App\Models\PriceDropEvent;
 use App\Models\Product;
 use App\Models\ProductCheapestHistory;
@@ -22,9 +20,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
-use Livewire\Livewire;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 function ownedProduct(User $user, ?string $title = null, ?string $cheapestPrice = null, bool $active = true): Product
 {
@@ -39,9 +35,7 @@ function ownedProduct(User $user, ?string $title = null, ?string $cheapestPrice 
 
 it('refuses a product owned by someone else', function (): void {
     $this->actingAs(User::factory()->create());
-
-    livewire(ProductShow::class, ['product' => Product::factory()->create()])
-        ->assertForbidden();
+    $this->get(route('app.products.show', Product::factory()->create()))->assertNotFound();
 });
 
 it('shows the product, its price and its shops', function (): void {
@@ -51,11 +45,14 @@ it('shows the product, its price and its shops', function (): void {
     Shop::factory()->for($product)->create(['url' => 'https://jumbo.com/p/1', 'current_price' => '12.49']);
 
     $this->actingAs($user);
+    $page = openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('products/show')
+        ->where('title', 'Coffee beans')
+        ->where('product.title', 'Coffee beans')
+        ->where('product.shopCount', 1)
+        ->where('product.headline.price.text', '€12.49'));
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Coffee beans')
-        ->assertSee('€12.49')
-        ->assertSee('jumbo.com');
+    expect(shopRowOn($page, 'jumbo.com'))->toHaveKey('price.text', '€12.49');
 });
 
 it('links each tracked shop to a prefilled problem report', function (): void {
@@ -64,13 +61,8 @@ it('links each tracked shop to a prefilled problem report', function (): void {
     $shop = Shop::factory()->for($product)->create(['url' => 'https://jumbo.com/p/1']);
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Report a problem')
-        ->assertSee(route('app.support', [
-            'type' => 'shop_issue',
-            'shop_url' => $shop->url,
-        ]));
+    expect(shopRowOn(openProductPage($product), 'jumbo.com'))
+        ->toHaveKey('reportUrl', route('app.support', ['type' => 'shop_issue', 'shop_url' => $shop->url], absolute: false));
 });
 
 it('links each shop to the products page filtered on that shop', function (): void {
@@ -79,10 +71,8 @@ it('links each shop to the products page filtered on that shop', function (): vo
     Shop::factory()->for($product)->create(['url' => 'https://www.webwinkel.poiesz-supermarkten.nl/p/1']);
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Your products at this shop')
-        ->assertSeeHtml('href="' . route('app.products.index', ['shop' => 'webwinkel.poiesz-supermarkten.nl']) . '"');
+    // The menu item links to the list with this host as its `shop` filter.
+    expect(shopRowOn(openProductPage($product), 'webwinkel.poiesz-supermarkten.nl')['shop'])->toMatchArray(['host' => 'webwinkel.poiesz-supermarkten.nl']);
 });
 
 it('discloses bundle terms in headline and shop row', function (): void {
@@ -104,16 +94,16 @@ it('discloses bundle terms in headline and shop row', function (): void {
     $product->forceFill(['cheapest_shop_id' => $shop->id])->save();
 
     $this->actingAs($user);
+    $page = openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.headline.price.regular', '€1.90 /l')
+        ->where('product.headline.deal.bundle', ['terms' => '2 for €4.00', 'regular' => '€2.85'])
+        // The headline states the terms only; the row quotes the shop's page.
+        ->where('product.headline.deal.source', null)
+        // The deal box states the terms, so the pack line above it does not repeat them.
+        ->where('shops.rows.0.deal.bundle', ['terms' => '2 for €4.00', 'regular' => '€2.85'])
+        ->where('shops.rows.0.deal.source.quote', '2 voor 4,00'));
 
-    $component = livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('2 for €4.00')
-        ->assertSeeText('Normal price: €2.85 each')
-        ->assertSee('title="Regular price"', escape: false)
-        ->assertSeeText('€1.90 /l')
-        ->assertSee('Shop page:')
-        ->assertSee('2 voor 4,00');
-
-    expect(substr_count($component->html(), '2 for €4.00'))->toBe(2);
+    expect(shopRowOn($page, 'jumbo.com'))->toHaveKey('price.regular', '€2.85');
 });
 
 it('states an announced bundle per unit, to compare with the other shops', function (): void {
@@ -134,13 +124,9 @@ it('states an announced bundle per unit, to compare with the other shops', funct
     $product->forceFill(['cheapest_shop_id' => $shop->id])->save();
 
     $this->actingAs($user);
-
     // 14.39 for two packs of 16: 7.195 a pack, so €0.4497 a roll.
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Upcoming deal')
-        ->assertSeeHtml('data-test="deal-unit-price"')
-        ->assertSeeText('In the deal: €0.4497 /piece')
-        ->assertDontSeeHtml('data-test="deal-unit-price-estimated"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.rows.0.deal.upcoming.unitPrice', ['text' => 'In the deal: €0.4497 /piece', 'estimated' => false]));
 });
 
 it('marks an announced bundle per unit as estimated when the size comes from the other shops', function (): void {
@@ -160,11 +146,9 @@ it('marks an announced bundle per unit as estimated when the size comes from the
     ]);
 
     $this->actingAs($user);
-
     // 36.00 for two packs of 12: €1.50 a bar.
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSeeText('In the deal: €1.50 /piece')
-        ->assertSeeHtml('data-test="deal-unit-price-estimated"');
+    expect(shopRowOn(openProductPage($product), 'estimate.nl'))
+        ->toHaveKey('deal.upcoming.unitPrice', ['text' => 'In the deal: €1.50 /piece', 'estimated' => true]);
 });
 
 it('adds no deal price per unit to a bundle that runs', function (): void {
@@ -182,10 +166,9 @@ it('adds no deal price per unit to a bundle that runs', function (): void {
     ]);
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('2 for €4.00')
-        ->assertDontSeeHtml('data-test="deal-unit-price"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.rows.0.deal.bundle.terms', '2 for €4.00')
+        ->where('shops.rows.0.deal.upcoming', null));
 });
 
 it('shows how far a deal puts the best value below the regular price', function (): void {
@@ -206,12 +189,9 @@ it('shows how far a deal puts the best value below the regular price', function 
     $product->forceFill(['cheapest_shop_id' => $shop->id])->save();
 
     $this->actingAs($user);
-
     // €1.33 /l on the deal against €1.90 /l for one bottle at the regular price.
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSeeHtml('data-test="below-regular"')
-        ->assertSeeInOrder(['below the regular price', '30%'])
-        ->assertDontSeeHtml('data-test="no-drop"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.headline.change', ['kind' => 'below-regular', 'label' => 'below the regular price', 'percent' => 30]));
 });
 
 it('shows the drop an alert fired on in the price box', function (): void {
@@ -231,12 +211,9 @@ it('shows the drop an alert fired on in the price box', function (): void {
     ]);
 
     $this->actingAs($user);
-
     // 8.00 a pack against the 10.00 the alert fired from.
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSeeHtml('data-test="active-drop"')
-        ->assertSeeInOrder(['Was €10.00', '20%'])
-        ->assertDontSeeHtml('data-test="no-drop"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.headline.change', ['kind' => 'drop', 'label' => 'Was €10.00', 'percent' => 20]));
 });
 
 it('says there is no drop when the best value has no regular price beside it', function (): void {
@@ -251,12 +228,9 @@ it('says there is no drop when the best value has no regular price beside it', f
     $product->forceFill(['cheapest_shop_id' => $shop->id])->save();
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSeeText('€1.33 /l')
-        ->assertDontSeeHtml('data-test="below-regular"')
-        ->assertSeeHtml('data-test="no-drop"')
-        ->assertSeeText('No drop right now');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.rows.0.unitPrice.text', '€1.33 /l')
+        ->where('product.headline.change', null));
 });
 
 it('warns about an ended bundle in the headline and shop row', function (): void {
@@ -274,12 +248,13 @@ it('warns about an ended bundle in the headline and shop row', function (): void
     $product->forceFill(['cheapest_shop_id' => $shop->id])->save();
 
     $this->actingAs($user);
-
-    $component = livewire(ProductShow::class, ['product' => $product]);
     $deadline = PromotionLabel::short($shop);
 
-    expect($deadline)->not->toBeNull()
-        ->and(substr_count($component->html(), (string) $deadline))->toBe(2);
+    expect($deadline)->not->toBeNull();
+
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.headline.deal.deadline', $deadline)
+        ->where('shops.rows.0.deal.source.deadline', $deadline));
 });
 
 it('pauses and resumes', function (): void {
@@ -287,10 +262,11 @@ it('pauses and resumes', function (): void {
     $product = ownedProduct($user, active: true);
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])->call('togglePaused');
-
+    $this->patch(route('app.products.tracking', $product), ['active' => false])->assertRedirect();
     expect($product->fresh()?->active)->toBeFalse();
+
+    $this->patch(route('app.products.tracking', $product), ['active' => true])->assertRedirect();
+    expect($product->fresh()?->active)->toBeTrue();
 });
 
 it('shows the tracking state on the pill that toggles it', function (): void {
@@ -298,13 +274,11 @@ it('shows the tracking state on the pill that toggles it', function (): void {
     $product = ownedProduct($user, active: true);
 
     $this->actingAs($user);
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('product.active', true));
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSeeText('Tracking')
-        ->assertDontSeeText('Paused')
-        ->call('togglePaused')
-        ->assertSeeText('Paused')
-        ->assertSeeText('Resume tracking');
+    $this->patch(route('app.products.tracking', $product), ['active' => false]);
+
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('product.active', false));
 });
 
 it('shows whether the product has a public link', function (): void {
@@ -313,42 +287,18 @@ it('shows whether the product has a public link', function (): void {
     $product = ownedProduct($user);
 
     $this->actingAs($user);
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('sharing', ['url' => null, 'canShare' => true]));
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSeeText('Not shared')
-        ->call('generateShareLink')
-        ->assertDontSeeText('Not shared')
-        ->assertSeeText('Shared')
-        ->call('stopSharing')
-        ->assertSeeText('Not shared');
+    $this->post(route('app.products.share-link.store', $product));
+    $url = $product->refresh()->publicShareUrl();
+
+    expect($url)->not->toBeNull();
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('sharing.url', $url));
+
+    $this->delete(route('app.products.share-link.destroy', $product), ['url' => $url]);
+
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('sharing.url', null));
 });
-
-/**
- * The `x-shop-link` anchors pointing at one shop, and what each wraps.
- *
- * @return list<string> the inner HTML of each matching anchor
- */
-function shopLinksTo(string $html, string $url): array
-{
-    preg_match_all(
-        '/<a href="' . preg_quote($url, '/') . '" target="_blank" rel="noopener noreferrer"[^>]*>(.*?)<\/a>/',
-        (string) preg_replace('/\s+/', ' ', $html),
-        $matches,
-    );
-
-    return $matches[1];
-}
-
-/**
- * The summary tiles alone. The same shop is linked from the tiles and from
- * the tracked-shops table, so a whole-page count cannot tell them apart.
- */
-function summaryTiles(string $html): string
-{
-    preg_match('/<dl\b[^>]*>.*?<\/dl>/s', (string) preg_replace('/\s+/', ' ', $html), $matches);
-
-    return $matches[0] ?? '';
-}
 
 it('shows a shop the add-shop form just added, without a page reload', function (): void {
     $user = User::factory()->create();
@@ -356,36 +306,21 @@ it('shows a shop the add-shop form just added, without a page reload', function 
     Shop::factory()->for($product)->create(['url' => 'https://jumbo.com/p/1', 'current_price' => '12.49']);
 
     $this->actingAs($user);
+    openProductPage($product)->assertInertia(function (AssertableInertia $page) use ($product): void {
+        $page->has('shops.rows', 1);
 
-    $page = livewire(ProductShow::class, ['product' => $product])->assertDontSee('picnic.nl');
+        // What the add-shop form stores: the shop and the recompute that follows it.
+        Shop::factory()->for($product)->create(['url' => 'https://picnic.nl/p/9', 'current_price' => '9.99']);
+        $product->recomputeCheapestShop();
 
-    // What AddShop does on Confirm: write the shop, recompute, announce it.
-    Shop::factory()->for($product)->create(['url' => 'https://picnic.nl/p/9', 'current_price' => '9.99']);
-    $product->recomputeCheapestShop();
-
-    $page->dispatch('shop-added', offerId: '1')
-        ->assertSee('picnic.nl')
-        ->assertSee('€9.99');
-
-    // The table row alone satisfies both assertions above, so the summary
-    // tile is checked on its own: it reads `cheapest_shop_id`, which only a
-    // rehydrated product carries.
-    expect(shopLinksTo(summaryTiles($page->html()), 'https://picnic.nl/p/9'))->toHaveCount(1);
-});
-
-it('keeps the add-shop disclosure out of the morph so it survives the refresh', function (): void {
-    $user = User::factory()->create();
-    $product = ownedProduct($user);
-
-    $this->actingAs($user);
-
-    $html = (string) preg_replace('/\s+/', ' ', livewire(ProductShow::class, ['product' => $product])->html());
-
-    // A tripwire for the attribute, not the behaviour: the form staying open
-    // through the `shop-added` re-render is browser-only. Livewire's morph
-    // strips `open` from a <details> without this. Anchored to the element,
-    // because a Flux <dialog> on this page carries the same attribute.
-    expect($html)->toContain('<details class="group w-full" wire:ignore.self');
+        // The form asks for the page's props again. The headline reads
+        // `cheapest_shop_id`, so it proves that the product is fresh too.
+        $page->reloadOnly(['product', 'shops'], fn (AssertableInertia $reload): AssertableInertia => $reload
+            ->has('shops.rows', 2)
+            ->where('shops.rows.0.shop.host', 'picnic.nl')
+            ->where('shops.rows.0.price.text', '€9.99')
+            ->where('product.headline.shop.href', 'https://picnic.nl/p/9'));
+    });
 });
 
 it('opens the add-shop disclosure when the page is asked to', function (): void {
@@ -393,32 +328,26 @@ it('opens the add-shop disclosure when the page is asked to', function (): void 
     $product = ownedProduct($user);
 
     $this->actingAs($user);
-
-    // A string, as a real query string delivers it.
-    Livewire::withQueryParams(['add-shop' => '1']);
-
-    $html = (string) preg_replace('/\s+/', ' ', livewire(ProductShow::class, ['product' => $product])->html());
-
-    expect($html)->toContain('<details class="group w-full" open wire:ignore.self')
-        // The suggestions panel hides itself against the same flag, so Alpine
-        // must start in the open state too.
-        ->toContain('x-data="{ addOpen: true }"');
+    openProductPage($product, ['add-shop' => '1'])->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('addShop', ['open' => true, 'start' => null]));
 });
 
 it('checks a suggested shop on arrival, so its comparison is open when the page paints', function (): void {
     $user = User::factory()->create();
     $product = ownedProduct($user);
 
-    $this->actingAs($user)
-        ->get(route('app.products.show', [$product, 'add-shop' => 1, 'suggest' => 'https://www.jumbo.com/producten/x-1', 'finding' => '7']))->assertOk()->assertSeeHtml("Livewire.dispatchTo('shops.add-shop', 'suggest-shop'")->assertSeeHtml('https:\\/\\/www.jumbo.com\\/producten\\/x-1')->assertSeeHtml('findingId: 7');
+    $this->actingAs($user);
+    openProductPage($product, ['add-shop' => 1, 'suggest' => 'https://www.jumbo.com/producten/x-1', 'finding' => '7'])
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('addShop', ['open' => true, 'start' => ['url' => 'https://www.jumbo.com/producten/x-1', 'findingId' => 7]]));
 });
 
 it('ignores a suggested address that is not a web page', function (): void {
     $user = User::factory()->create();
     $product = ownedProduct($user);
 
-    $this->actingAs($user)
-        ->get(route('app.products.show', [$product, 'add-shop' => 1, 'suggest' => 'javascript:alert(1)']))->assertOk()->assertDontSeeHtml("'suggest-shop'");
+    $this->actingAs($user);
+    openProductPage($product, ['add-shop' => 1, 'suggest' => 'javascript:alert(1)', 'finding' => '7'])
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('addShop', ['open' => true, 'start' => null]));
 });
 
 it('leaves the add-shop disclosure closed without that request', function (): void {
@@ -426,11 +355,7 @@ it('leaves the add-shop disclosure closed without that request', function (): vo
     $product = ownedProduct($user);
 
     $this->actingAs($user);
-
-    $html = (string) preg_replace('/\s+/', ' ', livewire(ProductShow::class, ['product' => $product])->html());
-
-    expect($html)->toContain('x-data="{ addOpen: false }"')
-        ->not->toContain('<details class="group w-full" open');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('addShop.open', false));
 });
 
 it('replaces the add-shop form with the limit callout when the added shop fills the plan', function (): void {
@@ -439,14 +364,16 @@ it('replaces the add-shop form with the limit callout when the added shop fills 
     Shop::factory()->count(3)->for($product)->create();
 
     $this->actingAs($user);
-
-    $page = livewire(ProductShow::class, ['product' => $product])->assertSee('Add a shop');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('shops.canAdd', true));
 
     Shop::factory()->for($product)->create();
 
-    $page->dispatch('shop-added', offerId: '1')
-        ->assertDontSee('Add a shop')
-        ->assertSee('This product is at its shop limit');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.canAdd', false)
+        ->where('shops.limit', 4)
+        ->where('product.shopCount', 4)
+        // Each suggestion would end at the same refusal.
+        ->loadDeferredProps(fn (AssertableInertia $reload): AssertableInertia => $reload->where('shopSuggestions', null)));
 });
 
 it('links the cheapest and best-value shops out to the shop itself', function (): void {
@@ -473,17 +400,12 @@ it('links the cheapest and best-value shops out to the shop itself', function ()
         ->and($product->fresh()?->bestValueShop()?->host)->toBe('jumbo.com');
 
     $this->actingAs($user);
-
-    $html = (string) preg_replace('/\s+/', ' ', livewire(ProductShow::class, ['product' => $product])->html());
-    $tiles = summaryTiles($html);
-
-    // One link per tile. Each names its shop and shows its favicon, so a bare
-    // icon or a lost label fails here.
-    expect(shopLinksTo($tiles, 'https://picnic.nl/p/9'))->toHaveCount(1)
-        ->and(shopLinksTo($tiles, 'https://jumbo.com/p/9'))->toHaveCount(1)
-        ->and(shopLinksTo($tiles, 'https://picnic.nl/p/9')[0])
-        ->toContain('picnic.nl')
-        ->toContain(e(Favicon::url($cheapest->host)));
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.headline.shop.href', 'https://jumbo.com/p/9')
+        ->where('product.headline.lowest.shop.href', 'https://picnic.nl/p/9')
+        ->where('product.headline.lowest.shop.rel', 'noopener noreferrer')
+        ->where('product.headline.lowest.shop.name', 'picnic.nl')
+        ->where('product.headline.lowest.shop.favicon', Favicon::url($cheapest->host)));
 });
 
 it('links every tracked shop row out to the shop itself', function (): void {
@@ -493,21 +415,16 @@ it('links every tracked shop row out to the shop itself', function (): void {
     Shop::factory()->for($product)->create(['url' => 'https://jumbo.com/p/9', 'current_price' => '8.00', 'notes' => 'Free delivery over €35']);
 
     $this->actingAs($user);
+    $page = openProductPage($product);
 
-    $html = (string) preg_replace('/\s+/', ' ', livewire(ProductShow::class, ['product' => $product])->html());
-    // The table only: the tiles link the same shops, and the Open menu item
-    // carries no `rel`, so neither can stand in for a row.
-    $table = str_replace(summaryTiles($html), '', $html);
-
-    expect(shopLinksTo($table, 'https://picnic.nl/p/9'))->toHaveCount(1)
-        ->and(shopLinksTo($table, 'https://jumbo.com/p/9'))->toHaveCount(1)
-        ->and(shopLinksTo($table, 'https://jumbo.com/p/9')[0])
-        ->toContain('jumbo.com')
-        ->toContain(e(Favicon::url('jumbo.com')));
-
-    // The notes indicator sits beside the link, not inside it.
-    expect(shopLinksTo($table, 'https://jumbo.com/p/9')[0])->not->toContain('notes_indicator')
-        ->and($html)->toContain('notes_indicator');
+    expect(shopRowOn($page, 'picnic.nl'))
+        ->toHaveKey('shop.href', 'https://picnic.nl/p/9')
+        ->toHaveKey('notes', null)
+        ->and(shopRowOn($page, 'jumbo.com'))
+        ->toHaveKey('shop.href', 'https://jumbo.com/p/9')
+        ->toHaveKey('shop.rel', 'noopener noreferrer')
+        ->toHaveKey('shop.favicon', Favicon::url('jumbo.com'))
+        ->toHaveKey('notes', 'Free delivery over €35');
 });
 
 it('removes a shop and recomputes the cheapest offer', function (): void {
@@ -521,7 +438,7 @@ it('removes a shop and recomputes the cheapest offer', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])->call('removeShop', $cheap->id);
+    $this->delete(route('app.products.shops.destroy', [$product, $cheap]))->assertRedirect();
 
     // Removing the cheapest offer must move the product on, not leave it
     // pointing at a row that no longer exists.
@@ -550,22 +467,23 @@ function productWithUnsizedShop(): array
 it('asks how much is in the pack at a shop whose size is unknown, and compares it per unit once told', function (): void {
     [$user, $product, $unsized] = productWithUnsizedShop();
     $this->actingAs($user);
+    $row = shopRowOn(openProductPage($product), 'c.test');
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Pack size unknown')
-        ->assertSeeHtml('data-test="ask-pack-size"')
-        ->call('askPackSize', $unsized->id)
-        ->assertDispatched('ask-pack-size')
-        ->assertSee('How much is in this pack?')
-        ->set('editingPackAmount', '150')->set('editingPackUnit', 'g')
-        ->call('saveEditedPackSize')
-        ->assertHasNoErrors()
-        ->assertSet('shopMessage', 'Size saved.')
-        ->assertDontSee('Pack size unknown')
-        ->assertDontSeeHtml('data-test="ask-pack-size"');
+    expect($row)->toHaveKey('asksPackSize', true)
+        ->toHaveKey('unitPrice.text', PackExclusion::SizeUnknown->label())
+        ->toHaveKey('ownSize', ['amount' => '', 'unit' => 'g']);
 
-    expect($unsized->refresh()->owner_pack_quantity)->toBe('150.00')
-        ->and($unsized->owner_pack_unit)->toBe('g');
+    $this->patch(route('app.products.shops.pack-size', [$product, $unsized]), ['amount' => '150', 'unit' => 'g'])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('message', 'Size saved.');
+
+    expect(shopRowOn(openProductPage($product), 'c.test'))
+        ->toHaveKey('asksPackSize', false)
+        ->toHaveKey('unitPrice.text', '€16.67 /kg')
+        ->and($unsized->refresh()->owner_pack_quantity)
+        ->toBe('150.00')
+        ->and($unsized->owner_pack_unit)
+        ->toBe('g');
 });
 
 it('asks for the size on a product where no shop states one', function (): void {
@@ -574,25 +492,21 @@ it('asks for the size on a product where no shop states one', function (): void 
     $shop = Shop::factory()->for($product)->create(['url' => 'https://a.test/p', 'current_price' => '2.00']);
     $product->refresh()->recomputeCheapestShop();
     $this->actingAs($user);
+    expect(shopRowOn(openProductPage($product), 'a.test'))->toHaveKey('asksPackSize', true)->toHaveKey('perUnit', false);
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSeeHtml('data-test="ask-pack-size"')
-        ->call('askPackSize', $shop->id)
-        ->set('editingPackAmount', '500')->set('editingPackUnit', 'g')
-        ->call('saveEditedPackSize')
-        ->assertHasNoErrors()
-        ->assertDontSeeHtml('data-test="ask-pack-size"');
+    $this->patch(route('app.products.shops.pack-size', [$product, $shop]), ['amount' => '500', 'unit' => 'g'])->assertSessionHasNoErrors();
 
-    expect($shop->refresh()->owner_pack_quantity)->toBe('500.00');
+    expect(shopRowOn(openProductPage($product), 'a.test'))->toHaveKey('asksPackSize', false)
+        ->and($shop->refresh()->owner_pack_quantity)->toBe('500.00');
 });
 
 it('does not ask for a size on a shop whose price nobody here pays', function (): void {
     [$user, $product, $unsized] = productWithUnsizedShop();
     $unsized->forceFill(['consumer_price_issue' => ConsumerPriceIssue::ExcludesVat, 'consumer_price_note' => 'excl. btw'])->save();
     $this->actingAs($user);
+    $page = openProductPage($product);
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertDontSeeHtml('data-test="ask-pack-size"');
+    expect(shopRowOn($page, 'c.test'))->toHaveKey('asksPackSize', false);
 });
 
 it('saves a count picked from the unit list, with the unit the product compares in already chosen', function (): void {
@@ -603,13 +517,9 @@ it('saves a count picked from the unit list, with the unit the product compares 
     $unsized = Shop::factory()->for($product)->create(['url' => 'https://c.test/p', 'current_price' => '10.26']);
     $product->refresh()->recomputeCheapestShop();
     $this->actingAs($user);
+    expect(shopRowOn(openProductPage($product), 'c.test'))->toHaveKey('ownSize.unit', 'pieces');
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->call('askPackSize', $unsized->id)
-        ->assertSet('editingPackUnit', 'pieces')
-        ->set('editingPackAmount', '36')
-        ->call('saveEditedPackSize')
-        ->assertHasNoErrors();
+    $this->patch(route('app.products.shops.pack-size', [$product, $unsized]), ['amount' => '36', 'unit' => 'pieces'])->assertSessionHasNoErrors();
 
     expect($unsized->refresh()->owner_pack_quantity)->toBe('36.00')
         ->and($unsized->owner_pack_unit)->toBe('piece');
@@ -618,13 +528,7 @@ it('saves a count picked from the unit list, with the unit the product compares 
 it('reads a decimal comma and a larger unit', function (): void {
     [$user, $product, $unsized] = productWithUnsizedShop();
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('askPackSize', $unsized->id)
-        ->set('editingPackAmount', '1,5')
-        ->set('editingPackUnit', 'kg')
-        ->call('saveEditedPackSize')
-        ->assertHasNoErrors();
+    $this->patch(route('app.products.shops.pack-size', [$product, $unsized]), ['amount' => '1,5', 'unit' => 'kg'])->assertSessionHasNoErrors();
 
     expect($unsized->refresh()->owner_pack_quantity)->toBe('1500.00')
         ->and($unsized->owner_pack_unit)->toBe('g');
@@ -633,12 +537,8 @@ it('reads a decimal comma and a larger unit', function (): void {
 it('refuses an amount that is not a number', function (): void {
     [$user, $product, $unsized] = productWithUnsizedShop();
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('askPackSize', $unsized->id)
-        ->set('editingPackAmount', 'a box')
-        ->call('saveEditedPackSize')
-        ->assertHasErrors('editingPackAmount');
+    $this->patch(route('app.products.shops.pack-size', [$product, $unsized]), ['amount' => 'a box', 'unit' => 'g'])
+        ->assertSessionHasErrors(['amount' => 'Enter a number, such as 660 or 1.5.']);
 
     expect($unsized->refresh()->owner_pack_quantity)->toBeNull();
 });
@@ -647,13 +547,10 @@ it('loads the size the owner stated into the panel, and removes it when the fiel
     [$user, $product, $unsized] = productWithUnsizedShop();
     $unsized->forceFill(['owner_pack_quantity' => '150.00', 'owner_pack_unit' => 'g'])->save();
     $this->actingAs($user);
+    expect(shopRowOn(openProductPage($product), 'c.test'))->toHaveKey('ownSize', ['amount' => '150', 'unit' => 'g']);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('editShop', $unsized->id)
-        ->assertSet('editingPackAmount', '150')->assertSet('editingPackUnit', 'g')
-        ->set('editingPackAmount', '')
-        ->call('saveEditedPackSize')
-        ->assertSet('shopMessage', 'Your size removed.');
+    $this->patch(route('app.products.shops.pack-size', [$product, $unsized]), ['amount' => '', 'unit' => 'g'])
+        ->assertInertiaFlash('message', 'Your size removed.');
 
     expect($unsized->refresh()->owner_pack_quantity)->toBeNull();
 });
@@ -662,13 +559,11 @@ it('keeps the owner size exact when the panel is saved unchanged', function (str
     [$user, $product, $unsized] = productWithUnsizedShop();
     $unsized->forceFill(['owner_pack_quantity' => $quantity, 'owner_pack_unit' => $unit])->save();
     $this->actingAs($user);
+    $size = shopRowOn(openProductPage($product), 'c.test')['ownSize'];
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('editShop', $unsized->id)
-        ->assertSet('editingPackAmount', $amount)
-        ->assertSet('editingPackUnit', $field)
-        ->call('saveEditedPackSize')
-        ->assertHasNoErrors();
+    expect($size)->toBe(['amount' => $amount, 'unit' => $field]);
+
+    $this->patch(route('app.products.shops.pack-size', [$product, $unsized]), is_array($size) ? $size : [])->assertSessionHasNoErrors();
 
     expect($unsized->refresh()->owner_pack_quantity)->toBe($quantity)
         ->and($unsized->owner_pack_unit)->toBe($unit);
@@ -694,15 +589,12 @@ it('empties the size field when a new link drops the owner size', function (): v
         'https://shop.example.com/p/2' => Http::response(jsonLdPage('9.00'), 200, ['Content-Type' => 'text/html']),
     ]);
     $this->actingAs($user);
+    expect(shopRowOn(openProductPage($product), 'shop.example.com'))->toHaveKey('ownSize.amount', '150');
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('editShop', $shop->id)
-        ->assertSet('editingPackAmount', '150')->assertSet('editingPackUnit', 'g')
-        ->set('editingUrl', 'https://shop.example.com/p/2')
-        ->call('saveEditedUrl')
-        ->assertSet('editingPackAmount', '');
+    $this->patch(route('app.products.shops.url', [$product, $shop]), ['url' => 'https://shop.example.com/p/2']);
 
-    expect($shop->refresh()->owner_pack_quantity)->toBeNull();
+    expect(shopRowOn(openProductPage($product), 'shop.example.com'))->toHaveKey('ownSize.amount', '')
+        ->and($shop->refresh()->owner_pack_quantity)->toBeNull();
 });
 
 it('checks the price again when the same link is saved, and keeps the owner size', function (): void {
@@ -721,25 +613,38 @@ it('checks the price again when the same link is saved, and keeps the owner size
         'https://shop.example.com/p/1' => Http::response(jsonLdPage('4.00'), 200, ['Content-Type' => 'text/html']),
     ]);
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('editShop', $shop->id)
-        ->call('saveEditedUrl')
-        ->assertSet('shopMessage', 'Price re-checked')
-        ->assertSet('editingPackAmount', '150');
+    $this->patch(route('app.products.shops.url', [$product, $shop]), ['url' => 'https://shop.example.com/p/1'])
+        ->assertInertiaFlash('message', 'Price re-checked');
 
     expect($shop->refresh()->current_price)->toBe('4.00')
         ->and($shop->owner_pack_quantity)->toBe('150.00');
 });
 
+it('refuses a link it cannot use, and keeps the one it has', function (string $url, string $message): void {
+    $user = User::factory()->create();
+    $product = ownedProduct($user);
+    $shop = Shop::factory()->for($product)->create(['url' => 'https://shop.example.com/p/1', 'current_price' => '5.00']);
+    Shop::factory()->for($product)->create(['url' => 'https://other.example.com/p/9']);
+    Http::fake();
+
+    $this->actingAs($user)
+        ->patch(route('app.products.shops.url', [$product, $shop]), ['url' => $url])
+        ->assertInertiaFlash('message', $message);
+
+    expect($shop->refresh())->url->toBe('https://shop.example.com/p/1')->current_price->toBe('5.00');
+    Http::assertNothingSent();
+})->with([
+    'no address' => ['https://', 'That URL is not valid'],
+    'nothing' => ['', 'That URL is not valid'],
+    'the link of another shop' => ['https://other.example.com/p/9', 'Another shop for this product already uses that URL'],
+]);
+
 it('does not ask for a size the shop page states itself', function (): void {
     [$user, $product] = productWithUnsizedShop();
-    $sized = $product->shops()->where('url', 'https://a.test/p')->sole();
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('editShop', $sized->id)
-        ->assertDontSeeHtml('data-test="edit-pack-size"');
+    expect(shopRowOn(openProductPage($product), 'a.test'))
+        ->toHaveKey('ownSize', null)
+        ->toHaveKey('asksPackSize', false);
 });
 
 it('refuses to remove a shop belonging to someone else', function (): void {
@@ -748,10 +653,8 @@ it('refuses to remove a shop belonging to someone else', function (): void {
     $theirs = Shop::factory()->create();
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => ownedProduct($user)])
-        ->call('removeShop', $theirs->id)
-        ->assertForbidden();
+    $this->delete(route('app.products.shops.destroy', [ownedProduct($user), $theirs]))->assertNotFound();
+    $this->delete(route('app.products.shops.destroy', [$theirs->product_id, $theirs]))->assertNotFound();
 
     expect(Shop::query()->find($theirs->id))->not->toBeNull();
 });
@@ -761,11 +664,12 @@ it('offers a free account only the ranges it may read', function (): void {
     $product = ownedProduct($user);
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Last 30 days')
-        ->assertSee('Last 90 days')
-        ->assertDontSee('All time');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('history.range', '90')
+        ->where('history.ranges', [
+            ['value' => '30', 'label' => 'Last 30 days', 'short' => '1M'],
+            ['value' => '90', 'label' => 'Last 90 days', 'short' => '3M'],
+        ]));
 });
 
 it('clamps a forged range to the plan ceiling', function (): void {
@@ -783,34 +687,26 @@ it('clamps a forged range to the plan ceiling', function (): void {
     ]);
 
     $this->actingAs($user);
-
-    // `range` reaches the component from the URL, so the menu is not the
-    // enforcement point — the clamp is.
-    $component = livewire(ProductShow::class, ['product' => $product])->set('range', 'all');
-
-    $chart = $component->viewData('chart');
-
-    expect(json_encode(is_array($chart) ? $chart : []))->not->toContain('99.99');
+    // The range comes from the address, so the menu is not the enforcement
+    // point: the clamp is.
+    expect(openProductPage($product, ['range' => 'all'])->inertiaProps('history.rows'))->toBe([]);
 });
 
 it('keeps quiet about the history limit while the product history fits the plan', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => ownedProduct($user)])
-        ->assertDontSee('Your plan shows the last 90 days');
+    openProductPage(ownedProduct($user))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('history.notice', null));
 });
 
 it('renders a product with no shops and no history', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => ownedProduct($user)])
-        ->assertOk()
-        ->assertSee('No shops yet.')
-        ->assertSee('No price history yet.');
+    openProductPage(ownedProduct($user))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.rows', [])
+        ->where('history.rows', [])
+        ->where('product.headline.shop', null));
 });
 
 it('charts the best value per unit first, with the pack price one switch away', function (): void {
@@ -829,10 +725,11 @@ it('charts the best value per unit first, with the pack price one switch away', 
     ]);
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee("x-data=\"{ basis: 'unit' }\"", escape: false)
-        ->assertSee('Price over time')->assertSeeInOrder(['Price per piece, at the shop that is the best value.', 'Price per pack, at the shop with the lowest price.'])->assertSeeHtml('data-test="price-history-basis"')->assertSeeHtml('data-test="price-history-chart-unit"')->assertSeeHtml('data-test="price-history-chart-price"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('history.basis', 'unit')
+        ->where('history.perUnit', 'per piece')
+        ->where('history.lines.unit.now.text', '€0.0275 per piece')
+        ->where('history.lines.price.now.text', '€21.99'));
 });
 
 it('opens on the pack price when the current price has no pack size', function (): void {
@@ -856,11 +753,10 @@ it('opens on the pack price when the current price has no pack size', function (
     ]);
 
     $this->actingAs($user);
-
     // The per-unit line would end in a gap today, so the switch starts on the pack price.
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee("x-data=\"{ basis: 'price' }\"", escape: false)
-        ->assertSee('data-test="price-history-basis"', escape: false);
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('history.basis', 'price')
+        ->has('history.lines.unit.ticks'));
 });
 
 it('opens on the pack price while the per-unit line is too short to read', function (): void {
@@ -888,10 +784,9 @@ it('opens on the pack price while the per-unit line is too short to read', funct
     ]);
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee("x-data=\"{ basis: 'price' }\"", escape: false)
-        ->assertSee('data-test="price-history-basis"', escape: false);
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('history.basis', 'price')
+        ->has('history.lines.unit.ticks'));
 });
 
 it('charts the pack price alone when no pack size is known', function (): void {
@@ -907,14 +802,11 @@ it('charts the pack price alone when no pack size is known', function (): void {
     ]);
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee("x-data=\"{ basis: 'price' }\"", escape: false)
-        ->assertSee('Price over time')
-        ->assertSee('Price per pack, at the shop with the lowest price.')
-        ->assertDontSee('at the shop that is the best value')
-        ->assertDontSee('data-test="price-history-basis"', escape: false)
-        ->assertDontSee('data-test="price-history-chart-unit"', escape: false);
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('history.basis', 'price')
+        ->where('history.perUnit', null)
+        ->where('history.lines.unit', null)
+        ->where('history.lines.price.now.text', '€2.19'));
 });
 
 it('stops advertising the old price when the re-check is rate limited', function (): void {
@@ -942,9 +834,8 @@ it('stops advertising the old price when the re-check is rate limited', function
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('saveShopUrl', $repointed->id, 'https://shop.example.com/p/2')
-        ->assertSet('shopMessage', 'Shop URL updated. The shop was too busy to read now, so the price follows with the next scheduled check.');
+    $this->patch(route('app.products.shops.url', [$product, $repointed]), ['url' => 'https://shop.example.com/p/2'])
+        ->assertInertiaFlash('message', 'Shop URL updated. The shop was too busy to read now, so the price follows with the next scheduled check.');
 
     expect($repointed->refresh()->current_price)->toBeNull()
         ->and($product->refresh()->cheapest_shop_id)->toBe($rival->id)
@@ -968,9 +859,8 @@ it('reports the new price when the re-check does read the page', function (): vo
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('saveShopUrl', $shop->id, 'https://shop.example.com/p/2')
-        ->assertSet('shopMessage', 'Shop URL updated and price re-checked');
+    $this->patch(route('app.products.shops.url', [$product, $shop]), ['url' => 'https://shop.example.com/p/2'])
+        ->assertInertiaFlash('message', 'Shop URL updated and price re-checked');
 
     expect((string) $shop->refresh()->current_price)->toBe('9.00')
         ->and($shop->last_success_at)->not->toBeNull();
@@ -992,23 +882,10 @@ it('says the new page could not be read when the re-check fails', function (): v
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('saveShopUrl', $shop->id, 'https://shop.example.com/p/2')
-        ->assertSet('shopMessage', 'Shop URL updated, but no price could be read from the new page. Check that the link opens the product itself.');
+    $this->patch(route('app.products.shops.url', [$product, $shop]), ['url' => 'https://shop.example.com/p/2'])
+        ->assertInertiaFlash('message', 'Shop URL updated, but no price could be read from the new page. Check that the link opens the product itself.');
 
     expect($shop->refresh()->current_price)->toBeNull();
-});
-
-it('links the alert threshold to the edit form', function (): void {
-    $user = User::factory()->create();
-    $product = ownedProduct($user);
-
-    $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Alerts')
-        ->assertSeeHtml('data-test="edit-alert-threshold"')
-        ->assertSeeHtml(route('app.products.edit', $product));
 });
 
 it('shows the category as a badge that links to the list filtered on it', function (): void {
@@ -1016,10 +893,8 @@ it('shows the category as a badge that links to the list filtered on it', functi
     $product = Product::factory()->categorised(ProductCategory::CoffeeTea)->create(['user_id' => $user->id, 'currency' => 'EUR']);
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Coffee & tea')
-        ->assertSeeHtml(route('app.products.index', ['category' => 'food.coffee_tea']));
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.category', ['value' => 'food.coffee_tea', 'label' => 'Coffee & tea']));
 });
 
 it('says a product has no category, and links to the others without one', function (): void {
@@ -1027,11 +902,9 @@ it('says a product has no category, and links to the others without one', functi
     $product = ownedProduct($user);
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertDontSeeHtml('data-test="product-category-badge"')
-        ->assertSeeText('No category')
-        ->assertSeeHtml(route('app.products.index', ['category' => ProductList::NO_CATEGORY]));
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.category', null)
+        ->where('product.categorising', false));
 });
 
 it('shows why a shop carries no unit price, and marks an inherited size', function (): void {
@@ -1057,12 +930,12 @@ it('shows why a shop carries no unit price, and marks an inherited size', functi
     }
 
     $this->actingAs($user);
+    $page = openProductPage($product);
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSee('fitnesscandy.nl')
-        ->assertSee('Sold by the piece — no item size to compare')
-        ->assertSee('barebells.nl')
-        ->assertSee('estimated');
+    expect(shopRowOn($page, 'fitnesscandy.nl'))
+        ->toHaveKey('unitPrice.text', 'Sold by the piece — no item size to compare')
+        ->and(shopRowOn($page, 'barebells.nl'))
+        ->toHaveKey('unitPrice.badge.label', 'estimated');
 });
 
 it('dates the price by when it was last read, not by the last attempt', function (): void {
@@ -1083,11 +956,9 @@ it('dates the price by when it was last read, not by the last attempt', function
         ])->save();
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSee('failing since')
-        ->assertSee('1 week ago')
-        ->assertDontSee('2 hours ago');
+    expect(shopRowOn(openProductPage($product), 'failing.nl'))
+        ->toHaveKey('freshness.state', 'failing')
+        ->toHaveKey('freshness.text', 'read 1 week ago, failing since');
 });
 
 it('shows a healthy shop the age of its price', function (): void {
@@ -1104,10 +975,9 @@ it('shows a healthy shop the age of its price', function (): void {
         ])->save();
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSee('3 hours ago')
-        ->assertDontSee('failing since');
+    expect(shopRowOn(openProductPage($product), 'healthy.nl'))
+        ->toHaveKey('freshness.state', 'fresh')
+        ->toHaveKey('freshness.text', '3 hours ago');
 });
 
 it('says a shop has never been read rather than showing nothing', function (): void {
@@ -1121,9 +991,7 @@ it('says a shop has never been read rather than showing nothing', function (): v
         ])->save();
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSee('never read');
+    expect(shopRowOn(openProductPage($product), 'new.nl'))->toHaveKey('freshness.text', 'never read');
 });
 
 /**
@@ -1152,13 +1020,10 @@ it('notes how much more per unit the lowest pack price costs', function (): void
     $product = smallPackCheapest($user, '6.60');
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        // A note beside the best value, not a warning: the headline already names it.
-        ->assertSeeHtml('data-test="lowest-price-note"')
-        ->assertDontSeeHtml('data-test="unit-price-warning"')
-        ->assertSee('45% more per piece than the best value')
-        ->assertSee('jumbo.com');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.headline.lowest.line', '€2.55 for 8 pieces')
+        ->where('product.headline.lowest.costsMore', 'That is 45% more per piece than the best value.')
+        ->where('product.headline.shop.host', 'jumbo.com'));
 });
 
 it('notes a small gap the same way', function (): void {
@@ -1167,10 +1032,8 @@ it('notes a small gap the same way', function (): void {
     $product = smallPackCheapest($user, '9.00');
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSeeHtml('data-test="lowest-price-note"')
-        ->assertSee('6% more per piece than the best value');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.headline.lowest.costsMore', 'That is 6% more per piece than the best value.'));
 });
 
 it('does not warn when the best price is also the best value', function (): void {
@@ -1179,8 +1042,7 @@ it('does not warn when the best price is also the best value', function (): void
     $product = smallPackCheapest($user, '12.00');
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])->assertDontSeeHtml('data-test="lowest-price-note"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('product.headline.lowest', null));
 });
 
 it('lists the tracked shops cheapest per unit first, then the shops outside the comparison', function (): void {
@@ -1193,15 +1055,11 @@ it('lists the tracked shops cheapest per unit first, then the shops outside the 
     $product->refresh()->recomputeCheapestShop();
 
     $this->actingAs($user);
-
-    $html = (string) preg_replace('/\s+/', ' ', livewire(ProductShow::class, ['product' => $product->refresh()])->html());
-    preg_match_all('/data-test="shop-price-cell"[^>]*>(.*?)<\/td>/', $html, $cells);
-    $prices = array_map(fn (string $cell): string => trim((string) preg_replace('/\s+/', ' ', strip_tags($cell))), $cells[1]);
-
-    expect($prices)->toHaveCount(3)
-        ->and($prices[0])->toStartWith('€7.32 /kg')
-        ->and($prices[1])->toStartWith('€10.62 /kg')
-        ->and($prices[2])->toContain('€6.59 for 30 pieces');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->has('shops.rows', 3)
+        ->where('shops.rows.0.unitPrice.text', '€7.32 /kg')
+        ->where('shops.rows.1.unitPrice.text', '€10.62 /kg')
+        ->where('shops.rows.2.pack.line.text', '€6.59 for 30 pieces'));
 });
 
 it('leads with the pack price when no shop states a pack size', function (): void {
@@ -1211,13 +1069,10 @@ it('leads with the pack price when no shop states a pack size', function (): voi
     $product->forceFill(['cheapest_shop_id' => $shop->id])->save();
 
     $this->actingAs($user);
-
-    $tiles = summaryTiles(livewire(ProductShow::class, ['product' => $product->refresh()])->html());
-
-    expect($tiles)->toContain('Best price now')
-        ->toContain('€11.95')
-        ->not->toContain('Best value')
-        ->not->toContain('data-test="pack-line"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.headline.perUnit', false)
+        ->where('product.headline.price.text', '€11.95')
+        ->where('product.headline.pack', null));
 });
 
 it('leads each shop row with its price per unit, and an excluded shop with its reason', function (): void {
@@ -1231,18 +1086,18 @@ it('leads each shop row with its price per unit, and an excluded shop with its r
     $product->refresh()->recomputeCheapestShop();
 
     $this->actingAs($user);
+    $page = openProductPage($product);
 
-    $html = (string) preg_replace('/\s+/', ' ', livewire(ProductShow::class, ['product' => $product->refresh()])->html());
-    preg_match_all('/data-test="shop-price-cell"[^>]*>(.*?)<\/td>/', $html, $cells);
-    $text = array_map(fn (string $cell): string => trim((string) preg_replace('/\s+/', ' ', strip_tags($cell))), $cells[1]);
-
-    expect($html)->toContain('Price per kilo')
-        ->and(collect($text)->first(fn (string $cell): bool => str_contains($cell, '€4.99')))->toStartWith('€7.56 /kg')->toContain('Best value')->toContain('€4.99 for 660 g')
+    expect($page->inertiaProps('shops.priceLabel'))->toBe('Price per kilo')
+        ->and(shopRowOn($page, 'ah.nl'))
+        ->toHaveKey('unitPrice.text', '€7.56 /kg')
+        ->toHaveKey('isBestValue', true)
+        ->toHaveKey('pack.line.text', '€4.99 for 660 g')
         // Excluded from the per-kilo comparison: its reason, then its own pack.
-        ->and(collect($text)->first(fn (string $cell): bool => str_contains($cell, '€3.00')))
-        ->toContain(PackExclusion::SoldByThePiece->label())
-        ->toContain('€3.00 for 12 pieces')
-        ->not->toContain('/piece');
+        ->and(shopRowOn($page, 'fitnesscandy.nl'))
+        ->toHaveKey('unitPrice.text', PackExclusion::SoldByThePiece->label())
+        ->toHaveKey('pack.line.text', '€3.00 for 12 pieces')
+        ->toHaveKey('pack.line.aside', null);
 });
 
 it('gives each tracked shop its pack size, and a dash when none is known', function (): void {
@@ -1253,14 +1108,10 @@ it('gives each tracked shop its pack size, and a dash when none is known', funct
     $product->refresh()->recomputeCheapestShop();
 
     $this->actingAs($user);
+    $page = openProductPage($product);
 
-    $html = (string) preg_replace('/\s+/', ' ', livewire(ProductShow::class, ['product' => $product->refresh()])->html());
-    preg_match_all('/data-test="shop-pack-size"[^>]*>(.*?)<\/td>/', $html, $cells);
-    $sizes = array_map(fn (string $cell): string => trim(strip_tags($cell)), $cells[1]);
-
-    expect($html)->toContain('Pack size')
-        ->and($sizes)->toContain('660 g')
-        ->and(collect($sizes)->first(fn (string $size): bool => $size !== '660 g'))->toContain('Unknown');
+    expect(shopRowOn($page, 'ah.nl'))->toHaveKey('packSize', '660 g')
+        ->and(shopRowOn($page, 'bol.com'))->toHaveKey('packSize', null);
 });
 
 it('marks the best-value shop in the comparison table', function (): void {
@@ -1272,13 +1123,10 @@ it('marks the best-value shop in the comparison table', function (): void {
     $product->refresh()->recomputeCheapestShop();
 
     $this->actingAs($user);
-
-    $html = (string) preg_replace('/\s+/', ' ', livewire(ProductShow::class, ['product' => $product->refresh()])->html());
-    preg_match_all('/data-test="shop-price-cell"[^>]*>(.*?)<\/td>/', $html, $cells);
-    $marked = array_values(array_filter($cells[1], fn (string $cell): bool => str_contains($cell, 'data-test="best-value-chip"')));
-
-    expect($marked)->toHaveCount(1)
-        ->and(strip_tags($marked[0]))->toContain('€7.32 /kg');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.rows.0.unitPrice.text', '€7.32 /kg')
+        ->where('shops.rows.0.isBestValue', true)
+        ->where('shops.rows.1.isBestValue', false));
 });
 
 it('marks no best-value shop when there is only one shop', function (): void {
@@ -1288,8 +1136,7 @@ it('marks no best-value shop when there is only one shop', function (): void {
     $product->refresh()->recomputeCheapestShop();
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product->refresh()])->assertDontSeeHtml('data-test="best-value-chip"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('shops.rows.0.isBestValue', false));
 });
 
 it('labels the last alert on the price chart without a hover', function (bool $alerted): void {
@@ -1311,32 +1158,23 @@ it('labels the last alert on the price chart without a hover', function (bool $a
     }
 
     $this->actingAs($user);
-
-    $component = livewire(ProductShow::class, ['product' => $product]);
-
-    if ($alerted) {
-        $component->assertSeeHtml('data-test="notified-callout-price"')->assertSeeInOrder(['data-test="notified-callout-price"', 'Notified', '€85.00'], escape: false);
-    } else {
-        $component->assertDontSeeHtml('data-test="notified-callout-price"');
-    }
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('history.hasNotified', $alerted)
+        ->where('history.lines.price.notified', $alerted ? '€85.00' : null));
 })->with([
     'after an alert' => [true],
     'before any alert' => [false],
 ]);
 
-it('marks stock with an icon in the stock column, named for screen readers', function (): void {
+it('says whether each shop has the product in stock', function (): void {
     $user = User::factory()->create();
     $product = ownedProduct($user);
     Shop::factory()->for($product)->create(['url' => 'https://ah.nl/p/1', 'current_price' => '4.99', 'current_in_stock' => false]);
 
     $this->actingAs($user);
-
-    $html = (string) preg_replace('/\s+/', ' ', livewire(ProductShow::class, ['product' => $product->refresh()])->html());
-    preg_match('/data-test="shop-stock-cell"[^>]*>(.*?)<\/td>/', $html, $cell);
-
-    expect($cell[1] ?? '')->toContain('<svg')
-        ->toContain('<span class="sr-only">Out of stock</span>')
-        ->not->toContain('data-flux-badge');
+    expect(shopRowOn(openProductPage($product), 'ah.nl'))
+        ->toHaveKey('stock', 'out')
+        ->toHaveKey('stockText', 'Out of stock');
 });
 
 it('explains the unit price, the pack price and the read time on hover', function (): void {
@@ -1352,11 +1190,12 @@ it('explains the unit price, the pack price and the read time on hover', functio
     $product->refresh()->recomputeCheapestShop();
 
     $this->actingAs($user);
+    $page = openProductPage($product);
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSeeText('Price per kilo: the pack price divided by the pack size, so packs of different sizes compare fairly.')
-        ->assertSeeText('Pack price: what Albert Heijn charges for 660 g.')
-        ->assertSeeText('Price last read 23 Sep 2026, 12:15.');
+    expect($page->inertiaProps('shops.unitPriceHint'))->toBe('Price per kilo: the pack price divided by the pack size, so packs of different sizes compare fairly.')
+        ->and(shopRowOn($page, 'ah.nl'))
+        ->toHaveKey('pack.hint', 'Pack price: what Albert Heijn charges for 660 g.')
+        ->toHaveKey('freshness.hint', 'Price last read 23 Sep 2026, 12:15.');
 });
 
 it('shows the target as the only alert rule, with no drop beside it', function (): void {
@@ -1366,19 +1205,10 @@ it('shows the target as the only alert rule, with no drop beside it', function (
     $product->forceFill(['drop_threshold_pct' => '10.00', 'drop_threshold_abs' => null, 'unit_price_target' => '0.2000', 'unit_price_target_unit' => 'piece'])->save();
 
     $this->actingAs($user);
-
-    $component = livewire(ProductShow::class, ['product' => $product->refresh()]);
-    $component->assertSeeInOrder(['€0.2000 /piece', 'when a price reaches it'])
-        ->assertDontSee('10% drop')
-        ->assertDontSee('drop (default)')
-        ->assertDontSee('Any drop');
-    $html = $component->html();
-
-    // A free account's unit target alerts like any other, so it carries no Pro badge.
-    preg_match('/data-test="alert-rules".*?<\/p>/s', $html, $rules);
-
-    expect($rules[0] ?? '')->toContain('€0.2000')
-        ->not->toContain('data-flux-badge');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('alerts.rule', '€0.2000 /piece')
+        ->where('alerts.note', 'when a price reaches it')
+        ->where('alerts.others', []));
 });
 
 it('says what a unit-price target comes to for the pack every shop sells', function (string $quantity, string $unit, string $target, string $expected): void {
@@ -1392,8 +1222,7 @@ it('says what a unit-price target comes to for the pack every shop sells', funct
     $product->forceFill(['target_price' => null, 'unit_price_target' => $target, 'drop_threshold_pct' => null, 'drop_threshold_abs' => null])->save();
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product->refresh()])->assertSee($expected);
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('alerts.note', $expected));
 })->with([
     'pieces' => ['5.00', 'piece', '2.5400', 'when a price reaches it (€12.70 for 5 pieces)'],
     'grams' => ['400.00', 'g', '10.0000', 'when a price reaches it (€4.00 for 400 g)'],
@@ -1406,10 +1235,10 @@ it('shows a pack target as a price for the pack of the shop it is pinned to', fu
     $product->forceFill(['unit_price_target' => '14.00', 'unit_price_target_unit' => 'pack', 'unit_price_target_shop_id' => $amazon->id])->save();
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSeeInOrder(['€14.00 /pack', 'when a price reaches it (the pack at Amazon.nl)'])
-        ->assertDontSee('drop (default)');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('alerts.rule', '€14.00 /pack')
+        ->where('alerts.note', 'when a price reaches it (the pack at Amazon.nl)')
+        ->where('alerts.others', []));
 });
 
 it('gives no pack price for a unit-price target when the shops sell different packs', function (): void {
@@ -1418,10 +1247,7 @@ it('gives no pack price for a unit-price target when the shops sell different pa
     $product->forceFill(['target_price' => null, 'unit_price_target' => '0.2000', 'drop_threshold_pct' => null, 'drop_threshold_abs' => null])->save();
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSee('when a price reaches it')
-        ->assertDontSee('when a price reaches it (');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('alerts.note', 'when a price reaches it'));
 });
 
 it('says any drop when the product has no alert rule and no price yet', function (): void {
@@ -1430,8 +1256,9 @@ it('says any drop when the product has no alert rule and no price yet', function
     $product->forceFill(['target_price' => null, 'drop_threshold_pct' => null, 'drop_threshold_abs' => null, 'unit_price_target' => null])->save();
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product->refresh()])->assertSee('Any drop');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('alerts.rule', 'Any drop')
+        ->where('alerts.note', null));
 });
 
 it('lists no rule for a stored price for any pack', function (): void {
@@ -1440,17 +1267,9 @@ it('lists no rule for a stored price for any pack', function (): void {
     $product->forceFill(['target_price' => '2.00', 'unit_price_target' => '0.2000', 'unit_price_target_unit' => 'piece', 'drop_threshold_pct' => null, 'drop_threshold_abs' => null])->save();
 
     $this->actingAs($user);
-
-    $html = livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSeeInOrder(['€0.2000 /piece', 'when a price reaches it'])
-        ->html();
-
-    // From the rules down to the next card, the price chart.
-    preg_match('/data-test="alert-rules".*?data-test="price-history"/s', is_string($html) ? $html : '', $rules);
-
-    expect($rules[0] ?? '')->toContain('€0.2000 /piece')
-        ->not->toContain('€2.00')
-        ->not->toContain('or less');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('alerts.rule', '€0.2000 /piece')
+        ->where('alerts.others', []));
 });
 
 it('names the default drop thresholds when the product has none of its own', function (): void {
@@ -1461,10 +1280,10 @@ it('names the default drop thresholds when the product has none of its own', fun
     ProductCheapestHistory::query()->create(['product_id' => $product->id, 'cheapest_price' => '20.00', 'started_at' => now()->subDays(10)]);
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSeeInOrder(['15% drop (default)', 'or €3.00 drop (default)'])
-        ->assertDontSee('Any drop');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('alerts.rule', '15% drop (default)')
+        ->where('alerts.note', null)
+        ->where('alerts.others', [['text' => 'or €3.00 drop (default)', 'pack' => null]]));
 });
 
 it('names the same default drop the drop check uses on a per-unit reference', function (): void {
@@ -1489,9 +1308,8 @@ it('names the same default drop the drop check uses on a per-unit reference', fu
     $outcome = app(DropEvaluator::class)->evaluate($product, '6.00', $reference);
 
     $this->actingAs($user);
-
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee(Numeric::trimmed((string) $outcome->thresholdPct) . '% drop (default)');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('alerts.rule', Numeric::trimmed((string) $outcome->thresholdPct) . '% drop (default)'));
 });
 
 it('shows no unit figure from a shop\'s own size when the product compares none', function (): void {
@@ -1503,12 +1321,11 @@ it('shows no unit figure from a shop\'s own size when the product compares none'
     $product->refresh()->recomputeCheapestShop();
 
     $this->actingAs($user);
+    $page = openProductPage($product);
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSee('€12.49')
-        ->assertDontSee('/kg');
-
-    expect(ProductMarkdown::of($product->refresh()))->not->toContain('/kg');
+    expect(shopRowOn($page, 'ah.nl'))->toHaveKey('price.text', '€12.49')
+        ->and(propsText($page))->not->toContain('/kg')
+        ->and(ProductMarkdown::of($product->refresh()))->not->toContain('/kg');
 });
 
 /**
@@ -1537,14 +1354,16 @@ it('lists a shop with an estimated size by its price per unit, under the best va
     piecePacks($product, ['dearest.nl' => ['34.90', '12.00'], 'dearer.nl' => ['31.90', '12.00'], 'estimate.nl' => ['23.99', null], 'cheapest.nl' => ['2.23', '12.00']]);
 
     $this->actingAs($user);
+    $hosts = ['cheapest.nl', 'estimate.nl', 'dearer.nl', 'dearest.nl'];
+    $page = openProductPage($product);
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSee('estimated')
-        ->assertSeeInOrder(['cheapest.nl', 'estimate.nl', 'dearer.nl', 'dearest.nl']);
+    expect($page->inertiaProps('shops.rows'))->toHaveCount(4)
+        ->and(data_get($page->inertiaProps('shops.rows'), '*.shop.host'))->toBe($hosts)
+        ->and(shopRowOn($page, 'estimate.nl'))->toHaveKey('unitPrice.badge.label', 'estimated');
 
     // The Markdown copy lists the shops in the same order.
     $markdown = (string) $this->get(route('app.products.markdown', $product))->getContent();
-    $positions = array_map(fn (string $host): int|false => strpos($markdown, "| [{$host}]"), ['cheapest.nl', 'estimate.nl', 'dearer.nl', 'dearest.nl']);
+    $positions = array_map(fn (string $host): int|false => strpos($markdown, "| [{$host}]"), $hosts);
 
     expect($positions)->not->toContain(false)
         ->and($positions)->toBe(array_values(Arr::sort($positions)));
@@ -1556,37 +1375,36 @@ it('keeps the best value first when a shop with an estimated size is cheaper per
     piecePacks($product, ['stated.nl' => ['31.90', '12.00'], 'dearer.nl' => ['34.90', '12.00'], 'estimate.nl' => ['21.60', null]]);
 
     $this->actingAs($user);
+    $rows = openProductPage($product)->inertiaProps('shops.rows');
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSee('estimated')
-        ->assertSeeHtmlInOrder(['stated.nl', 'data-test="best-value-chip"', 'estimate.nl', 'dearer.nl']);
+    expect(data_get($rows, '*.shop.host'))->toBe(['stated.nl', 'estimate.nl', 'dearer.nl'])
+        ->and(data_get($rows, '*.isBestValue'))->toBe([true, false, false])
+        ->and(data_get($rows, '1.unitPrice.badge.label'))->toBe('estimated');
 });
 
-it('gives the price per unit its tooltip apart from the estimated badge beside it', function (): void {
+it('gives the estimated badge a hint of its own, apart from the price per unit beside it', function (): void {
     $user = User::factory()->create();
     $product = ownedProduct($user, 'Protein bars');
     piecePacks($product, ['stated.nl' => ['31.90', '12.00'], 'estimate.nl' => ['23.99', null]]);
 
     $this->actingAs($user);
-
-    $html = livewire(ProductShow::class, ['product' => $product->refresh()])->html();
-
-    // The hint closes on the price; the badge and its own tooltip follow it.
-    expect($html)->toMatch('/data-test="unit-price-hint">\s*€2\.00 \/piece\s*<\/span>/')
-        ->and($html)->toContain('estimated');
+    expect(shopRowOn(openProductPage($product), 'estimate.nl'))
+        ->toHaveKey('unitPrice.text', '€2.00 /piece')
+        ->toHaveKey('unitPrice.badge.label', 'estimated')
+        ->toHaveKey('unitPrice.badge.hint', 'No pack size on this page. Taken from the other shops on this product, which all agree.');
 });
 
 it('offers the suggested category of an uncategorised product, and sets it in one click', function (): void {
     $user = User::factory()->create();
     $product = Product::factory()->for($user)->create(['category' => null, 'suggested_category' => ProductCategory::Cleaning]);
     $this->actingAs($user);
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('product.suggestedCategory', ProductCategory::Cleaning->label()));
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSeeHtml('data-test="product-category-suggestion"')
-        ->assertSee(ProductCategory::Cleaning->label())
-        ->call('acceptSuggestedCategory')
-        ->assertDontSeeHtml('data-test="product-category-suggestion"')
-        ->assertSeeHtml('data-test="product-category-badge"');
+    $this->post(route('app.products.category-suggestion.accept', $product))->assertRedirect();
+
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.suggestedCategory', null)
+        ->where('product.category.label', ProductCategory::Cleaning->label()));
 
     expect($product->refresh()->category)->toBe(ProductCategory::Cleaning)
         ->and($product->category_set_by)->toBe(CategorySource::User)
@@ -1597,13 +1415,33 @@ it('drops the suggested category for good when the person declines it', function
     $user = User::factory()->create();
     $product = Product::factory()->for($user)->create(['category' => null, 'suggested_category' => ProductCategory::Cleaning]);
     $this->actingAs($user);
+    $this->post(route('app.products.category-suggestion.decline', $product))->assertRedirect();
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('declineSuggestedCategory')
-        ->assertDontSeeHtml('data-test="product-category-suggestion"')
-        ->assertSeeHtml('data-test="product-category-none"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.suggestedCategory', null)
+        ->where('product.category', null));
 
     expect($product->refresh()->category)->toBeNull()
         ->and($product->suggested_category)->toBeNull()
         ->and($product->category_set_by)->toBe(CategorySource::User);
 });
+
+it('answers 404 to every action on a product or a shop of someone else', function (string $method, string $route, array $data): void {
+    $theirs = Shop::factory()->create(['notes' => 'Theirs']);
+    $product = $theirs->product()->sole();
+    $mine = User::factory()->create();
+    $this->actingAs($mine);
+
+    $this->call($method, route($route, str_contains($route, '.shops.') ? [$product, $theirs] : $product), $data)->assertNotFound();
+
+    expect($product->refresh()->active)->toBeTrue()
+        ->and($product->share_slug)->toBeNull()
+        ->and($theirs->refresh()->notes)->toBe('Theirs');
+})->with([
+    'pause' => ['PATCH', 'app.products.tracking', ['active' => false]],
+    'share' => ['POST', 'app.products.share-link.store', []],
+    'hide the article-number warning' => ['DELETE', 'app.products.gtin-warning.destroy', []],
+    'change the link' => ['PATCH', 'app.products.shops.url', ['url' => 'https://shop.example.com/p/2']],
+    'change the pack size' => ['PATCH', 'app.products.shops.pack-size', ['amount' => '1', 'unit' => 'kg']],
+    'change the notes' => ['PATCH', 'app.products.shops.notes', ['notes' => 'Mine']],
+]);

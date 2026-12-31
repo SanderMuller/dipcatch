@@ -7,8 +7,8 @@ use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The AI features a prompt already claimed in this request, so a page with
- * several places for one feature offers it once. Scoped: a later Livewire
- * request (a lazy component, a form opened later) starts empty.
+ * several places for one feature offers it once. Scoped: a later
+ * request (a partial reload) starts empty.
  */
 #[Scoped]
 final class AiPromptsOnPage

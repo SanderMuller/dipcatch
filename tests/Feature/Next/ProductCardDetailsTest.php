@@ -7,16 +7,6 @@ use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 
-it('gives each card the address of its hover panel', function (): void {
-    $user = User::factory()->create();
-    $product = Product::factory()->create(['user_id' => $user->id]);
-
-    $this->actingAs($user)
-        ->get(route('app.products.index'))
-        ->assertOk()
-        ->assertSeeHtml('data-card-details="' . route('app.products.card-details', $product) . '"');
-});
-
 it('shows the full discount and every shop on hover', function (): void {
     $user = User::factory()->create();
     $product = Product::factory()->create(['user_id' => $user->id, 'currency' => 'EUR', 'title' => 'Crisps', 'last_notified_price' => '8.45', 'last_notified_at' => now()]);
@@ -29,17 +19,16 @@ it('shows the full discount and every shop on hover', function (): void {
     $product->refresh()->recomputeCheapestShop();
     PriceDropEvent::factory()->create(['user_id' => $user->id, 'product_id' => $product->id, 'reference_price' => null, 'reference_unit_price' => '10.9500', 'new_unit_price' => '8.4500', 'comparison_unit' => 'g', 'new_price' => '1.69', 'drop_pct' => 22.8, 'currency' => 'EUR', 'fired_at' => now()]);
 
-    $html = (string) $this->actingAs($user)->get(route('app.products.card-details', $product))->assertOk()->getContent();
-    $details = preg_replace('/\s+/', ' ', strip_tags($html));
+    $details = $this->actingAs($user)->getJson(route('app.products.card-details', $product))->assertOk()->json();
+    $shops = array_column(rowsOf($details['shops']), null, 'name');
 
-    expect($details)->toContain('−23% Down per kilo · since')
-        ->toContain('€10.95 /kg → €8.45 /kg')
-        ->toContain('Deal Jumbo · 2 for €4.00 · or €2.85 each')
+    expect($details['drop'])->toMatchArray(['percent' => 23, 'title' => 'Down per kilo', 'was' => '€10.95 /kg', 'now' => '€8.45 /kg'])
+        ->and($details['drop']['since'])->toStartWith('since ')
+        ->and($details['deals'])->toBe([['shop' => 'Jumbo', 'text' => '2 for €4.00 · or €2.85 each']])
         // Every shop, the fourth one too, which the card has no room for.
-        ->toMatch('/\d shops/')
-        ->toMatch('/Albert Heijn Best value In stock.*€8\.45 \/kg €1\.69 for 200 g/')
-        ->toContain('Dirk')
-        ->toContain('Out of stock');
+        ->and(array_keys($shops))->toContain('Albert Heijn', 'Jumbo', 'PLUS', 'Dirk')
+        ->and($shops['Albert Heijn'])->toMatchArray(['isBestValue' => true, 'stockText' => 'In stock', 'unitPrice' => '€8.45 /kg', 'pack' => '€1.69 for 200 g'])
+        ->and($shops['PLUS'])->toMatchArray(['stockText' => 'Out of stock']);
 });
 
 it('lists a shop that can no longer be read in the hover, marked as such', function (): void {
@@ -50,9 +39,9 @@ it('lists a shop that can no longer be read in the hover, marked as such', funct
     Shop::factory()->for($product)->dead()->create(['url' => 'https://dirk.nl/p/1', 'current_price' => '1.49']);
     $product->refresh()->recomputeCheapestShop();
 
-    $html = (string) $this->actingAs($user)->get(route('app.products.card-details', $product))->assertOk()->getContent();
+    $shops = $this->actingAs($user)->getJson(route('app.products.card-details', $product))->assertOk()->json('shops');
 
-    expect(preg_replace('/\s+/', ' ', strip_tags($html)))->toContain('2 shops')->toMatch('/Dirk Not readable/');
+    expect(array_column(rowsOf($shops), 'stockText', 'name'))->toHaveCount(2)->toMatchArray(['Dirk' => 'Not readable']);
 });
 
 it('refuses the hover panel of a product owned by someone else', function (): void {

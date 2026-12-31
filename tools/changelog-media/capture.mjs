@@ -49,8 +49,8 @@ const shots = {
         // Narrower, so the one row does not stretch across an empty card.
         await page.setViewportSize({ width: 900, height: 1000 });
         await page.goto(`${BASE}/app/products/${fixture.coffeeId}`, { waitUntil: 'networkidle' });
-        const panel = page.locator('[data-flux-accordion-item]:visible').filter({ hasText: 'Also sold at' }).first();
-        const heading = panel.locator('[data-flux-accordion-heading]').first();
+        const heading = page.getByRole('button', { name: 'Also sold at' }).first();
+        const panel = heading.locator('xpath=..');
 
         if (! (await panel.locator('[data-test="web-suggestion"]').first().isVisible())) {
             await heading.click();
@@ -58,7 +58,7 @@ const shots = {
 
         await panel.locator('[data-test="web-suggestion"]').first().waitFor({ state: 'visible', timeout: 10000 });
 
-        return { element: panel, frame: panel.locator('xpath=ancestor::*[@data-flux-card][1]') };
+        return { element: panel, frame: panel.locator('xpath=ancestor::*[@data-card][1]') };
     },
     'price-changes': async (page) => {
         // The chart and the list under it: each change and what DipCatch did fit one line.
@@ -68,7 +68,7 @@ const shots = {
         await list.getByRole('button', { name: 'Show price changes' }).click();
         await list.locator('[data-test="price-change-action"]').first().waitFor({ state: 'visible', timeout: 10000 });
 
-        return { element: list.locator('xpath=ancestor::*[@data-flux-card][1]') };
+        return { element: list.locator('xpath=ancestor::*[@data-card][1]') };
     },
     'price-verdict': async (page) => {
         await page.setViewportSize({ width: 1000, height: 1000 });
@@ -76,12 +76,12 @@ const shots = {
         const table = page.locator('[data-test="shop-price-cell"]').first().locator('xpath=ancestor::table[1]');
         await table.locator('[data-test="price-verdict"]').first().waitFor({ state: 'visible', timeout: 10000 });
 
-        return { element: table.locator('xpath=ancestor::*[@data-flux-card][1]') };
+        return { element: table.locator('xpath=ancestor::*[@data-card][1]') };
     },
     'search-shops-categories': async (page) => {
         await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
         await page.locator('[data-test="app-search-bar"]').click();
-        const dialog = page.locator('dialog[open]').first();
+        const dialog = page.getByRole('dialog').first();
         await dialog.locator('input').first().fill('pet');
         await dialog.locator('[data-test="command-group-categories"]').waitFor({ state: 'visible', timeout: 10000 });
         await dialog.locator('[data-test="command-product"] img').first().waitFor({ state: 'visible', timeout: 10000 });
@@ -92,7 +92,7 @@ const shots = {
     'header-search': async (page) => {
         await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
         await page.locator('[data-test="app-search-bar"]').click();
-        const dialog = page.locator('dialog[open]').first();
+        const dialog = page.getByRole('dialog').first();
         await dialog.locator('input').first().fill('settings');
         await page.waitForTimeout(600);
 
@@ -109,7 +109,7 @@ await ctx.addInitScript(() => {
     window.localStorage.setItem('flux.appearance', 'light');
     document.addEventListener('DOMContentLoaded', () => {
         const style = document.createElement('style');
-        style.textContent = '.phpdebugbar, [data-flux-toast-group] { display: none !important; }';
+        style.textContent = '.phpdebugbar, [data-test="toasts"] { display: none !important; }';
         document.head.append(style);
     });
 });

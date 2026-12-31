@@ -15,8 +15,6 @@
 @endphp
 
 <header
-    x-data="{ open: false }"
-    x-on:keydown.escape.window="open = false"
     {{-- A permanent hairline rather than one that appears on scroll: the
          blur already separates the bar, and a scroll-driven border would
          depend on a scroll event this page cannot be shown to receive. --}}
@@ -63,15 +61,16 @@
 
             <button
                 type="button"
-                x-on:click="open = ! open"
-                x-bind:aria-expanded="open ? 'true' : 'false'"
+                aria-expanded="false"
                 aria-controls="marketing-menu"
-                class="relative -mr-1 flex size-9 items-center justify-center rounded-full text-zinc-600 hover:bg-white/70 hover:text-zinc-900 md:hidden dark:text-zinc-400 dark:hover:bg-zinc-900/70 dark:hover:text-zinc-100"
+                data-menu-button
+                class="group/menu relative -mr-1 flex size-9 items-center justify-center rounded-full text-zinc-600 hover:bg-white/70 hover:text-zinc-900 md:hidden dark:text-zinc-400 dark:hover:bg-zinc-900/70 dark:hover:text-zinc-100"
             >
-                <span class="sr-only" x-text="open ? @js(__('Close menu')) : @js(__('Menu'))">{{ __('Menu') }}</span>
+                <span class="sr-only group-aria-expanded/menu:hidden">{{ __('Menu') }}</span>
+                <span class="sr-only hidden group-aria-expanded/menu:block">{{ __('Close menu') }}</span>
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" class="size-5" aria-hidden="true">
-                    <path x-show="! open" d="M3 6h14M3 10h14M3 14h14" />
-                    <path x-show="open" x-cloak d="M5 5l10 10M15 5L5 15" />
+                    <path class="group-aria-expanded/menu:hidden" d="M3 6h14M3 10h14M3 14h14" />
+                    <path class="hidden group-aria-expanded/menu:block" d="M5 5l10 10M15 5L5 15" />
                 </svg>
                 {{-- Keeps the touch target at 48px without growing the bar. --}}
                 <span class="absolute top-1/2 left-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden" aria-hidden="true"></span>
@@ -81,9 +80,7 @@
 
     <div
         id="marketing-menu"
-        x-show="open"
-        x-cloak
-        x-collapse
+        hidden
         class="md:hidden"
     >
         <div class="mx-auto flex w-full max-w-app flex-col gap-1 px-6 py-4 lg:px-8">
@@ -97,7 +94,7 @@
 
             <div class="mt-3 flex items-center justify-between border-t border-zinc-200/70 pt-4 dark:border-zinc-800/70">
                 <x-marketing-header.language />
-                <x-appearance-toggle />
+                <x-appearance-toggle name="appearance-menu" />
             </div>
         </div>
     </div>

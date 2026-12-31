@@ -1,8 +1,6 @@
 <?php declare(strict_types=1);
 
 use App\Charts\SavingsByMonthSeries;
-use App\Livewire\Dashboard;
-use App\Livewire\Products\ProductList;
 use App\Models\PriceDropEvent;
 use App\Models\Product;
 use App\Models\Shop;
@@ -10,8 +8,6 @@ use App\Models\User;
 use App\Notifications\PriceDropNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
-
-use function Pest\Livewire\livewire;
 
 it('sums the savings per month and per currency, without converting', function (): void {
     $user = User::factory()->create();
@@ -79,7 +75,7 @@ it('counts only this accounts drops', function (): void {
     expect(new SavingsByMonthSeries($user)->hasData())->toBeFalse();
 });
 
-it('plots savings as one Flux field per currency', function (): void {
+it('plots savings as one series per currency', function (): void {
     $user = User::factory()->create();
     $product = Product::factory()->create(['user_id' => $user->id]);
 
@@ -98,12 +94,16 @@ it('plots savings as one Flux field per currency', function (): void {
         'fired_at' => CarbonImmutable::now()->startOfMonth()->addDays(2),
     ]);
 
-    $chart = new SavingsByMonthSeries($user)->fluxChart();
-    $last = $chart['rows'][11];
+    $chart = new SavingsByMonthSeries($user)->chart();
+    $month = CarbonImmutable::now();
 
-    expect($chart['series'])->toHaveCount(2)
-        ->and($last['EUR'])->toBe(3.75)
-        ->and($last['USD'])->toBe(10.0);
+    expect($chart['months'])->toHaveCount(12)
+        ->and($chart['months'][11])->toBe(['short' => $month->format("M 'y"), 'long' => $month->format('F Y')])
+        ->and(data_get($chart['series'], '*.currency'))->toBe(['EUR', 'USD'])
+        ->and(data_get($chart['series'], '*.label'))->toBe(['€ saved', '$ saved'])
+        ->and($chart['series'][0]['values'][11])->toBe(3.75)
+        ->and($chart['series'][0]['texts'][11])->toBe('€3.75')
+        ->and($chart['series'][1]['values'][11])->toBe(10.0);
 });
 
 it('keeps the savings chart off the dashboard', function (): void {
@@ -119,9 +119,7 @@ it('keeps the savings chart off the dashboard', function (): void {
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertDontSee('Savings by month')
-        ->assertDontSeeHtml('<ui-chart');
+    expect(propsText($this->get(route('app.dashboard'))->assertOk()))->not->toContain('€2.00')->not->toContain('€ saved');
 });
 
 it('keeps the alert history off the dashboard', function (): void {
@@ -147,10 +145,10 @@ it('keeps the alert history off the dashboard', function (): void {
 
     // Not the product title: it is legitimately on the dashboard already,
     // under "Recently added".
-    livewire(Dashboard::class)
-        ->assertDontSee('Recent alerts')
-        ->assertDontSee('12.3%')
-        ->assertDontSeeHtml('data-flux-timeline');
+    expect(propsText($this->get(route('app.dashboard'))->assertOk()))
+        ->toContain('Coffee beans 1 kg')
+        ->not->toContain('12.3')
+        ->not->toContain('1.50');
 });
 
 it('nudges an account that tracks a product at only one shop', function (): void {
@@ -160,7 +158,7 @@ it('nudges an account that tracks a product at only one shop', function (): void
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)->assertSee('Add a second shop to compare');
+    expect(dashboardProp('overview.addSecondShopTo'))->not->toBeNull();
 });
 
 it('points the nudge at the product with the add-shop form already open', function (): void {
@@ -170,9 +168,8 @@ it('points the nudge at the product with the add-shop form already open', functi
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertSee('Add a shop')
-        ->assertSeeHtml(route('app.products.show', [$product, 'add-shop' => 1]));
+    // The page links to it with `add-shop` in the address.
+    expect(dashboardProp('overview.addSecondShopTo'))->toBe($product->id);
 });
 
 it('drops the nudge once any product has two shops', function (): void {
@@ -182,14 +179,14 @@ it('drops the nudge once any product has two shops', function (): void {
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)->assertDontSee('Add a second shop to compare');
+    expect(dashboardProp('overview.addSecondShopTo'))->toBeNull();
 });
 
 it('does not nudge an account with nothing tracked', function (): void {
     // That account gets the "track your first product" callout instead.
     $this->actingAs(User::factory()->create());
 
-    livewire(Dashboard::class)->assertDontSee('Add a second shop to compare');
+    expect(dashboardProp('overview.addSecondShopTo'))->toBeNull();
 });
 
 it('filters the product list by tracking state', function (): void {
@@ -199,18 +196,10 @@ it('filters the product list by tracking state', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSee('Still watching')
-        ->assertSee('On hold')
-        ->set('status', 'active')
-        ->assertSee('Still watching')
-        ->assertDontSee('On hold')
-        ->set('status', 'paused')
-        ->assertSee('On hold')
-        ->assertDontSee('Still watching')
-        ->set('status', 'nonsense')
-        ->assertSee('Still watching')
-        ->assertSee('On hold');
+    expect(listedTitles())->toEqualCanonicalizing(['Still watching', 'On hold'])
+        ->and(listedTitles(['status' => 'active']))->toBe(['Still watching'])
+        ->and(listedTitles(['status' => 'paused']))->toBe(['On hold'])
+        ->and(listedTitles(['status' => 'nonsense']))->toEqualCanonicalizing(['Still watching', 'On hold']);
 });
 
 it('leaves a drop with no honest money figure out of the monthly savings', function (): void {

@@ -1,11 +1,9 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Settings\Profile;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Laravel\Fortify\Features;
-use Livewire\Livewire;
 
 beforeEach(function (): void {
     $this->skipUnlessFortifyHas(Features::resetPasswords());
@@ -24,9 +22,8 @@ test('a session alone cannot move the address and then claim the account through
 
     $this->actingAs($owner);
 
-    Livewire::test(Profile::class)
-        ->set('email', 'intruder@example.test')
-        ->call('updateProfileInformation');
+    $this->patch(route('profile.update'), ['name' => $owner->name, 'email' => 'intruder@example.test'])
+        ->assertSessionHasErrors('current_password');
 
     auth()->logout();
 

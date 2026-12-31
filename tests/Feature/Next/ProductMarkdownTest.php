@@ -1,11 +1,10 @@
 <?php declare(strict_types=1);
 
 use App\Enums\ShopKind;
-use App\Livewire\Products\ProductShow;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia;
 
 function markdownProduct(User $user, string $title = 'Coffee beans'): Product
 {
@@ -154,11 +153,9 @@ it('lists the best value first, above a cheaper shop that cannot win', function 
 
     expect($best)->toBeLessThan($soldOut);
 
-    Livewire::actingAs($user);
-    $page = Livewire::test(ProductShow::class, ['product' => $product])->html();
-    [$best, $soldOut] = positionsOf(substr($page, (int) strpos($page, 'Price read')), 'ah.nl', 'soldout.nl');
-
-    expect($best)->toBeLessThan($soldOut);
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.rows.0.shop.host', 'ah.nl')
+        ->where('shops.rows.1.shop.host', 'soldout.nl'));
 });
 
 it('lists the lowest price first, above a cheaper shop that cannot be bought from, when there is no unit', function (): void {

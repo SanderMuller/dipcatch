@@ -8,29 +8,15 @@ use App\Http\Controllers\BillingController;
 use App\Http\Controllers\GooglePlayNotificationController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LlmsTxtController;
-use App\Http\Controllers\NameSearchPhotoController;
 use App\Http\Controllers\OpenaiAppsChallengeController;
-use App\Http\Controllers\ProductCardDetailsController;
-use App\Http\Controllers\ProductMarkdownController;
 use App\Http\Controllers\PublicProductController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\ShopPageController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\SocialLoginController;
 use App\Http\Controllers\UseCasePageController;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\MarketingLocale;
-use App\Livewire\Billing\BillingPage;
-use App\Livewire\Billing\ProPage;
-use App\Livewire\Changelog\ChangelogPage;
-use App\Livewire\Connections\ConnectionsPage;
-use App\Livewire\Dashboard;
-use App\Livewire\Products\AddProductWizard;
-use App\Livewire\Products\EditProduct;
-use App\Livewire\Products\ProductList;
-use App\Livewire\Products\ProductShow;
-use App\Livewire\ShoppingList\ShoppingListPage;
-use App\Livewire\Stats\StatsPage;
-use App\Livewire\Support\SupportPage;
 use App\Support\MarketingUrl;
 use App\Support\ShopPages;
 use App\Support\UseCases;
@@ -40,7 +26,6 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
-use Illuminate\Routing\Middleware\ValidateSignature;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Route;
@@ -235,7 +220,7 @@ Route::middleware(['auth', EnsureEmailIsVerified::class])->group(function (): vo
 | swap their session, and the provider list is closed at the route so an
 | unknown driver is a 404 rather than a container error.
 */
-Route::middleware(['guest', ThrottleRequestsWithRedis::using('social-login')])->group(function (): void {
+Route::middleware(['guest', HandleInertiaRequests::class, ThrottleRequestsWithRedis::using('social-login')])->group(function (): void {
     Route::get('auth/{provider}/redirect', [SocialLoginController::class, 'redirect'])
         ->whereIn('provider', SocialProvider::values())
         ->name('social.redirect');
@@ -254,52 +239,10 @@ Route::middleware(['guest', ThrottleRequestsWithRedis::using('social-login')])->
         ->name('social.callback.post');
 });
 
-Route::middleware(ThrottleRequestsWithRedis::using('invitation'))->group(function (): void {
+Route::middleware([HandleInertiaRequests::class, ThrottleRequestsWithRedis::using('invitation')])->group(function (): void {
     Route::get('invite/{token}', [InvitationController::class, 'show'])->name('invitation.show');
     Route::post('invite/{token}', [InvitationController::class, 'redeem'])->name('invitation.redeem');
 });
 
-/*
-|--------------------------------------------------------------------------
-| Flux user-facing app  (specs/flux-user-app-migration.md)
-|--------------------------------------------------------------------------
-|
-| The user-facing app. Every route is registered here in one place, and the
-| middleware matches the Filament panel's authMiddleware exactly, so the access
-| rules did not change when this replaced it.
-|
-*/
-Route::prefix('app')
-    ->name('app.')
-    ->middleware(['auth', EnsureEmailIsVerified::class])
-    ->group(function (): void {
-        Route::livewire('/', Dashboard::class)->name('dashboard');
-        Route::livewire('products', ProductList::class)->name('products.index');
-        Route::livewire('products/create', AddProductWizard::class)->name('products.create');
-        // Old links to the page for a product filled in by hand: now step 1's manual mode.
-        Route::get('products/create-manual', fn (Request $request): RedirectResponse => redirect()->route('app.products.create', array_filter([
-            'mode' => 'manual',
-            'idea' => is_string($request->query('idea')) ? $request->query('idea') : '',
-        ])))->name('products.create-manual');
-        // Product ids are UUIDs. Without the constraint `products/{product}`
-        // also matches `<uuid>.md`, and the markdown route below is never reached.
-        Route::livewire('products/{product}', ProductShow::class)->whereUuid('product')->name('products.show');
-        Route::get('products/{product}.md', ProductMarkdownController::class)->whereUuid('product')->name('products.markdown');
-        // The hover panel of a product card, loaded when it opens.
-        Route::get('products/{product}/card-details', ProductCardDetailsController::class)->whereUuid('product')->name('products.card-details');
-        Route::livewire('products/{product}/edit', EditProduct::class)->whereUuid('product')->name('products.edit');
-        Route::livewire('billing', BillingPage::class)->name('billing');
-        Route::livewire('pro', ProPage::class)->name('pro');
-        // Moved into settings; the old address keeps working for bookmarks.
-        Route::permanentRedirect('notifications', '/settings/notifications')->name('notifications');
-        Route::livewire('connections', ConnectionsPage::class)->name('connections');
-        Route::livewire('support', SupportPage::class)->name('support');
-        Route::livewire('changelog', ChangelogPage::class)->name('changelog');
-        Route::livewire('stats', StatsPage::class)->name('stats');
-        Route::livewire('shopping-list', ShoppingListPage::class)->name('shopping-list');
-        Route::get('name-search/photo', NameSearchPhotoController::class)
-            ->middleware([ValidateSignature::class, 'throttle:name-search-photo'])
-            ->name('name-search.photo');
-    });
-
+require __DIR__ . '/app.php';
 require __DIR__ . '/settings.php';

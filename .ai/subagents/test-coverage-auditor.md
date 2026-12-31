@@ -56,7 +56,7 @@ You reason over the diff to find untested behavior — strong on judgment (does 
 ## DipCatch specifics
 
 - **Pest 5 is the test runner**, with `pest-plugin-laravel`, `pest-plugin-livewire`, and `pest-plugin-arch`. Feature tests use `RefreshDatabase` (wired in `tests/Pest.php`). Do not recommend adding a second PHP test framework.
-- **Livewire and Filament** components are tested with `Livewire::test()` / the Filament testing helpers, not through the browser. `mountShopsRelationManager()` in `tests/Pest.php` is the existing entry point for that relation manager.
+- **The React app** is tested on both sides: the props and the change a request makes in Pest (`assertInertia()`), what a person sees and sends in Vitest beside the component. **Filament** is tested with `Livewire::test()` and the Filament testing helpers, not through the browser. `mountShopsRelationManager()` in `tests/Pest.php` is the existing entry point for that relation manager.
 - **There is no JavaScript test suite** and `resources/js/app.js` is empty. Do not invent a Vitest or Jest gap. Browser-level behavior is covered by the eye-verify rule in `CLAUDE.md`: flag it as a manual verification requirement, not an automated-test gap.
 - **Outbound HTTP must be faked.** A test that would hit a real shop is a defect, not coverage — check for `Http::fake()` and the existing fake builders.
 - Use factories and their states; check for an existing state before suggesting manual setup.

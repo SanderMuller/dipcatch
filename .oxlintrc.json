@@ -1,7 +1,9 @@
 {
     "$schema": "./node_modules/oxlint/configuration_schema.json",
     "plugins": [
-        "typescript"
+        "typescript",
+        "react",
+        "jsx-a11y"
     ],
     "jsPlugins": [
         {
@@ -33,7 +35,12 @@
         "no-delete-var": "error",
         "no-dupe-else-if": "warn",
         "no-duplicate-case": "error",
-        "no-duplicate-imports": "warn",
+        "no-duplicate-imports": [
+            "warn",
+            {
+                "allowSeparateTypeImports": true
+            }
+        ],
         "no-else-return": "warn",
         "no-empty": "error",
         "no-empty-character-class": "error",
@@ -158,7 +165,8 @@
         },
         {
             "files": [
-                "**/*.ts"
+                "**/*.ts",
+                "**/*.tsx"
             ],
             "rules": {
                 "typescript/consistent-type-imports": [
@@ -184,6 +192,23 @@
                 "typescript/no-explicit-any": "error",
                 "typescript/prefer-as-const": "error",
                 "typescript/prefer-readonly": "warn"
+            }
+        },
+        {
+            "files": [
+                "**/*.tsx"
+            ],
+            "rules": {
+                "react/exhaustive-deps": "error",
+                "react/jsx-key": "error",
+                "react/jsx-no-target-blank": "error",
+                "react/no-danger": "error",
+                "react/rules-of-hooks": "error",
+                "jsx-a11y/alt-text": "error",
+                "jsx-a11y/anchor-is-valid": "error",
+                "jsx-a11y/aria-props": "error",
+                "jsx-a11y/aria-role": "error",
+                "jsx-a11y/click-events-have-key-events": "error"
             }
         }
     ]

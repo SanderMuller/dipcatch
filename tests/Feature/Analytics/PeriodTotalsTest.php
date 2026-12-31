@@ -6,7 +6,6 @@ use App\Analytics\Models\PageView;
 use App\Analytics\Models\PageViewPeriodStat;
 use App\Analytics\PageViewStats;
 use App\Filament\Admin\Widgets\Visitors\UniqueVisitorsWidget;
-use App\Livewire\Settings\UsageTracking;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
@@ -107,8 +106,7 @@ it('stops counting a user in the next rebuild after they opt out', function (): 
     PageView::factory()->linked($user)->create([PageView::VIEWED_AT => CarbonImmutable::parse('2026-11-17 10:00')]);
     artisan('analytics:rollup')->assertSuccessful();
 
-    $this->actingAs($user);
-    Livewire\Livewire::test(UsageTracking::class)->set('usage_tracking', false)->call('save');
+    $this->actingAs($user)->patch(route('profile.usage-tracking'), ['usage_tracking' => false])->assertSessionHasNoErrors();
     artisan('analytics:rollup')->assertSuccessful();
 
     expect(analyticsPeriodStat(StatPeriod::Week, '2026-11-16'))->toBeNull();

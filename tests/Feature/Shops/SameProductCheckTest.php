@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\AiFeaturePrompt;
-use App\Livewire\Shops\AddShop;
+use App\Enums\ProductCategory;
+use App\Http\Extension\ExtensionScope;
 use App\Mcp\Servers\DipCatchServer;
 use App\Mcp\Tools\AddShopTool;
 use App\Models\Product;
@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
-use Livewire\Livewire;
+use Laravel\Passport\Passport;
 
 beforeEach(function (): void {
     config()->set('services.typesafe.key', 'test-key');
@@ -52,16 +52,10 @@ test('the add-shop preview warns when Jev doubts the page sells the same product
     $product = productWithShopChecks();
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->assertSet('state', 'preview')
-        ->assertSet('sameProductChance', 0.12)
-        ->assertSeeHtml('data-test="same-product-warning"')
-        ->assertDontSeeHtml('data-test="signal-ai"')
-        ->call('cancel')
-        ->assertSet('sameProductChance', null)
-        ->assertDontSeeHtml('data-test="same-product-warning"');
+    probeShop('https://shop.example.com/p/1', $product)
+        ->assertJsonPath('state', 'preview')
+        ->assertJsonPath('preview.comparison.doubtsSameProduct', true)
+        ->assertJsonPath('preview.comparison.matchPercent', null);
 
     Http::assertSent(function (Request $request): bool {
         if ($request->url() !== TypeSafeClient::ENDPOINT) {
@@ -86,12 +80,9 @@ test('the preview stays quiet when Jev agrees, and confirming still works either
     $product = productWithShopChecks();
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->assertDontSeeHtml('data-test="same-product-warning"')
-        ->call('confirm')
-        ->assertSet('state', 'idle');
+    $probe = probeShop('https://shop.example.com/p/1', $product)
+        ->assertJsonPath('preview.comparison.doubtsSameProduct', false);
+    addProbedShop($product, $probe)->assertSessionHasNoErrors();
 
     expect($product->shops()->count())->toBe(2);
 });
@@ -107,12 +98,10 @@ test('nothing is sent without the opt-in, on the free plan, or for a product wit
     };
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product->fresh()])
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->assertSet('state', 'preview')
-        ->assertSet('sameProductChance', null)
-        ->assertDontSeeHtml('data-test="signal-ai"');
+    probeShop('https://shop.example.com/p/1', $product)
+        ->assertJsonPath('state', 'preview')
+        ->assertJsonPath('preview.comparison.doubtsSameProduct', false)
+        ->assertJsonPath('preview.comparison.matchPercent', null);
 
     Http::assertNotSent(fn (Request $request): bool => $request->url() === TypeSafeClient::ENDPOINT);
 })->with(['opted out', 'free plan', 'no shop yet']);
@@ -127,13 +116,11 @@ test('a shared barcode settles the check without a paid call', function (): void
     ]);
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->assertSet('sameProductChance', 1.0)
-        ->assertSeeHtml('data-test="signal-barcode"')
+    probeShop('https://shop.example.com/p/1', $product)
+        ->assertJsonPath('preview.comparison.doubtsSameProduct', false)
+        ->assertJsonPath('preview.comparison.barcodeShop', 'shop.example.com')
         // No AI ran, so the preview does not credit one.
-        ->assertDontSeeHtml('data-test="signal-ai"');
+        ->assertJsonPath('preview.comparison.matchPercent', null);
 
     Http::assertNotSent(fn (Request $request): bool => $request->url() === TypeSafeClient::ENDPOINT);
 });
@@ -144,12 +131,10 @@ test('a failed check logs a warning and leaves the preview unwarned', function (
     $product = productWithShopChecks();
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->assertSet('state', 'preview')
-        ->assertSet('sameProductChance', null)
-        ->assertDontSeeHtml('data-test="same-product-warning"');
+    probeShop('https://shop.example.com/p/1', $product)
+        ->assertJsonPath('state', 'preview')
+        ->assertJsonPath('preview.comparison.doubtsSameProduct', false)
+        ->assertJsonPath('preview.comparison.matchPercent', null);
 
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message): bool => str_contains($message, 'Same-product check failed'))->once();
 });
@@ -161,10 +146,9 @@ test('a spent daily budget sends nothing', function (): void {
     RateLimiter::increment('shop-check:add-shop:user:' . $product->user_id, 86400);
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->assertSet('sameProductChance', null);
+    probeShop('https://shop.example.com/p/1', $product)
+        ->assertJsonPath('preview.comparison.doubtsSameProduct', false)
+        ->assertJsonPath('preview.comparison.matchPercent', null);
 
     Http::assertNotSent(fn (Request $request): bool => $request->url() === TypeSafeClient::ENDPOINT);
 });
@@ -179,15 +163,38 @@ test('the add_shop preview over MCP carries the doubt as a note', function (): v
         ->assertSee('An AI check doubts that this page sells the same product');
 });
 
+test('the pack size in the question counts the items on the web page only', function (string $client, string $packSize): void {
+    Http::fake(fakeJsonLdOffer(name: 'Glasses 350 ml, 4 pcs') + [TypeSafeClient::ENDPOINT => Http::response(sameProductAnswer(0.9))]);
+    $product = productWithShopChecks();
+    $product->update(['category' => ProductCategory::Kitchen]);
+    $user = $product->user()->sole();
+    $url = 'https://shop.example.com/p/1';
+
+    if ($client === 'web') {
+        $this->actingAs($user);
+        probeShop($url, $product)->assertJsonPath('state', 'preview');
+    } elseif ($client === 'extension') {
+        Passport::actingAs($user, [ExtensionScope::NAME]);
+        $this->postJson("/api/extension/v1/products/{$product->id}/shops/preview", ['url' => $url])->assertOk();
+    } else {
+        DipCatchServer::actingAs($user)->tool(AddShopTool::class, ['product_id' => (string) $product->id, 'url' => $url])->assertOk();
+    }
+
+    Http::assertSent(fn (Request $request): bool => $request->url() === TypeSafeClient::ENDPOINT
+        && data_get($request->data(), 'questions.draft.instructions.candidate.pack_size') === $packSize);
+})->with([
+    'web' => ['web', '1400 ml'],
+    'extension' => ['extension', '350 ml'],
+    'mcp' => ['mcp', '350 ml'],
+]);
+
 test('the add-shop preview offers the check to a Pro account that has it off', function (): void {
     Http::fake(fakeJsonLdOffer());
     $product = productWithShopChecks(optedIn: false);
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->assertSeeLivewire(AiFeaturePrompt::class);
+    probeShop('https://shop.example.com/p/1', $product)
+        ->assertJsonPath('preview.comparison.aiPrompt.place', 'add_shop');
 });
 
 test('the add-shop preview shows the AI check\'s match when it finds the same product', function (): void {
@@ -195,9 +202,7 @@ test('the add-shop preview shows the AI check\'s match when it finds the same pr
     $product = productWithShopChecks();
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->assertSee('AI check: 93% match')
-        ->assertDontSeeHtml('data-test="same-product-warning"');
+    probeShop('https://shop.example.com/p/1', $product)
+        ->assertJsonPath('preview.comparison.matchPercent', 93)
+        ->assertJsonPath('preview.comparison.doubtsSameProduct', false);
 });

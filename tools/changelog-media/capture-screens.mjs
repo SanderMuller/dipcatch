@@ -71,7 +71,7 @@ const settle = async (page) => {
         })),
         new Promise((resolve) => setTimeout(resolve, 4000)),
     ]));
-    // Livewire morphs and Flux transitions.
+    // Transitions, and the renders after a visit.
     await page.waitForTimeout(700);
 };
 
@@ -248,7 +248,7 @@ for (const [name, flow] of Object.entries(flows)) {
         window.localStorage.setItem('flux.appearance', 'light');
         document.addEventListener('DOMContentLoaded', () => {
             const style = document.createElement('style');
-            style.textContent = '.phpdebugbar, [data-flux-toast-group] { display: none !important; } * { caret-color: transparent !important; }';
+            style.textContent = '.phpdebugbar, [data-test="toasts"] { display: none !important; } * { caret-color: transparent !important; }';
             document.head.append(style);
         });
     });

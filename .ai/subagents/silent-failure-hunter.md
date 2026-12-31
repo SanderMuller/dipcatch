@@ -41,7 +41,7 @@ You are **read-only**. Never modify files. Report findings and recommendations o
 - **Swallowed writes** — a `try` around a save or update whose catch returns a success-ish response, or a transaction with no rollback on the failure path.
 - **Billing and webhooks** — a Stripe webhook handler or a Cashier path that catches and returns 200 on a failure it did not actually handle. Stripe will not retry what you acknowledged.
 - **MCP tools** — a tool in `app/Mcp/**` that returns a normal-looking result when the underlying operation failed. The client has no other channel; an MCP tool that hides a failure lies to the user through the assistant.
-- **User-facing feedback** — a state-changing Livewire action or Filament action that can fail but renders the success path regardless. Check for the flash or `Notification::make()` on the failure branch, not only the happy one.
+- **User-facing feedback** — a state-changing request from the React app or Filament action that can fail but renders the success path regardless. Check for the toast, `showRequestError()` or `Notification::make()` on the failure branch, not only the happy one.
 
 ## Boundaries
 

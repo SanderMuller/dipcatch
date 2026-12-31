@@ -1,9 +1,10 @@
 <?php declare(strict_types=1);
 
+use App\Http\Web\CardDetailsPresenter;
+use App\Http\Web\DealPresenter;
 use App\Models\Shop;
 use App\Support\HeadlinePrice;
 use App\Support\PromotionLabel;
-use Illuminate\Support\Facades\Blade;
 
 it('states an announced deal in its terms and period', function (): void {
     $this->travelTo('2026-09-25 12:00:00');
@@ -45,25 +46,19 @@ function announcedAhDeal(): Shop
 }
 
 it('shows an announced deal on the card with its terms, its shop and its period', function (): void {
-    $html = Blade::render('<x-shop-deal :shop="$shop" :show-source="false" />', ['shop' => announcedAhDeal()]);
-
-    expect($html)->toContain('Upcoming deal')
-        ->toContain('25% korting')
-        ->toContain('at Albert Heijn')
-        ->toContain('28 Sep – 4 Oct');
+    expect(DealPresenter::of(announcedAhDeal(), showSource: false)?->upcoming)
+        ->toHaveKey('terms', '25% korting')
+        ->toHaveKey('at', 'at Albert Heijn')
+        ->toHaveKey('period', '28 Sep – 4 Oct');
 });
 
 it('lists an announced deal in the hover details apart from the discount now', function (): void {
     $product = announcedAhDeal()->product()->firstOrFail()->load('shops');
 
-    $html = Blade::render('<x-product-card.details :product="$product" :headline="$headline" />', [
-        'product' => $product,
-        'headline' => HeadlinePrice::of($product),
-    ]);
-
-    expect($html)->toContain('data-test="details-upcoming"')
-        ->toContain('25% korting · 28 Sep – 4 Oct')
-        ->toContain('No discount right now.');
+    expect(CardDetailsPresenter::of($product, HeadlinePrice::of($product)))
+        ->upcoming->toBe([['shop' => 'Albert Heijn', 'text' => '25% korting · 28 Sep – 4 Oct']])
+        ->deals->toBe([])
+        ->drop->toBeNull();
 });
 
 it('shows a deal stated only as a price in the reader\'s money format', function (): void {
@@ -80,7 +75,6 @@ it('shows a deal stated only as a price in the reader\'s money format', function
     $this->travelTo('2026-10-29 12:00:00');
 
     expect(PromotionLabel::runningDeal($shop))->toBe('€0.99 until 3 Nov')
-        ->and(Blade::render('<x-shop-deal :shop="$shop" />', ['shop' => $shop]))
-        ->not->toContain('<q>0.99</q>')
-        ->toContain('Offer period');
+        ->and(DealPresenter::of($shop)?->source)
+        ->toHaveKey('quote', null);
 });

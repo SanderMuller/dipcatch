@@ -1,6 +1,5 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Shops\AddShop;
 use App\Mcp\Servers\DipCatchServer;
 use App\Mcp\Tools\CreateProductTool;
 use App\Models\Product;
@@ -10,7 +9,6 @@ use App\PriceAdapters\PromotionWindow;
 use App\Support\Drafts\DraftToken;
 use App\Support\ProductTitle;
 use Carbon\CarbonImmutable;
-use Livewire\Livewire;
 
 /**
  * A shop page can hold text of any length; the columns it lands in hold 255
@@ -54,9 +52,6 @@ it('refuses a manual selector longer than the column holds', function (): void {
     $product = Product::factory()->create();
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', 'https://shop.example.com/p/1')
-        ->set('priceSelector', '.price' . str_repeat(' span', 60))
-        ->call('probeWithSelectors')
-        ->assertSet('errorCode', 'user_selector_too_long');
+    probeShop('https://shop.example.com/p/1', $product, ['selectors' => ['price' => '.price' . str_repeat(' span', 60)], 'currency' => 'EUR'])
+        ->assertJsonValidationErrors(['selectors.price' => 'A selector can be at most 255 characters.']);
 });

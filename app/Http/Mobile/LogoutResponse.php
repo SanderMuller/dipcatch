@@ -3,6 +3,7 @@
 namespace App\Http\Mobile;
 
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
 use Laravel\Fortify\Http\Responses\LogoutResponse as FortifyLogoutResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,6 +24,9 @@ final readonly class LogoutResponse implements LogoutResponseContract
      */
     public function toResponse($request): Response
     {
+        // The next page React renders makes the pages of this session unreadable in the browser's history.
+        Inertia::clearHistory();
+
         $url = $request->wantsJson() ? null : AppSignIn::authorizeUrl($request->request->all()[self::FIELD] ?? null);
 
         return $url === null ? $this->default->toResponse($request) : redirect($url);

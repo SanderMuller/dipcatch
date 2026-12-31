@@ -11,9 +11,8 @@ test('edit_notes action saves a note on the shop', function (): void {
 
     $this->actingAs($user);
 
-    mountShopsRelationManager($product)
-        ->call('saveShopNotes', $shop->id, "ships only to NL\ncoupon CODE10")
-        ->assertSet('shopMessage', 'Notes saved');
+    $this->patch(route('app.products.shops.notes', [$product, $shop]), ['notes' => "ships only to NL\ncoupon CODE10"])
+        ->assertInertiaFlash('message', 'Notes saved');
 
     expect($shop->fresh()->notes)->toBe("ships only to NL\ncoupon CODE10");
 });
@@ -28,16 +27,10 @@ test('cannot edit notes on a shop that belongs to a different user\'s product', 
 
     $this->actingAs($owner);
 
-    // Mount the relation manager scoped to $owner's product, then try to
-    // forge a table action against $stranger's shop. Filament resolves
-    // table-action records through the relation-scoped query, so the
-    // stranger's shop isn't reachable from this surface and the action
-    // must NOT mutate the note.
-    // The page was rendered for the owner's product, but a Livewire call
-    // carries whatever id the client sends — ShopPolicy is what refuses it.
-    mountShopsRelationManager($ownerProduct)
-        ->call('saveShopNotes', $strangerShop->id, 'hacked')
-        ->assertForbidden();
+    // The address names both the product and the shop, so either can be
+    // swapped for one that is not this account's.
+    $this->patch(route('app.products.shops.notes', [$ownerProduct, $strangerShop]), ['notes' => 'hacked'])->assertNotFound();
+    $this->patch(route('app.products.shops.notes', [$strangerProduct, $strangerShop]), ['notes' => 'hacked'])->assertNotFound();
 
     expect($strangerShop->fresh()->notes)->toBe('private');
 });
@@ -49,9 +42,8 @@ test('edit_notes with an empty string clears the note back to null', function ()
 
     $this->actingAs($user);
 
-    mountShopsRelationManager($product)
-        ->call('saveShopNotes', $shop->id, '   ')
-        ->assertSet('shopMessage', 'Notes saved');
+    $this->patch(route('app.products.shops.notes', [$product, $shop]), ['notes' => '   '])
+        ->assertInertiaFlash('message', 'Notes saved');
 
     expect($shop->fresh()->notes)->toBeNull();
 });
@@ -65,7 +57,10 @@ test('the notes indicator shows only for a shop with non-empty notes', function 
 
     $this->actingAs($user);
 
-    $html = mountShopsRelationManager($product)->html();
+    $page = openProductPage($product);
 
-    expect(substr_count($html, 'data-slot="notes_indicator"'))->toBe(1);
+    // The page marks a row whose notes are not empty.
+    expect(shopRowOn($page, 'ah.nl')['notes'])->toBe('has a note')
+        ->and(shopRowOn($page, 'jumbo.com')['notes'])->toBeEmpty()
+        ->and(shopRowOn($page, 'dirk.nl')['notes'])->toBeEmpty();
 });

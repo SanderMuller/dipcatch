@@ -1,14 +1,12 @@
 <?php declare(strict_types=1);
 
 use App\Enums\WebFindingStatus;
-use App\Livewire\DashboardSuggestedShops;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use App\Models\WebShopFinding;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Livewire\Livewire;
 
 beforeEach(function (): void {
     config()->set('services.typesafe.key', 'test-key');
@@ -45,7 +43,5 @@ test('the dashboard row of a Klarna lead in another size names the size and the 
     ]);
     $this->actingAs($user);
 
-    Livewire::withoutLazyLoading()->test(DashboardSuggestedShops::class)
-        ->assertSee('Other size: 7 kg — compared per kilo')
-        ->assertSee('Found through Klarna');
+    expect(dashboardSuggestedShops()['products'][0]['shops'][0]['lead'])->toBe('Other size: 7 kg — compared per kilo · Found through Klarna');
 });

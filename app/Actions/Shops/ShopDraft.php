@@ -17,9 +17,9 @@ use Carbon\Exceptions\InvalidFormatException;
 /**
  * Everything needed to write one shop row, resolved and flat.
  *
- * Not a `ProbeOutcome`: Livewire flattens the outcome into an array on the
- * request that renders the preview, and `confirm()` runs on a later one where
- * the object no longer exists. Half of what gets written is form state anyway
+ * Not a `ProbeOutcome`: the outcome is flattened into an array on the
+ * request that shows the preview, and the confirm is a later request where the
+ * object no longer exists. Half of what gets written is form state anyway
  * — the three selectors and the chosen variant. This is the shape both the
  * web and an MCP tool can hand to {@see AttachShop}.
  */
@@ -116,8 +116,8 @@ final readonly class ShopDraft
     }
 
     /**
-     * Flattens a successful probe into the preview shape both the Livewire
-     * components and the MCP tools carry between the preview and the write.
+     * Flattens a successful probe into the preview shape both the web
+     * app and the MCP tools carry between the preview and the write.
      *
      * @return array<string, mixed>
      */

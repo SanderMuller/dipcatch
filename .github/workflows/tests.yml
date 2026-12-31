@@ -94,17 +94,14 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: public/build
-          # composer.lock is part of the key because the CSS pulls Flux out
-          # of vendor/, so a Flux bump changes the build without any file in
-          # resources/ changing.
+          # composer.lock is part of the key because the admin theme pulls
+          # Filament's CSS out of vendor/, so a Filament bump changes the
+          # build without any file in resources/ changing.
           key: vite-${{ hashFiles('yarn.lock', 'package.json', 'vite.config.js', 'composer.lock', 'resources/**') }}
 
       - name: Install Node Dependencies
         if: steps.assets.outputs.cache-hit != 'true'
         run: yarn install --frozen-lockfile
-
-      - name: Add Flux Credentials Loaded From ENV
-        run: composer config http-basic.composer.fluxui.dev "${{ secrets.FLUX_USERNAME }}" "${{ secrets.FLUX_LICENSE_KEY }}"
 
       - name: Install Dependencies
         uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0

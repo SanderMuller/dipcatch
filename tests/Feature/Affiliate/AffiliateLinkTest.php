@@ -1,7 +1,6 @@
 <?php declare(strict_types=1);
 
 use App\Filament\Admin\Resources\Users\Pages\ListUsers;
-use App\Livewire\Products\ProductList;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -50,14 +49,13 @@ it('links a bol.com shop on a product card through the partner link, and says so
     $product->refresh()->recomputeCheapestShop();
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSeeHtml($affiliate ? 'href="https://partner.bol.com/click/click?' : 'href="' . bolProductPage() . '"');
+    $page = productList();
 
-    $page = $this->get(route('app.products.index'))->assertOk();
-
-    $affiliate
-        ? $page->assertSee('Links to bol.com are affiliate links')
-        : $page->assertDontSee('Links to bol.com are affiliate links');
+    expect($page->inertiaProps('products.cards.0.shops.0.shop'))
+        ->toHaveKey('href', AffiliateLink::for(bolProductPage(), $user))
+        ->toHaveKey('rel', AffiliateLink::rel(bolProductPage(), $user))
+        ->and(AffiliateLink::for(bolProductPage(), $user) === bolProductPage())->toBe(! $affiliate)
+        ->and($page->inertiaProps('affiliateShops'))->toBe($affiliate ? ['bol.com'] : []);
 })->with([
     'an account' => [false, true],
     'an excluded account' => [true, false],
@@ -109,9 +107,6 @@ it('names each shop with affiliate links in the footer, with the statement each 
     config()->set('services.amazon.associate_tag', 'dipcatch-21');
     $this->actingAs(User::factory()->create());
 
-    $this->get(route('app.products.index'))
-        ->assertOk()
-        ->assertSee('Links to bol.com and Amazon are affiliate links')
-        ->assertSee('DipCatch is not a bol.com site.')
-        ->assertSee('As an Amazon Associate, DipCatch earns from qualifying purchases.');
+    // The footer's words are in resources/js/layouts/AppLayout.test.tsx.
+    expect(productList()->inertiaProps('affiliateShops'))->toBe(['bol.com', 'Amazon']);
 });

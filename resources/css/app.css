@@ -1,10 +1,8 @@
 @import 'tailwindcss';
-@import '../../vendor/livewire/flux/dist/flux.css';
 
 @source '../views';
+@source '../js';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../vendor/livewire/flux-pro/stubs/**/*.blade.php';
-@source '../../vendor/livewire/flux/stubs/**/*.blade.php';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -41,6 +39,8 @@
     /* The chart line: #f6a900 is under 2:1 on paper, short of 3:1 for a graphic. */
     --color-chart-line: #c27c00;
     --color-alert: #ec145a;
+    /* The alert colour for small text: #ec145a is 4.3:1 on paper, short of AA. */
+    --color-alert-strong: #c50f49;
     /* The Pro gradient behind white text: violet-500 at its end is 4.4:1, short of AA. */
     --color-pro: #3554ff;
     --color-pro-end: var(--color-violet-600);
@@ -50,6 +50,9 @@
 
 @layer theme {
     .dark {
+        /* The browser's own scrollbars, checkboxes and selects. */
+        color-scheme: dark;
+
         --color-accent: var(--color-white);
         --color-accent-content: var(--color-white);
         --color-accent-foreground: var(--color-neutral-800);
@@ -61,6 +64,7 @@
         --color-brand: #8a9bff;
         --color-savings: #34d399;
         --color-savings-strong: #34d399;
+        --color-alert-strong: #ff6b95;
         --color-chart-line: #f6a900;
         /* The dark brand (#8a9bff) is 2.6:1 under white text. */
         --color-pro: var(--color-blue-700);
@@ -81,80 +85,11 @@
     }
 }
 
-[data-flux-field]:not(ui-radio, ui-checkbox) {
-    @apply grid gap-2;
-}
-
-[data-flux-label] {
-    @apply  !mb-0 !leading-tight;
-}
-
-input:focus[data-flux-control],
-textarea:focus[data-flux-control],
-select:focus[data-flux-control] {
-    @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-accent-foreground;
-}
-
-/* \[:where(&)\]:size-4 {
-    @apply size-4;
-} */
-
-/*
-| App surfaces, matched to the marketing site
-|--------------------------------------------------------------------------
-|
-| The Flux defaults are a solid white card with a grey border, which reads as
-| a different product from the homepage sitting on the same warm canvas. These
-| rules restate the marketing vocabulary — translucent white, a hairline ring,
-| a wider radius, amber for the current thing — in one place, so every /app
-| page follows it without per-page classes.
-|
-| Plain selectors, not @layer: Flux writes its own values through `:where()`
-| and Tailwind utilities live in a layer, so an unlayered rule wins both.
-*/
-[data-flux-card] {
-    border-radius: var(--radius-2xl);
-    border-color: transparent;
-    background-color: --alpha(var(--color-white) / 80%);
-    padding: --spacing(5);
-    box-shadow: inset 0 0 0 1px var(--color-zinc-200);
-    backdrop-filter: blur(4px);
-}
-
-.dark [data-flux-card] {
-    background-color: --alpha(var(--color-zinc-900) / 60%);
-    box-shadow: inset 0 0 0 1px var(--color-zinc-800);
-}
-
-/* Alpine strips `x-cloak` once it has booted. Without this rule the attribute
-   does nothing, and everything marked with it — the mobile menu, the passkey
-   prompts, the shop count beside the add-shop button — paints in its open
-   state for the moment before Alpine runs. */
-[x-cloak] {
-    display: none !important;
-}
-
-
-/*
-| The primary palette the Filament-era views still name
-|--------------------------------------------------------------------------
-|
-| Six views that moved to the Flux app with the cutover style their buttons
-| with `bg-primary-600` and friends. Filament defined that palette; this
-| build did not, so those classes compiled to nothing and left white text on
-| a white card — an "Add a shop" button nobody could see.
-|
-| Amber, so they match the accents the rest of the app uses.
-*/
 @theme {
     /* The page column width, used by `max-w-app` in the app shell and on the
        home page. 7xl (80rem) left a wide table scrolling sideways while a
        full-HD screen had room to spare. */
     --container-app: 88rem;
-
-    --color-primary-400: var(--color-amber-400);
-    --color-primary-500: var(--color-amber-500);
-    --color-primary-600: var(--color-amber-600);
 }
 
 /* The homepage shop carousel. Two copies of the row sit side by side, so
@@ -167,20 +102,4 @@ select:focus[data-flux-control] {
             transform: translateX(-50%);
         }
     }
-}
-
-/* Pages filter in the browser, so this hides their group once no page
-   shows. A group gets a line above it when a group before it shows. */
-[data-command-group]:not(:has(ui-option:not([data-hidden]))) {
-    display: none;
-}
-
-[data-command-group]:has(ui-option:not([data-hidden])) ~ [data-command-group] {
-    margin-top: --spacing(1);
-    padding-top: --spacing(1);
-    border-top: 1px solid var(--color-zinc-200);
-}
-
-.dark [data-command-group]:has(ui-option:not([data-hidden])) ~ [data-command-group] {
-    border-top-color: var(--color-zinc-600);
 }

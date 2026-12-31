@@ -28,12 +28,17 @@ final readonly class PreviewShopForProduct
         private ShopMatchCheck $shopMatch,
     ) {}
 
-    public function __invoke(User $user, Product $product, string $url, ?string $variantKey = null): ShopPreview
+    /**
+     * @param  array{price?: ?string, title?: ?string, image?: ?string}  $selectors  The person's own, for a page DipCatch cannot read by itself.
+     * @param  ?string  $manualCurrency  What a price read with those selectors is in.
+     * @param  bool  $countsItems  Whether the pack size the AI check is asked about counts the items in the page's title.
+     */
+    public function __invoke(User $user, Product $product, string $url, ?string $variantKey = null, array $selectors = [], ?string $manualCurrency = null, bool $countsItems = false): ShopPreview
     {
         // With the product, so a URL already on it comes back as a duplicate
         // before anything is fetched.
-        $outcome = ($this->probe)($product, $url, $user, [], null, $variantKey);
-        FailedShopPage::recordOutcome($url, $outcome, $user);
+        $outcome = ($this->probe)($product, $url, $user, $selectors, $manualCurrency, $variantKey);
+        FailedShopPage::recordOutcome($url, $outcome, $user, $selectors);
 
         if (! $outcome->isSuccess()) {
             return new ShopPreview($outcome, variantKey: $variantKey);
@@ -47,12 +52,17 @@ final readonly class PreviewShopForProduct
             static fn (VariantCandidate $variant): bool => $variant->key !== $outcome->pickedVariantKey,
         ));
 
-        $sameProduct = $this->shopMatch->draft($product, ShopDraft::fromOutcome($outcome, (string) $outcome->normalizedUrl, (string) $outcome->adapterKey));
+        $sameProduct = $this->shopMatch->draft($product, ShopDraft::fromSnapshot(
+            $snapshot,
+            (string) $outcome->normalizedUrl,
+            (string) $outcome->adapterKey,
+            countsItems: $countsItems,
+        ));
 
         return new ShopPreview(
             outcome: $outcome,
             snapshot: $snapshot,
-            draft: DraftToken::issue($user, $snapshot, (string) $outcome->normalizedUrl, (string) $outcome->adapterKey, $variantKey, $product->id),
+            draft: DraftToken::issue($user, $snapshot, (string) $outcome->normalizedUrl, (string) $outcome->adapterKey, $variantKey, $product->id, selectors: $selectors),
             variantKey: $variantKey,
             variantPicked: $outcome->pickedVariantKey !== null,
             otherVariants: $otherVariants,
@@ -66,6 +76,7 @@ final readonly class PreviewShopForProduct
                 $variantKey,
                 excludeProductId: $product->getKey(),
             ),
+            sameProductChance: $sameProduct,
         );
     }
 

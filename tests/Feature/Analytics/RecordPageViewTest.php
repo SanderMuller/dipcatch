@@ -6,6 +6,7 @@ use App\Analytics\Enums\DeviceClass;
 use App\Analytics\Enums\PageViewSection;
 use App\Analytics\Http\RecordPageView;
 use App\Analytics\Models\PageView;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Routing\ResponseFactory;
@@ -113,10 +114,55 @@ it('counts a settings page as app', function (): void {
     expect(analyticsOnlyPageView()->section)->toBe(PageViewSection::App);
 });
 
-it('counts a wire:navigate page load', function (): void {
-    analyticsVisit('/pricing', ['X-Livewire-Navigate' => '1'])->assertOk();
+it('counts a page opened inside the app, but not a refresh of the page already open', function (string $referrer, int $views): void {
+    $this->actingAs(User::factory()->create());
 
-    expect(PageView::query()->count())->toBe(1);
+    analyticsVisit(route('app.changelog'), [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) resolve(HandleInertiaRequests::class)->version(request()),
+        'Referer' => $referrer,
+    ])->assertOk()->assertHeader('X-Inertia');
+
+    expect(PageView::query()->count())->toBe($views);
+})->with([
+    'from another page' => ['https://dipcatch.test/app/products', 1],
+    'without a referrer' => ['', 1],
+    'back after a change' => ['https://dipcatch.test/app/changelog?page=2', 0],
+]);
+
+it('does not count a reload of a part of the page', function (): void {
+    $this->actingAs(User::factory()->create());
+
+    analyticsVisit(route('app.changelog'), [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) resolve(HandleInertiaRequests::class)->version(request()),
+        'X-Inertia-Partial-Component' => 'changelog',
+        'X-Inertia-Partial-Data' => 'bell',
+    ])->assertOk();
+
+    expect(PageView::query()->count())->toBe(0);
+});
+
+it('counts a page that loaded before the click once it is open', function (): void {
+    $this->actingAs(User::factory()->create());
+    $inertia = [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) resolve(HandleInertiaRequests::class)->version(request()),
+    ];
+
+    analyticsVisit(route('app.changelog'), [...$inertia, 'Purpose' => 'prefetch', 'Referer' => route('app.dashboard')])->assertOk();
+    expect(PageView::query()->count())->toBe(0);
+
+    $this->flushHeaders();
+    analyticsVisit(route('app.changelog'), [
+        ...$inertia,
+        'X-Inertia-Partial-Component' => 'changelog',
+        'X-Inertia-Partial-Data' => 'bell,shoppingMenu',
+        'X-Opened-Early-Page' => 'true',
+        'Referer' => route('app.changelog'),
+    ])->assertOk();
+
+    expect(analyticsOnlyPageView()->route_name)->toBe('app.changelog');
 });
 
 it('skips a browser prefetch', function (string $header, string $value): void {

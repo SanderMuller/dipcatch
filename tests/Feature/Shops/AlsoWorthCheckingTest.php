@@ -1,7 +1,6 @@
 <?php declare(strict_types=1);
 
 use App\Actions\Shops\KeepShopAsLink;
-use App\Livewire\Notifications\Bell;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -9,8 +8,7 @@ use App\Notifications\PriceDropNotification;
 use App\Notifications\TargetPriceNotification;
 use App\Support\AlsoWorthChecking;
 use Illuminate\Support\Str;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 /**
  * An alert is the one moment the reader is going to open a tab anyway, and
@@ -74,7 +72,8 @@ test('the bell prints the line, and says nothing when there is none', function (
 
     $this->actingAs($user);
 
-    livewire(Bell::class)->assertSee('Also worth checking by hand: bol.com');
+    $this->get(route('app.shopping-list'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('bell.items.0.alsoCheck', 'Also worth checking by hand: bol.com'));
 });
 
 test('an alert sent before this change still renders', function (): void {
@@ -89,7 +88,7 @@ test('an alert sent before this change still renders', function (): void {
 
     $this->actingAs($user);
 
-    livewire(Bell::class)
-        ->assertSee('Older alert')
-        ->assertDontSee('Also worth checking');
+    $this->get(route('app.shopping-list'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('bell.items.0.title', 'Older alert')
+        ->where('bell.items.0.alsoCheck', null));
 });

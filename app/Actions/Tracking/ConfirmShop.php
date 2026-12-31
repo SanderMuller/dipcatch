@@ -55,13 +55,14 @@ final readonly class ConfirmShop
     /**
      * Keep the URL without reading it. No fetch, so it costs nothing from the
      * page budget, and the weekly retry promotes it if the page ever becomes
-     * readable.
+     * readable. `$reason` is why the page could not be read, for a caller that
+     * tried it.
      *
      * @throws InvalidArgumentException when the URL cannot be parsed.
      * @throws PlanLimitReached
      * @throws DuplicateShop
      */
-    public function keepAsLink(Product $product, string $url): Shop
+    public function keepAsLink(Product $product, string $url, ?string $reason = null): Shop
     {
         $normalized = UrlNormalizer::normalize($url);
 
@@ -71,7 +72,7 @@ final readonly class ConfirmShop
             throw new DuplicateShop($existing);
         }
 
-        return ($this->keepAsLink)($product, $normalized, $this->unreadableReason($normalized));
+        return ($this->keepAsLink)($product, $normalized, $reason ?? $this->unreadableReason($normalized));
     }
 
     /**

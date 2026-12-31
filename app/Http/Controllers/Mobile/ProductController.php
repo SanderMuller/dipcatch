@@ -52,7 +52,7 @@ final class ProductController extends Controller
         $range = $data['range'] ?? '90';
 
         // The plan's limit is applied by the series, whatever range is asked for.
-        $chart = new PriceHistorySeries($this->ownedProduct($request, $product), $range)->fluxChart();
+        $chart = new PriceHistorySeries($this->ownedProduct($request, $product), $range)->chart();
 
         return response()->json(['history' => MobilePresenter::history($chart, $range)]);
     }

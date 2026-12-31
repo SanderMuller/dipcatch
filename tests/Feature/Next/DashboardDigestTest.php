@@ -2,15 +2,12 @@
 
 use App\Enums\PriceDisplay;
 use App\Enums\ShopKind;
-use App\Livewire\Dashboard;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use App\Support\DashboardDigest;
 use App\Support\HeadlinePrice;
 use Illuminate\Support\Str;
-
-use function Pest\Livewire\livewire;
 
 /**
  * A product at two shops, with the lower price at `$cheapHost`, and a deal
@@ -176,10 +173,10 @@ it('shows where to shop this week on the dashboard, and only this account\'s pro
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertSeeHtml('data-test="shopping-trips"')
-        ->assertSeeInOrder(['ah.nl', 'My coffee'])
-        ->assertDontSee('Someone elses tea');
+    $trips = dashboardProp('overview.trips');
+
+    expect(data_get($trips, '*.shop.host'))->toBe(['ah.nl'])
+        ->and(data_get($trips, '*.products.*.title'))->toEqualCanonicalizing(['My coffee', 'My tea']);
 });
 
 it('puts shops with a store before online-only ones, whatever their size', function (): void {
@@ -196,8 +193,8 @@ it('puts shops with a store before online-only ones, whatever their size', funct
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertSeeInOrder(['Shops with a store', 'ah.nl', 'Online only', 'bol.com']);
+    // The page puts the shops with a store first.
+    expect(data_get(dashboardProp('overview.trips'), '*.hasStore'))->toBe([false, true]);
 });
 
 it('links a trip\'s best buys and its offers to the product list rows they count', function (): void {
@@ -209,11 +206,11 @@ it('links a trip\'s best buys and its offers to the product list rows they count
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertSeeHtml('href="' . e(route('app.products.index', ['shop' => 'ah.nl', 'bestBuy' => 'true'])) . '"')
-        ->assertSeeHtml('href="' . e(route('app.products.index', ['shop' => 'ah.nl', 'bestBuy' => 'true', 'discounted' => 'true'])) . '"')
-        // Best buys alone, nothing on offer: no trip to recommend.
-        ->assertDontSeeHtml('href="' . e(route('app.products.index', ['shop' => 'jumbo.com', 'bestBuy' => 'true'])) . '"');
+    // Best buys alone, nothing on offer at Jumbo: no trip to recommend.
+    expect(data_get(dashboardProp('overview.trips'), '*.shop.host'))->toBe(['ah.nl'])
+        // The addresses the page links to.
+        ->and(listedTitles(['shop' => 'ah.nl', 'bestBuy' => 'true']))->toEqualCanonicalizing(['Coffee', '[drop]', 'Tea'])
+        ->and(listedTitles(['shop' => 'ah.nl', 'bestBuy' => 'true', 'discounted' => 'true']))->toBe(['Coffee']);
 });
 
 it('finds the same best buys for a shop as the trip counts', function (): void {
@@ -257,12 +254,15 @@ it('lists what is worth a look, with a way to add a shop to a product at one sho
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertSeeHtml('data-test="worth-a-look"')
-        ->assertSeeText('Deal at Albert Heijn ends')
-        ->assertSeeText('DipCatch cannot read Jumbo right now.')
-        ->assertSeeText('Tracked at one shop only.')
-        ->assertSeeHtml(e(route('app.products.show', [$single, 'add-shop' => 1])));
+    $rows = array_column(rowsOf(dashboardProp('overview.worthALook')), null, 'kind');
+
+    expect($rows['ending']['note'])->toStartWith('Deal at Albert Heijn ends')
+        ->and($rows['ending']['product']['id'])->toBe($ending->id)
+        ->and($rows['failing']['note'])->toStartWith('DipCatch cannot read Jumbo right now.')
+        ->and($rows['failing']['product']['id'])->toBe($broken->id)
+        // The page adds "Add a shop" to a product at one shop.
+        ->and($rows['single'])->toMatchArray(['note' => 'Tracked at one shop only.'])
+        ->and($rows['single']['product']['id'])->toBe($single->id);
 });
 
 it('counts a best buy at its alert price apart from the other offers', function (): void {
@@ -273,13 +273,10 @@ it('counts a best buy at its alert price apart from the other offers', function 
     digestProduct($user, 'Milk', 'ah.nl', 'jumbo.com');
     $this->actingAs($user);
 
-    expect(DashboardDigest::forUser($user)->trips[0])->toMatchArray(['count' => 4, 'atAlert' => 2, 'onOffer' => 1]);
-
-    livewire(Dashboard::class)
-        ->assertSeeHtml('data-test="trip-at-alert"')
-        ->assertSeeText('2 at alert price')
-        ->assertSeeText('1 on offer')
-        ->assertSeeText('Everything at Albert Heijn');
+    expect(DashboardDigest::forUser($user)->trips[0])->toMatchArray(['count' => 4, 'atAlert' => 2, 'onOffer' => 1])
+        ->and(dashboardProp('overview.trips.0'))
+        ->toMatchArray(['count' => 4, 'atAlert' => 2, 'onOffer' => 1])
+        ->toHaveKey('shop.name', 'Albert Heijn');
 });
 
 it('leaves out a product at the price it usually has there, so a trip can fall below two', function (): void {

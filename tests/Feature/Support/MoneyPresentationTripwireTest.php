@@ -21,7 +21,8 @@ function presentationPaths(): array
 {
     return [
         'app/Filament',
-        'app/Livewire',
+        'app/Http/Controllers',
+        'app/Http/Web',
         'app/Notifications',
         'app/Mail',
         'resources/views',

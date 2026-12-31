@@ -1,7 +1,6 @@
 <?php declare(strict_types=1);
 
 use App\Jobs\PrewarmShopSearches;
-use App\Livewire\Products\AddProductWizard;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -13,7 +12,6 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 
 beforeEach(function (): void {
     Cache::flush();
@@ -52,10 +50,7 @@ it('starts the shop search at the preview, before the product is saved', functio
     $user = shopCheckUser();
     $this->actingAs($user);
 
-    Livewire::test(AddProductWizard::class)
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->assertSet('state', 'preview');
+    probeShop('https://shop.example.com/p/1')->assertJsonPath('state', 'preview');
 
     Queue::assertPushed(PrewarmShopSearches::class, fn (PrewarmShopSearches $job): bool => $job->title === 'Ecodor UF2000 urinegeur verwijderaar 2 x 1 liter' && $job->account?->is($user) === true);
     expect(Product::query()->count())->toBe(0);
@@ -65,10 +60,7 @@ it('searches nothing at the preview where discovery would not search after the s
     Queue::fake();
     $arrange();
 
-    Livewire::test(AddProductWizard::class)
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->assertSet('state', 'preview');
+    probeShop('https://shop.example.com/p/1')->assertJsonPath('state', 'preview');
 
     Queue::assertNotPushed(PrewarmShopSearches::class);
 })->with([

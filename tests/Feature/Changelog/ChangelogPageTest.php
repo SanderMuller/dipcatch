@@ -5,6 +5,7 @@ use App\Support\Changelog;
 use App\Support\ChangelogEntry;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia;
 
 test('guests cannot open the changelog', function (): void {
     $this->get(route('app.changelog'))
@@ -21,9 +22,16 @@ test('the changelog lists entries newest first with their category', function ()
     $this->actingAs(User::factory()->create())
         ->get(route('app.changelog'))
         ->assertOk()
-        ->assertSeeInOrder(['New shop', 'Newer shop', 'Middle Pro feature', 'Older fix'])
-        ->assertSeeInOrder(['First paragraph.', 'Second paragraph.'])
-        ->assertSee('15 September 2026');
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->component('changelog')
+            ->where('title', "What's new")
+            ->has('days', 3)
+            ->where('days.0.label', '15 September 2026')
+            ->where('days.0.entries.0.category.label', 'New shop')
+            ->where('days.0.entries.0.title', 'Newer shop')
+            ->where('days.0.entries.0.paragraphs', ['First paragraph.', 'Second paragraph.'])
+            ->where('days.1.entries.0.title', 'Middle Pro feature')
+            ->where('days.2.entries.0.title', 'Older fix'));
 });
 
 test('the changelog groups entries from the same date under one heading', function (): void {
@@ -39,12 +47,14 @@ test('the changelog groups entries from the same date under one heading', functi
         ->and(array_map(static fn (ChangelogEntry $entry): string => $entry->title, $days[0]['entries']))->toBe(['First of the day', 'Second of the day'])
         ->and($days[1]['date']->toDateString())->toBe('2026-09-01');
 
-    $response = $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->create())
         ->get(route('app.changelog'))
-        ->assertOk()
-        ->assertSeeInOrder(['15 September 2026', 'First of the day', 'Second of the day', '1 September 2026', 'Earlier day']);
-
-    expect(substr_count((string) $response->getContent(), '15 September 2026'))->toBe(1);
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->has('days', 2)
+            ->where('days.0.entries.0.title', 'First of the day')
+            ->where('days.0.entries.1.title', 'Second of the day')
+            ->where('days.1.label', '1 September 2026')
+            ->where('days.1.entries.0.title', 'Earlier day'));
 });
 
 test('the changelog escapes entry text', function (): void {
@@ -56,7 +66,7 @@ test('the changelog escapes entry text', function (): void {
         ->get(route('app.changelog'))
         ->assertOk()
         ->assertDontSeeHtml('<script>alert(1)</script>')
-        ->assertSeeHtml('&lt;b&gt;Bold&lt;/b&gt;');
+        ->assertDontSeeHtml('<b>Bold</b>');
 });
 
 test('the changelog says so when it has no entries', function (): void {
@@ -64,15 +74,7 @@ test('the changelog says so when it has no entries', function (): void {
 
     $this->actingAs(User::factory()->create())
         ->get(route('app.changelog'))
-        ->assertOk()
-        ->assertSee('Nothing here yet.');
-});
-
-test('the app menu links to the changelog', function (): void {
-    $this->actingAs(User::factory()->create())
-        ->get(route('app.dashboard'))
-        ->assertOk()
-        ->assertSee(route('app.changelog'));
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('days', []));
 });
 
 test('an entry shows its link, its video and its screenshot', function (): void {
@@ -83,18 +85,17 @@ test('an entry shows its link, its video and its screenshot', function (): void 
 
     [$width, $height] = getimagesize(public_path('changelog/suggested-shops.png')) ?: [0, 0];
 
-    $response = $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->create())
         ->get(route('app.changelog'))
-        ->assertOk()
-        ->assertSee(route('app.products.index'))
-        ->assertSee('Open your products')
-        ->assertSee(asset('changelog/best-buys-here.mp4'))
-        ->assertSeeHtml('poster="' . asset('changelog/best-buys-here.jpg') . '"')
-        ->assertSeeHtml('alt="The suggested shops card"')
-        ->assertSeeHtml("width=\"{$width}\" height=\"{$height}\"");
-
-    // The user starts the video, with sound.
-    expect((string) $response->getContent())->not->toContain('autoplay');
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('days.0.entries.0.link', ['label' => 'Open your products', 'url' => route('app.products.index'), 'isInApp' => true])
+            ->where('days.0.entries.0.video', ['src' => asset('changelog/best-buys-here.mp4'), 'poster' => asset('changelog/best-buys-here.jpg')])
+            ->where('days.0.entries.0.image', null)
+            ->where('days.1.entries.0.image', [
+                'src' => asset('changelog/suggested-shops.png'),
+                'alt' => 'The suggested shops card',
+                'size' => ['width' => $width, 'height' => $height],
+            ]));
 });
 
 test('a link to a public page loads it in full, and an app link navigates in place', function (): void {

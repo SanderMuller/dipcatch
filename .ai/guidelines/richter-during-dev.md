@@ -4,7 +4,7 @@ Run a filtered blast-radius pass while writing backend PHP. `/richter-review` st
 
 ## When
 
-Once after: (1) the first vertical slice that adds or changes an entry surface (controller, Livewire, job, command, route, `AppServiceProvider` binding); (2) each `implement-spec` phase that writes `app/`; (3) evaluate / closeout.
+Once after: (1) the first vertical slice that adds or changes an entry surface (controller, job, command, route, `AppServiceProvider` binding); (2) each `implement-spec` phase that writes `app/`; (3) evaluate / closeout.
 
 Skip if this already ran in the conversation and no `app/` PHP changed since. Skip comments, Pint, assertion-only, and frontend-only diffs. If JS calls a new backend route, still run the slice (`affectedTests` in the output).
 

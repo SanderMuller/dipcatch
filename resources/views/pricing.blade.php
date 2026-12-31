@@ -79,7 +79,5 @@
                 <x-marketing-footer-links :contact-email="config('site.contact_email')" :home="true" />
             </footer>
         </div>
-
-        @fluxScripts
     </body>
 </html>

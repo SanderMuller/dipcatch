@@ -3,8 +3,6 @@
 use App\Enums\CategorySource;
 use App\Enums\ProductCategory;
 use App\Jobs\CategoriseExistingProduct;
-use App\Livewire\AiFeaturePrompt;
-use App\Livewire\Settings\ProductFeatures;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\TypeSafe\CategorisationBudget;
@@ -12,8 +10,6 @@ use App\Services\TypeSafe\TypeSafeClient;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-
-use function Pest\Livewire\livewire;
 
 beforeEach(function (): void {
     config()->set('services.typesafe.key', 'test-key');
@@ -50,10 +46,8 @@ it('sorts the products already here when automatic categories are switched on in
     Product::factory()->create(['title' => 'Someone else']);
     $this->actingAs($user);
 
-    livewire(ProductFeatures::class)
-        ->set('auto_categories', true)
-        ->call('save')
-        ->assertDispatched('toast-show', fn (string $name, array $params): bool => is_string($text = data_get($params, 'slots.text')) && str_contains($text, 'sorting your products without a category now'));
+    $this->patch(route('product-features.update'), ['auto_categories' => true, 'shop_checks' => false])
+        ->assertInertiaFlash('toast.text', 'Saved. DipCatch is sorting your products without a category now.');
 
     Queue::assertPushed(CategoriseExistingProduct::class, 1);
     Queue::assertPushed(CategoriseExistingProduct::class, fn (CategoriseExistingProduct $job): bool => $job->productId === $toSort->id);
@@ -70,7 +64,7 @@ it('queues nothing when the switch was already on, or the plan does not include 
     existingProducts($user);
     $this->actingAs($user);
 
-    livewire(ProductFeatures::class)->set('auto_categories', true)->call('save');
+    $this->patch(route('product-features.update'), ['auto_categories' => true, 'shop_checks' => false])->assertInertiaFlash('toast.text', 'Saved.');
 
     Queue::assertNothingPushed();
 })->with([
@@ -84,7 +78,7 @@ it('sorts the products already here when the prompt switches it on', function ()
     existingProducts($user);
     $this->actingAs($user);
 
-    livewire(AiFeaturePrompt::class, ['place' => 'product_list'])->call('switchOn');
+    $this->post(route('app.ai-prompts.switch-on', ['place' => 'product_list']))->assertRedirect();
 
     Queue::assertPushed(CategoriseExistingProduct::class, 1);
 });
@@ -155,10 +149,9 @@ it('queues nothing from a prompt left open after the feature was switched on els
     $user = proWithCategoriesOff();
     existingProducts($user);
     $this->actingAs($user);
-    $prompt = livewire(AiFeaturePrompt::class, ['place' => 'product_list']);
     $user->forceFill(['auto_categories' => true])->save();
 
-    $prompt->call('switchOn');
+    $this->post(route('app.ai-prompts.switch-on', ['place' => 'product_list']))->assertRedirect();
 
     Queue::assertNothingPushed();
 });

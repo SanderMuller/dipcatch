@@ -123,7 +123,7 @@
 
                             <span>{{ $shop['name'] }}</span>
 
-                            <span class="text-zinc-400 dark:text-zinc-500">
+                            <span class="text-zinc-500 dark:text-zinc-400">
                                 {{ $shop['host'] }}
                             </span>
                         </li>
@@ -153,7 +153,5 @@
                                   :contact-email="$contactEmail"/>
     </footer>
 </div>
-
-@fluxScripts
 </body>
 </html>

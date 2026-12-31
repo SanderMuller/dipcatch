@@ -2,15 +2,14 @@
 
 use App\Enums\ProductCategory;
 use App\Enums\PromotionDepthBand;
-use App\Livewire\Products\EditProduct;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use App\Services\TypeSafe\TypeSafeClient;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
-
-use function Pest\Livewire\livewire;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 beforeEach(function (): void {
     config()->set('services.typesafe.key', 'test-key');
@@ -36,16 +35,34 @@ function editSuggestionProduct(User $user, string $now = '4.00', ?string $unitTa
     return $product->refresh();
 }
 
+/** @return TestResponse<Response> */
+function editPageOf(Product $product): TestResponse
+{
+    return test()->get(route('app.products.edit', $product))->assertOk();
+}
+
+/** "Use" on the suggested alert, then "Save changes". */
+function saveWithSuggestion(Product $product): void
+{
+    $page = editPageOf($product);
+
+    saveProductForm($product, [
+        'unit_price_target' => $page->inertiaProps('alert.suggestion.unitTarget'),
+        'kept_suggestion' => $page->inertiaProps('alert.suggestion.sealed'),
+    ], $page)->assertSessionHasNoErrors();
+}
+
 it('suggests an alert as a choice in the price list while the product has no price per kilo target', function (): void {
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => editSuggestionProduct($user)])
-        ->assertSeeHtml('data-test="unit-target-suggestion"')
-        ->assertSeeHtml('suggestedUnit: 3.2,')
-        ->assertSeeHtml('wire:click="useSuggestion"')
-        ->assertSeeInOrder(['Suggested alert', '20% under normal', 'Pet food often goes about 20% off.', 'The normal price is €4.00 /kg.'])
-        ->assertDontSeeHtml('wire:init="askJev"');
+    expect(editPageOf(editSuggestionProduct($user))->inertiaProps('alert.suggestion'))->toMatchArray([
+        'checking' => false,
+        'unitTarget' => '3.2',
+        'depth' => 20,
+        'insight' => 'Pet food often goes about 20% off.',
+        'detail' => 'The normal price is €4.00 /kg.',
+    ]);
 
     Http::assertNothingSent();
 });
@@ -54,23 +71,15 @@ it('leaves the suggestion out once the product has a price per kilo target', fun
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => editSuggestionProduct($user, unitTarget: '3.5000')])
-        ->assertDontSeeHtml('data-test="unit-target-suggestion"');
+    expect(editPageOf(editSuggestionProduct($user, unitTarget: '3.5000'))->inertiaProps('alert.suggestion'))->toBeNull();
 });
 
-it('fills in the suggestion without saving it, and saves it on Save', function (): void {
+it('saves the suggestion the person used', function (): void {
     $user = User::factory()->create();
     $product = editSuggestionProduct($user);
     $this->actingAs($user);
 
-    $form = livewire(EditProduct::class, ['product' => $product])
-        ->call('useSuggestion')
-        ->assertSet('unitPriceTarget', '3.2')
-        ->assertSet('status', 'Alert set to 3.2. Save changes to keep it.');
-
-    expect($product->refresh()->unit_price_target)->toBeNull();
-
-    $form->call('save')->assertHasNoErrors();
+    saveWithSuggestion($product);
 
     expect((string) $product->refresh()->unit_price_target)->toBe('3.2000')
         ->and($product->unit_price_notified)->toBeNull();
@@ -82,10 +91,7 @@ it('marks a kept suggestion the price already meets as notified, as the wizard d
     $product = editSuggestionProduct($user, now: '3.00');
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->call('useSuggestion')
-        ->call('save')
-        ->assertHasNoErrors();
+    saveWithSuggestion($product);
 
     expect($product->refresh()->unit_price_notified)->not->toBeNull();
 });
@@ -95,14 +101,14 @@ it('asks Jev on Pro with AI help on, and suggests its band', function (): void {
     subscribeUser($user);
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => editSuggestionProduct($user)])
-        ->assertSeeHtml('data-test="unit-target-suggestion-checking"')
-        ->assertSeeHtml('wire:init="askJev"')
-        ->assertSeeHtml('suggestedUnit: null,')
-        ->call('askJev')
-        ->assertDontSeeHtml('data-test="unit-target-suggestion-checking"')
-        ->assertSeeHtml('suggestedUnit: 2,')
-        ->assertSee('Products like this often go 50% off.');
+    $product = editSuggestionProduct($user);
+
+    expect(editPageOf($product)->inertiaProps('alert.suggestion.checking'))->toBeTrue();
+    $this->postJson(route('app.products.alert-suggestion', $product))
+        ->assertOk()
+        ->assertJsonPath('checking', false)
+        ->assertJsonPath('unitTarget', '2')
+        ->assertJsonPath('insight', 'Products like this often go 50% off.');
 
     Http::assertSentCount(1);
 });
@@ -118,10 +124,10 @@ it('shows the suggestion rather than a checking card when a shop changed while J
         return Http::response(['answers' => [TypeSafeClient::PROMOTION_DEPTH_QUESTION => ['probabilities' => [PromotionDepthBand::HalfOrMore->value => 0.9]]]]);
     }]);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->call('askJev')
-        ->assertDontSeeHtml('data-test="alert-suggestion-checking"')
-        ->assertSee('Pet food often goes about 20% off.');
+    $this->postJson(route('app.products.alert-suggestion', $product))
+        ->assertOk()
+        ->assertJsonPath('checking', false)
+        ->assertJsonPath('unitTarget', '3.2');
 });
 
 it('shows the suggestion rather than a checking card when a shop changed during a failed request', function (): void {
@@ -135,24 +141,24 @@ it('shows the suggestion rather than a checking card when a shop changed during 
         return Http::response([], 500);
     }]);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->call('askJev')
-        ->assertDontSeeHtml('data-test="alert-suggestion-checking"')
-        ->assertSee('Pet food often goes about 20% off.');
+    $this->postJson(route('app.products.alert-suggestion', $product))
+        ->assertOk()
+        ->assertJsonPath('checking', false)
+        ->assertJsonPath('unitTarget', '3.2');
 });
 
 it('offers shop checks under the suggestion to Pro with them off, and Pro itself to a free account', function (): void {
     $pro = User::factory()->create(['shop_checks' => false]);
     subscribeUser($pro);
     $this->actingAs($pro);
-    livewire(EditProduct::class, ['product' => editSuggestionProduct($pro)])
-        ->assertSeeHtml('data-place="alert"')
-        ->assertDontSeeHtml('data-test="pro-teaser"');
+    $page = editPageOf(editSuggestionProduct($pro));
+    expect($page->inertiaProps('alert.aiPrompt'))->toBeArray()
+        ->and($page->inertiaProps('alert.proTeaser'))->toBeFalse();
 
     app()->forgetScopedInstances();
     $free = User::factory()->create();
     $this->actingAs($free);
-    livewire(EditProduct::class, ['product' => editSuggestionProduct($free)])
-        ->assertSeeHtml('data-test="pro-teaser"')
-        ->assertDontSeeHtml('data-place="alert"');
+    $page = editPageOf(editSuggestionProduct($free));
+    expect($page->inertiaProps('alert.aiPrompt'))->toBeNull()
+        ->and($page->inertiaProps('alert.proTeaser'))->toBeTrue();
 });

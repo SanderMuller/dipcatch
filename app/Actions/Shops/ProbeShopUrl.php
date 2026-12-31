@@ -28,11 +28,10 @@ use App\Support\UrlNormalizer;
 use InvalidArgumentException;
 
 /**
- * Sync probe used by the Add-Shop and Create-Product-From-URL Livewire
- * forms: normalize → dedupe → address refusal → API read (spends the
+ * Sync probe used by the forms that add a shop and that make a product from
+ * a link: normalize → dedupe → address refusal → API read (spends the
  * budget) → dataset (free) → budget → fetch → resolve adapter → currency
- * check. Never persists; the Livewire component does
- * that after Confirm. With a null product (create mode) the per-product
+ * check. Never persists; a second request does that after Confirm. With a null product (create mode) the per-product
  * dedupe and currency-mismatch checks are skipped — the probed currency
  * defines the product currency.
  */

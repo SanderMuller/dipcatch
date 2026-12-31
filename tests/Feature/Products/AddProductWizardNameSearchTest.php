@@ -1,7 +1,6 @@
 <?php declare(strict_types=1);
 
 use App\Billing\Entitlements;
-use App\Livewire\Products\AddProductWizard;
 use App\Models\CheckjebonChain;
 use App\Models\Product;
 use App\Models\Shop;
@@ -9,7 +8,6 @@ use App\Models\User;
 use App\Models\WebSearch;
 use App\Services\BolApi\BolCatalogClient;
 use App\Services\ProductSearch\NameSearchVerdict;
-use App\Services\ProductSearch\WebNameSearchStatus;
 use App\Services\ShopDiscovery\SerperProvider;
 use App\Services\TypeSafe\NameSearchQuestion;
 use App\Services\TypeSafe\TypeSafeClient;
@@ -19,8 +17,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
-use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
-use Livewire\Livewire;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 beforeEach(function (): void {
     Cache::flush();
@@ -62,18 +60,62 @@ function nameSearchOutboundCalls(): int
         || str_contains($request->url(), 'bol.com')));
 }
 
+/**
+ * What is typed in the wizard's one input, looked up.
+ *
+ * @return TestResponse<Response>
+ */
+function lookUpName(string $typed): TestResponse
+{
+    return test()->postJson(route('app.name-search'), ['query' => $typed]);
+}
+
+/**
+ * "Search the web" under what {@see lookUpName()}, or an earlier web search, gave.
+ *
+ * @param  TestResponse<Response>  $before
+ * @return TestResponse<Response>
+ */
+function searchTheWebAfter(TestResponse $before): TestResponse
+{
+    return test()->postJson(route('app.name-search.web'), ['ticket' => $before->json('web.ticket') ?? $before->json('ticket')]);
+}
+
+function useUpWebSearches(User $user): void
+{
+    for ($i = 0; $i < Entitlements::for($user)->webSearchesPerDay(); $i++) {
+        RateLimiter::increment("name-search:web:{$user->id}:" . now('UTC')->toDateString(), 86_400);
+    }
+}
+
+function signInToNameSearch(): User
+{
+    $user = User::factory()->create();
+    test()->actingAs($user);
+
+    return $user;
+}
+
+/** The ticket of a name search another account did. */
+function lookUpNameAsSomeoneElse(): string
+{
+    signInToNameSearch();
+    $ticket = lookUpName('demo pindakaas 650 g')->json('web.ticket');
+
+    return is_string($ticket) ? $ticket : '';
+}
+
 describe('a link', function (): void {
-    test('is probed, whatever its case, spacing or trailing words', function (string $typed): void {
+    test('is recognised, whatever its case, spacing or trailing words, and opens its preview', function (string $typed): void {
         Http::fake(nameSearchShopPage());
-        $this->actingAs(User::factory()->create());
+        signInToNameSearch();
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', $typed)
-            ->call('lookUp')
-            ->assertSet('state', 'preview')
-            ->assertSet('title', 'Demo Pindakaas 650 g')
-            ->assertSet('nameResults', null);
+        $link = lookUpName($typed)->assertOk()->assertJsonMissingPath('rows')->json('link');
 
+        expect($link)->toBeString();
+        probeShop(is_string($link) ? $link : '')
+            ->assertJsonPath('state', 'preview')
+            ->assertJsonPath('preview.title', 'Demo Pindakaas 650 g');
         expect(nameSearchOutboundCalls())->toBe(0);
     })->with([
         'uppercase scheme' => 'HTTPS://shop.example.com/p/1',
@@ -82,61 +124,37 @@ describe('a link', function (): void {
         'no scheme' => 'shop.example.com/p/1',
     ]);
 
-    test('is probed when longer than a name may be', function (): void {
+    test('may be longer than a name', function (): void {
         $url = 'https://shop.example.com/p/' . str_repeat('a', 250);
         Http::fake(nameSearchShopPage($url));
-        $this->actingAs(User::factory()->create());
+        signInToNameSearch();
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', $url)
-            ->call('lookUp')
-            ->assertHasNoErrors()
-            ->assertSet('state', 'preview');
+        lookUpName($url)->assertOk()->assertJsonPath('link', $url);
+        probeShop($url)->assertJsonPath('state', 'preview');
     });
 
-    test('that is malformed gets the probe error, not a name search', function (): void {
+    test('that is malformed gets the error of the shop check, not a name search', function (): void {
         Http::fake();
-        $this->actingAs(User::factory()->create());
+        signInToNameSearch();
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'https://')
-            ->call('lookUp')
-            ->assertSet('state', 'error')
-            ->assertSet('nameResults', null);
+        $link = lookUpName('https://')->assertOk()->json('link');
+        expect($link)->toBeString();
+        probeShop(is_string($link) ? $link : '')->assertJsonPath('state', 'error');
 
         Http::assertNothingSent();
-    });
-
-    test('clears the results of an earlier name search', function (): void {
-        Http::fake(nameSearchShopPage());
-        seedRow('ah', 'Demo pindakaas', '650 g');
-        $this->actingAs(User::factory()->create());
-
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas')
-            ->call('lookUp')
-            ->assertSet('nameResults.items.0.title', 'Demo pindakaas')
-            ->set('query', 'https://shop.example.com/p/1')
-            ->call('lookUp')
-            ->assertSet('nameResults', null)
-            ->assertSet('searchedQuery', '');
     });
 });
 
 describe('a name', function (): void {
     test('that is too short or too long gets a field error and searches nothing', function (string $typed): void {
         Http::fake();
-        $this->actingAs(User::factory()->create());
+        signInToNameSearch();
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', $typed)
-            ->call('lookUp')
-            ->assertHasErrors('query')
-            ->assertSet('nameResults', null)
-            ->assertSet('state', 'idle');
+        lookUpName($typed)->assertJsonValidationErrors('query');
 
         Http::assertNothingSent();
     })->with([
+        'nothing' => '',
         'two characters' => 'ab',
         'two characters with spaces' => '  ab  ',
         'only search operators' => 'site:ah.nl',
@@ -151,39 +169,28 @@ describe('a name', function (): void {
             bolProductJson('8710400000017', 'Demo Melk halfvol 1 l', '9300000000001', 1.29),
         ]])]);
         seedRow('ah', 'AH Halfvolle melk', '1 l', '1.19');
-        $this->actingAs(User::factory()->create());
+        signInToNameSearch();
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'melk site:ah.nl')
-            ->call('lookUp')
-            ->assertHasNoErrors()
-            ->assertSet('searchedQuery', 'melk site:ah.nl')
-            ->assertSet('nameResults.items.0.title', 'AH Halfvolle melk')
-            ->assertSet('nameResults.items.1.title', 'Demo Melk halfvol 1 l')
-            ->assertSet('status', '2 products found.')
-            ->assertSee('Results for “melk site:ah.nl”')
-            ->assertSee('€1.19')
-            ->assertSeeHtml('wire:click="pickResult(1)"');
+        lookUpName('melk site:ah.nl')
+            ->assertOk()
+            ->assertJsonPath('link', null)
+            ->assertJsonPath('text', 'melk site:ah.nl')
+            ->assertJsonPath('rows.0.title', 'AH Halfvolle melk')
+            ->assertJsonPath('rows.0.price', '€1.19')
+            ->assertJsonPath('rows.1.title', 'Demo Melk halfvol 1 l')
+            ->assertJsonPath('announcement', '2 products found.');
 
         Http::assertSent(static fn (Request $request): bool => str_contains($request->url(), '/products/search') && $request['search-term'] === 'melk');
     });
 
-    test('with nothing found offers the web search and the form filled with the name', function (): void {
-        $this->actingAs(User::factory()->create());
+    test('with nothing found offers the web search', function (): void {
+        signInToNameSearch();
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'Demo Pindakaas 650 g')
-            ->call('lookUp')
-            ->assertSet('nameResults.items', [])
-            ->assertSet('status', 'Nothing found for this name.')
-            ->assertSeeHtml('data-test="name-results-empty"')
-            ->assertSeeHtml('data-test="search-the-web"')
-            ->assertSee('copy the link from the address bar, and paste it in the field above.')
-            ->assertDontSee('Not listed? Add it by hand')
-            ->assertDontSeeHtml('data-test="assistant-hint"')
-            ->call('switchMode', 'manual')
-            ->assertSet('mode', 'manual')
-            ->assertSet('manualTitle', 'Demo Pindakaas 650 g');
+        lookUpName('Demo Pindakaas 650 g')
+            ->assertJsonPath('rows', [])
+            ->assertJsonPath('announcement', 'Nothing found for this name.')
+            ->assertJsonPath('web.offered', true)
+            ->assertJsonPath('web.block', null);
     });
 
     test('asks for the page photo only for a supermarket row without a known one', function (): void {
@@ -191,130 +198,78 @@ describe('a name', function (): void {
         seedRow('ah', 'Demo pindakaas', '650 g', link: 'wi1/demo-pindakaas');
         seedRow('jumbo', 'Demo pindakaas crunchy', '650 g', link: 'demo-pindakaas-crunchy-1ZK');
         Shop::factory()->create(['url' => 'https://www.jumbo.com/producten/demo-pindakaas-crunchy-1ZK', 'image_url' => 'https://static.jumbo.test/crunchy.png']);
-        $this->actingAs(User::factory()->create());
+        signInToNameSearch();
 
-        $html = Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas')
-            ->call('lookUp')
-            ->html();
-
-        expect(substr_count($html, 'data-test="name-result-fetched-photo"'))->toBe(1)
-            ->and($html)->toContain(e(URL::signedRoute('app.name-search.photo', ['url' => 'https://www.ah.nl/producten/product/wi1/demo-pindakaas'])))
-            ->and($html)->toContain('https://static.jumbo.test/crunchy.png');
+        lookUpName('demo pindakaas')
+            ->assertJsonCount(2, 'rows')
+            ->assertJsonPath('rows.0.title', 'Demo pindakaas')
+            ->assertJsonPath('rows.0.photo', null)
+            ->assertJsonPath('rows.0.fetchedPhoto', URL::signedRoute('app.name-search.photo', ['url' => 'https://www.ah.nl/producten/product/wi1/demo-pindakaas']))
+            ->assertJsonPath('rows.1.title', 'Demo pindakaas crunchy')
+            ->assertJsonPath('rows.1.photo', 'https://static.jumbo.test/crunchy.png')
+            ->assertJsonPath('rows.1.fetchedPhoto', null);
     });
 
-    test('keeps the hand form empty when nothing was searched', function (): void {
-        $this->actingAs(User::factory()->create());
-
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'typed but not searched')
-            ->call('switchMode', 'manual')
-            ->assertSet('manualTitle', '');
-    });
-
-    test('over the per-minute limit says so and keeps the earlier results', function (): void {
+    test('over the per-minute limit says so', function (): void {
         Http::fake();
-        $user = User::factory()->create();
-        $this->actingAs($user);
+        $user = signInToNameSearch();
         seedRow('ah', 'Demo pindakaas', '650 g');
-
-        $wizard = Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas')
-            ->call('lookUp');
 
         for ($i = 0; $i < 20; $i++) {
             RateLimiter::increment("name-search:local:{$user->id}");
         }
 
-        $wizard->set('query', 'demo hagelslag')
-            ->call('lookUp')
-            ->assertHasErrors('query')
-            ->assertSee('Too many searches. Wait a minute and try again.')
-            ->assertSet('searchedQuery', 'demo pindakaas');
+        lookUpName('demo pindakaas')->assertJsonValidationErrors(['query' => 'Too many searches. Wait a minute and try again.']);
     });
-
-    test('keeps its results locked', function (): void {
-        $this->actingAs(User::factory()->create());
-
-        Livewire::test(AddProductWizard::class)
-            ->set('nameResults', ['items' => [], 'bolFailed' => false, 'fullMatch' => false, 'throttled' => false]);
-    })->throws(CannotUpdateLockedPropertyException::class);
-
-    test('keeps the web search state locked', function (string $property, mixed $value): void {
-        $this->actingAs(User::factory()->create());
-
-        Livewire::test(AddProductWizard::class)
-            ->set($property, $value);
-    })->throws(CannotUpdateLockedPropertyException::class)->with([
-        'gate verdict' => ['webVerdict', 'specific'],
-        'searched text' => ['searchedQuery', 'demo pindakaas'],
-        'stored search' => ['webStored', true],
-        'spent cap' => ['webCapSpent', true],
-        'web status' => ['webStatus', 'found'],
-        'web results' => ['webResults', [['source' => 'web', 'title' => 'Demo', 'shopLabel' => 'shop.example.com', 'host' => 'shop.example.com', 'url' => 'https://shop.example.com/p/1', 'ean' => null, 'price' => null, 'packSize' => null, 'photoUrl' => null, 'snippet' => null]]],
-    ]);
 
     test('with a slash and a dot in it is searched as a name, not probed as a link', function (): void {
         Http::fake();
-        $this->actingAs(User::factory()->create());
+        signInToNameSearch();
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', '1.5/2 liter melk')
-            ->call('lookUp')
-            ->assertHasNoErrors()
-            ->assertSet('searchedQuery', '1.5/2 liter melk')
-            ->assertNotSet('nameResults', null)
-            ->assertSet('state', 'idle')
-            ->assertSet('url', '');
+        lookUpName('1.5/2 liter melk')->assertOk()->assertJsonPath('link', null)->assertJsonPath('text', '1.5/2 liter melk');
 
         Http::assertNothingSent();
     });
 
-    test('shows the bol.com note when bol.com fails, with the catalogue results', function (): void {
+    test('tells that bol.com failed, with the catalogue results', function (): void {
         config()->set('services.bol.api.client_id', 'client-id');
         config()->set('services.bol.api.client_secret', 'client-secret');
         CheckjebonChain::query()->create(['chain' => 'bol', 'label' => 'bol.com', 'base_url' => 'https://www.bol.com/nl/nl/p/', 'refreshed_at' => now()]);
         fakeBolApi([BolCatalogClient::BASE_URL . '/products/search*' => Http::response(['message' => 'Too many requests'], 429)]);
         seedRow('ah', 'Demo pindakaas', '650 g');
-        $this->actingAs(User::factory()->create());
+        signInToNameSearch();
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas')
-            ->call('lookUp')
-            ->assertSet('nameResults.bolFailed', true)
-            ->assertSet('nameResults.items.0.title', 'Demo pindakaas')
-            ->assertSeeHtml('data-test="name-results-bol-failed"')
-            ->assertSee('bol.com did not answer. Try again in a moment.');
+        lookUpName('demo pindakaas')
+            ->assertJsonPath('bolFailed', true)
+            ->assertJsonPath('rows.0.title', 'Demo pindakaas');
     });
 });
 
 describe('the web search', function (): void {
-    test('stays off for text edited since the search, without searching', function (): void {
+    test('takes only a ticket of this account\'s own search', function (Closure $ticket): void {
         Http::fake();
-        $this->actingAs(User::factory()->create());
+        $theirs = lookUpNameAsSomeoneElse();
+        signInToNameSearch();
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas 650 g')
-            ->call('lookUp')
-            ->set('query', 'demo hagelslag 400 g')
-            ->call('searchTheWeb')
-            ->assertSet('webStatus', null)
-            ->assertSeeHtml('wire:click="searchTheWeb" disabled="disabled"');
+        $this->postJson(route('app.name-search.web'), ['ticket' => $ticket($theirs)])->assertJsonValidationErrors('ticket');
 
         Http::assertNothingSent();
-    });
+    })->with([
+        'missing' => [fn (string $theirs): string => ''],
+        'made up' => [fn (string $theirs): string => 'demo pindakaas 650 g'],
+        'another account\'s' => [fn (string $theirs): string => $theirs],
+        'changed' => [fn (string $theirs): string => strrev($theirs)],
+    ]);
 
-    test('shows the gate hint and stays off for a vague name', function (): void {
+    test('shows the gate hint for a vague name, without searching', function (): void {
         Http::fake();
-        $this->actingAs(User::factory()->create());
+        signInToNameSearch();
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'melk')
-            ->call('lookUp')
-            ->call('searchTheWeb')
-            ->assertSet('webVerdict', NameSearchVerdict::TooVague)
-            ->assertSee('Add the brand or the size, and search again.')
-            ->assertSeeHtml('wire:click="searchTheWeb" disabled="disabled"');
+        searchTheWebAfter(lookUpName('melk'))
+            ->assertOk()
+            ->assertJsonPath('found', false)
+            ->assertJsonPath('block', NameSearchVerdict::TooVague->hint())
+            ->assertJsonPath('announcement', 'Add the brand or the size, and search again.');
 
         Http::assertNothingSent();
     });
@@ -332,15 +287,11 @@ describe('the web search', function (): void {
         ]);
         $this->actingAs($user->refresh());
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas 650 g')
-            ->call('lookUp')
-            ->call('searchTheWeb')
-            ->assertSet('webStatus', WebNameSearchStatus::Failed)
-            ->assertSet('webVerdict', NameSearchVerdict::Specific)
-            ->assertSee('The web search failed. Try again, or paste a link.')
-            ->call('searchTheWeb')
-            ->assertSet('webStatus', WebNameSearchStatus::Failed);
+        $first = searchTheWebAfter(lookUpName('demo pindakaas 650 g'))
+            ->assertJsonPath('found', false)
+            ->assertJsonPath('block', null)
+            ->assertJsonPath('note', 'The web search failed. Try again, or paste a link.');
+        searchTheWebAfter($first)->assertJsonPath('found', false);
 
         expect(Http::recorded(static fn (Request $request): bool => $request->url() === TypeSafeClient::ENDPOINT))->toHaveCount(1)
             ->and(Http::recorded(static fn (Request $request): bool => $request->url() === SerperProvider::ENDPOINT))->toHaveCount(2);
@@ -348,41 +299,41 @@ describe('the web search', function (): void {
 
     test('is off with the budget text once today’s searches are used', function (): void {
         Http::fake();
-        $user = User::factory()->create();
-        $this->actingAs($user);
+        useUpWebSearches(signInToNameSearch());
 
-        for ($i = 0; $i < Entitlements::for($user)->webSearchesPerDay(); $i++) {
-            RateLimiter::increment("name-search:web:{$user->id}:" . now('UTC')->toDateString(), 86_400);
-        }
+        $results = lookUpName('demo pindakaas 650 g')
+            ->assertJsonPath('web.offered', true)
+            ->assertJsonPath('web.block', 'You have used today’s web searches. Paste a link, or try again tomorrow.');
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas 650 g')
-            ->call('lookUp')
-            ->assertSet('webCapSpent', true)
-            ->assertSee('You have used today’s web searches. Paste a link, or try again tomorrow.')
-            ->assertSeeHtml('wire:click="searchTheWeb" disabled="disabled"');
+        // The button is off, and the endpoint refuses as well.
+        searchTheWebAfter($results)->assertJsonPath('found', false);
+        Http::assertNothingSent();
+    });
+
+    test('is off with the budget text when the cap was spent since the lookup', function (): void {
+        Http::fake();
+        $user = signInToNameSearch();
+        $results = lookUpName('demo pindakaas 650 g')->assertJsonPath('web.block', null);
+        useUpWebSearches($user);
+
+        searchTheWebAfter($results)
+            ->assertJsonPath('found', false)
+            ->assertJsonPath('block', 'You have used today’s web searches. Paste a link, or try again tomorrow.');
+
+        Http::assertNothingSent();
     });
 
     test('stays on at the budget for a text searched before, and lists it free', function (): void {
         Http::fake();
-        $user = User::factory()->create();
-        $this->actingAs($user);
+        $user = signInToNameSearch();
         storedNameSearch('demo pindakaas 650 g');
+        useUpWebSearches($user);
 
-        for ($i = 0; $i < Entitlements::for($user)->webSearchesPerDay(); $i++) {
-            RateLimiter::increment("name-search:web:{$user->id}:" . now('UTC')->toDateString(), 86_400);
-        }
-
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas 650 g')
-            ->call('lookUp')
-            ->assertSet('webStored', true)
-            ->assertDontSeeHtml('wire:click="searchTheWeb" disabled="disabled"')
-            ->call('searchTheWeb')
-            ->assertSet('webStatus', WebNameSearchStatus::Found)
-            ->assertSet('webResults.0.url', 'https://shop.example.com/p/1')
-            ->assertSee('From the web')
-            ->assertDontSeeHtml('data-test="search-the-web"');
+        $results = lookUpName('demo pindakaas 650 g')->assertJsonPath('web.block', null);
+        searchTheWebAfter($results)
+            ->assertJsonPath('found', true)
+            ->assertJsonPath('rows.0.url', 'https://shop.example.com/p/1')
+            ->assertJsonPath('announcement', 'The web search found one result.');
 
         Http::assertNothingSent();
     });
@@ -390,15 +341,9 @@ describe('the web search', function (): void {
     test('is not offered while web search is switched off', function (): void {
         Http::fake();
         config()->set('dipcatch.web_discovery.enabled', false);
-        $this->actingAs(User::factory()->create());
+        signInToNameSearch();
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas 650 g')
-            ->call('lookUp')
-            ->assertSet('webSearchOff', true)
-            ->assertDontSeeHtml('data-test="search-the-web"')
-            ->assertSee('Nothing found in the supermarkets or at bol.com. Paste the product’s link instead.')
-            ->assertDontSee('Search the web, or paste the product’s link.');
+        lookUpName('demo pindakaas 650 g')->assertJsonPath('web.offered', false);
 
         Http::assertNothingSent();
     });
@@ -406,16 +351,11 @@ describe('the web search', function (): void {
     test('still lists a text searched before while web search is switched off', function (): void {
         Http::fake();
         config()->set('dipcatch.web_discovery.enabled', false);
-        $this->actingAs(User::factory()->create());
+        signInToNameSearch();
         storedNameSearch('demo pindakaas 650 g');
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas 650 g')
-            ->call('lookUp')
-            ->assertSeeHtml('data-test="search-the-web"')
-            ->call('searchTheWeb')
-            ->assertSet('webStatus', WebNameSearchStatus::Found)
-            ->assertSet('webResults.0.url', 'https://shop.example.com/p/1');
+        $results = lookUpName('demo pindakaas 650 g')->assertJsonPath('web.offered', true);
+        searchTheWebAfter($results)->assertJsonPath('found', true)->assertJsonPath('rows.0.url', 'https://shop.example.com/p/1');
 
         Http::assertNothingSent();
     });
@@ -423,165 +363,35 @@ describe('the web search', function (): void {
     test('is off with the budget text for a plan with no web searches a day', function (): void {
         Http::fake();
         config()->set('plans.free.web_searches_per_day', 0);
-        $this->actingAs(User::factory()->create());
+        signInToNameSearch();
 
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas 650 g')
-            ->call('lookUp')
-            ->assertSet('webCapSpent', true)
-            ->assertSee('You have used today’s web searches. Paste a link, or try again tomorrow.')
-            ->assertSeeHtml('wire:click="searchTheWeb" disabled="disabled"');
+        lookUpName('demo pindakaas 650 g')->assertJsonPath('web.block', 'You have used today’s web searches. Paste a link, or try again tomorrow.');
 
         Http::assertNothingSent();
     });
 
-    test('moves focus to the web results when found, and back to the results heading when blocked', function (string $typed, WebNameSearchStatus $status, string $focused, string $notFocused): void {
+    test('judges a new text on its own, not on the verdict of the one before', function (): void {
         Http::fake();
-        $this->actingAs(User::factory()->create());
+        signInToNameSearch();
         storedNameSearch('demo pindakaas 650 g');
 
-        $wizard = Livewire::test(AddProductWizard::class)
-            ->set('query', $typed)
-            ->call('lookUp')
-            ->call('searchTheWeb')
-            ->assertSet('webStatus', $status)
-            ->assertJs('document.getElementById(' . json_encode($focused) . ')?.focus()');
+        expect(searchTheWebAfter(lookUpName('melk'))->json('block'))->not->toBeNull();
 
-        $scripts = $wizard->effects['xjs'] ?? [];
-
-        expect($scripts)->toBeArray()
-            ->and(array_column(is_array($scripts) ? $scripts : [], 'expression'))->not->toContain('document.getElementById(' . json_encode($notFocused) . ')?.focus()');
-    })->with([
-        'found' => ['demo pindakaas 650 g', WebNameSearchStatus::Found, 'web-results-heading', 'name-results-heading'],
-        'too vague' => ['melk', WebNameSearchStatus::TooVague, 'name-results-heading', 'web-results-heading'],
-    ]);
-});
-
-describe('a pick', function (): void {
-    test('probes the listed link and keeps the typed name', function (): void {
-        Http::fake(nameSearchShopPage());
-        $user = User::factory()->create();
-        $this->actingAs($user);
-        storedNameSearch('demo pindakaas 650 g');
-        $tracked = Product::factory()->for($user)->create(['title' => 'Pindakaas']);
-        Shop::factory()->for($tracked)->create(['url' => 'https://shop.example.com/p/1', 'url_hash' => UrlNormalizer::hash('https://shop.example.com/p/1')]);
-
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas 650 g')
-            ->call('lookUp')
-            ->call('searchTheWeb')
-            ->call('pickResult', 0)
-            ->assertSet('url', 'https://shop.example.com/p/1')
-            ->assertSet('state', 'preview')
-            ->assertSet('query', 'demo pindakaas 650 g')
-            ->assertSet('existingTrackedProduct.title', 'Pindakaas');
-    });
-
-    test('that the page refuses keeps the results listed', function (): void {
-        Http::fake(nameSearchShopPage(status: 500));
-        $this->actingAs(User::factory()->create());
-        storedNameSearch('demo pindakaas 650 g');
-
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas 650 g')
-            ->call('lookUp')
-            ->call('searchTheWeb')
-            ->call('pickResult', 0)
-            ->assertSet('state', 'error')
-            ->assertSee('We could not open that page')
-            ->assertSeeHtml('data-test="name-result"');
-    });
-
-    test('of a web row below catalogue rows probes the web link', function (): void {
-        Http::fake(nameSearchShopPage());
-        seedRow('ah', 'Demo pindakaas', '650 g');
-        storedNameSearch('demo pindakaas 650 g');
-        $this->actingAs(User::factory()->create());
-
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas 650 g')
-            ->call('lookUp')
-            ->assertCount('nameResults.items', 1)
-            ->call('searchTheWeb')
-            ->assertSet('webStatus', WebNameSearchStatus::Found)
-            ->call('pickResult', 1)
-            ->assertSet('url', 'https://shop.example.com/p/1')
-            ->assertSet('state', 'preview')
-            ->assertSet('title', 'Demo Pindakaas 650 g');
-    });
-
-    test('after the input was edited without a new search probes the listed link', function (): void {
-        Http::fake(nameSearchShopPage());
-        storedNameSearch('demo pindakaas 650 g');
-        $this->actingAs(User::factory()->create());
-
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas 650 g')
-            ->call('lookUp')
-            ->call('searchTheWeb')
-            ->set('query', 'https://other.example.com/p/9')
-            ->call('pickResult', 0)
-            ->assertSet('url', 'https://shop.example.com/p/1')
-            ->assertSet('state', 'preview');
-    });
-
-    test('moves focus to the probe error and says so when the page fails, and to the step heading when it opens', function (int $pageStatus, string $state, string $focused): void {
-        Http::fake(nameSearchShopPage(status: $pageStatus));
-        storedNameSearch('demo pindakaas 650 g');
-        $this->actingAs(User::factory()->create());
-
-        $wizard = Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas 650 g')
-            ->call('lookUp')
-            ->call('searchTheWeb')
-            ->call('pickResult', 0)
-            ->assertSet('state', $state)
-            ->assertJs('document.getElementById(' . json_encode($focused) . ')?.focus()');
-
-        if ($state === 'error') {
-            $wizard->assertSet('status', 'We could not open that page.');
-        }
-    })->with([
-        'page fails' => [500, 'error', 'wizard-probe-error'],
-        'page opens' => [200, 'preview', 'wizard-step-heading'],
-    ]);
-
-    test('with an index outside the list does nothing', function (): void {
-        Http::fake();
-        $this->actingAs(User::factory()->create());
-        seedRow('ah', 'Demo pindakaas', '650 g');
-
-        Livewire::test(AddProductWizard::class)
-            ->set('query', 'demo pindakaas')
-            ->call('lookUp')
-            ->call('pickResult', 5)
-            ->call('pickResult', -1)
-            ->assertSet('url', '')
-            ->assertSet('state', 'idle');
-
-        Http::assertNothingSent();
+        searchTheWebAfter(lookUpName('demo pindakaas 650 g')->assertJsonPath('web.block', null))->assertJsonPath('found', true);
+        lookUpName('demo hagelslag 400 g')->assertJsonPath('web.block', null)->assertJsonPath('rows', []);
     });
 });
 
-test('a new search replaces the results, the web results and the gate verdict', function (): void {
-    Http::fake();
-    $this->actingAs(User::factory()->create());
+test('a listed link opens the preview, with the product that already tracks it', function (): void {
+    Http::fake(nameSearchShopPage());
+    $user = signInToNameSearch();
     storedNameSearch('demo pindakaas 650 g');
+    $tracked = Product::factory()->for($user)->create(['title' => 'Pindakaas']);
+    Shop::factory()->for($tracked)->create(['url' => 'https://shop.example.com/p/1', 'url_hash' => UrlNormalizer::hash('https://shop.example.com/p/1')]);
 
-    Livewire::test(AddProductWizard::class)
-        ->set('query', 'melk')
-        ->call('lookUp')
-        ->call('searchTheWeb')
-        ->assertSet('webVerdict', NameSearchVerdict::TooVague)
-        ->set('query', 'demo pindakaas 650 g')
-        ->call('lookUp')
-        ->assertSet('webVerdict', null)
-        ->call('searchTheWeb')
-        ->assertSet('webStatus', WebNameSearchStatus::Found)
-        ->set('query', 'demo hagelslag 400 g')
-        ->call('lookUp')
-        ->assertSet('searchedQuery', 'demo hagelslag 400 g')
-        ->assertSet('webStatus', null)
-        ->assertSet('webResults', [])
-        ->assertDontSee('Add the brand or the size, and search again.');
+    $url = searchTheWebAfter(lookUpName('demo pindakaas 650 g'))->json('rows.0.url');
+
+    probeShop(is_string($url) ? $url : '')
+        ->assertJsonPath('state', 'preview')
+        ->assertJsonPath('preview.existingProduct.title', 'Pindakaas');
 });

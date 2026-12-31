@@ -76,6 +76,7 @@ test('lang/nl.json carries no key the marketing views no longer use', function (
         resource_path('views/privacy.blade.php'),
         resource_path('views/pricing.blade.php'),
         resource_path('views/components/plans/comparison.blade.php'),
+        app_path('Billing/PlanComparison.php'),
         resource_path('views/support.blade.php'),
         resource_path('views/terms.blade.php'),
         resource_path('views/partials/head.blade.php'),
@@ -90,18 +91,8 @@ test('lang/nl.json carries no key the marketing views no longer use', function (
         app_path('Support/PriceAlertApps.php'),
         resource_path('views/components/marketing-header/language.blade.php'),
         resource_path('views/components/shop-request-link.blade.php'),
-        // Auth views are not locale-switchable yet (no MarketingLocale
-        // middleware on the Fortify routes), but their strings go through
-        // __() and carry Dutch entries, so list them here or every one of
-        // those keys reads as an orphan.
-        resource_path('views/livewire/auth/confirm-password.blade.php'),
-        resource_path('views/livewire/auth/forgot-password.blade.php'),
-        resource_path('views/livewire/auth/login.blade.php'),
-        resource_path('views/livewire/auth/register.blade.php'),
-        resource_path('views/livewire/auth/reset-password.blade.php'),
-        resource_path('views/livewire/auth/two-factor-challenge.blade.php'),
-        resource_path('views/livewire/auth/verify-email.blade.php'),
-        resource_path('views/auth/invitation.blade.php'),
+        // The search descriptions of the sign-in pages.
+        app_path('Http/Web/AuthPages.php'),
         resource_path('views/bot.blade.php'),
         // Error pages render outside the `web` group, so they are always
         // English. Their strings still go through __() and carry Dutch
@@ -121,8 +112,9 @@ test('lang/nl.json carries no key the marketing views no longer use', function (
         app_path('Support/ShopPages.php'),
         // Bundle price copy also appears on signed-in product pages.
         app_path('Support/BundlePriceLabel.php'),
-        resource_path('views/livewire/products/product-show.blade.php'),
-        resource_path('views/components/shop-deal.blade.php'),
+        app_path('Http/Web/DealPresenter.php'),
+        app_path('Enums/PriceVerdict.php'),
+        app_path('Support/ProductMarkdown.php'),
         // Mail subjects and bodies for "request a shop".
         app_path('Support/ShopRequestMail.php'),
         // Unit labels and words, used wherever a price per unit is shown.

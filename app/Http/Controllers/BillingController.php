@@ -9,8 +9,8 @@ use App\Billing\GooglePlay\PlayBillingLock;
 use App\Billing\Plan;
 use App\Billing\ProPrice;
 use App\Billing\StripeTax;
+use App\Http\Web\Toast;
 use App\Models\User;
-use Filament\Notifications\Notification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Cashier\Checkout;
@@ -195,23 +195,14 @@ final class BillingController extends Controller
 
     private function notice(string $message): RedirectResponse
     {
-        Notification::make()
-            ->info()
-            ->title('Almost there')
-            ->body($message)
-            ->send();
+        Toast::info($message, 'Almost there');
 
         return redirect('/app/billing');
     }
 
     private function failed(string $message): RedirectResponse
     {
-        Notification::make()
-            ->danger()
-            ->title('Billing unavailable')
-            ->body($message)
-            ->persistent()
-            ->send();
+        Toast::danger($message, 'Billing unavailable', persistent: true);
 
         return redirect('/app/billing');
     }

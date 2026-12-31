@@ -8,7 +8,6 @@ use App\Enums\AiFeature;
 use App\Enums\WebDiscoveryState;
 use App\Enums\WebFindingStatus;
 use App\Jobs\DiscoverWebShops;
-use App\Livewire\Settings\ProductFeatures;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -20,8 +19,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
-
-use function Pest\Livewire\livewire;
 
 beforeEach(function (): void {
     config()->set('services.serper.key', 'test-key');
@@ -258,17 +255,17 @@ it('searches at once when shop checks go on in Settings, once a day however ofte
     Shop::factory()->for($product)->create();
     $this->actingAs($user);
 
-    livewire(ProductFeatures::class)->set('shop_checks', true)->call('save');
-    livewire(ProductFeatures::class)->set('shop_checks', false)->call('save');
+    $this->patch(route('product-features.update'), ['shop_checks' => true, 'auto_categories' => false]);
+    $this->patch(route('product-features.update'), ['shop_checks' => false, 'auto_categories' => false]);
     $later = Product::factory()->for($user)->create(['currency' => 'EUR']);
     Shop::factory()->for($later)->create();
-    livewire(ProductFeatures::class)->set('shop_checks', true)->call('save');
+    $this->patch(route('product-features.update'), ['shop_checks' => true, 'auto_categories' => false]);
 
     Queue::assertPushed(DiscoverWebShops::class, 1);
 
     $this->travel(25)->hours();
-    livewire(ProductFeatures::class)->set('shop_checks', false)->call('save');
-    livewire(ProductFeatures::class)->set('shop_checks', true)->call('save');
+    $this->patch(route('product-features.update'), ['shop_checks' => false, 'auto_categories' => false]);
+    $this->patch(route('product-features.update'), ['shop_checks' => true, 'auto_categories' => false]);
 
     Queue::assertPushed(DiscoverWebShops::class, 2);
 });

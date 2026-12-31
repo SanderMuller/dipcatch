@@ -20,24 +20,4 @@ enum PriceVerdict: string
             self::High => __('High price'),
         };
     }
-
-    /** A Heroicon, so the label is told apart from the other badges without reading it. */
-    public function icon(): string
-    {
-        return match ($this) {
-            self::Good => 'arrow-trending-down',
-            self::Normal => 'equals',
-            self::High => 'arrow-trending-up',
-        };
-    }
-
-    /** The Flux badge colour. */
-    public function color(): string
-    {
-        return match ($this) {
-            self::Good => 'green',
-            self::Normal => 'zinc',
-            self::High => 'amber',
-        };
-    }
 }

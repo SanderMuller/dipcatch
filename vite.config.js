@@ -6,11 +6,13 @@ import {
     bunny
 } from 'laravel-vite-plugin/fonts';
 import tailwindcss from "@tailwindcss/vite";
+import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/passkeys.js', 'resources/css/filament/app/theme.css'],
+            input: ['resources/css/app.css', 'resources/js/marketing.ts', 'resources/js/app.tsx'],
             refresh: true,
             // Downloaded at build time and served by the app, so no page waits
             // for another host's stylesheet. Every page needs the Latin files,
@@ -28,7 +30,11 @@ export default defineConfig({
             ],
         }),
         tailwindcss(),
+        react(),
     ],
+    resolve: {
+        alias: { '@': fileURLToPath(new URL('./resources/js', import.meta.url)) },
+    },
     server: {
         cors: true,
         watch: {

@@ -32,11 +32,11 @@ You are **read-only**. Never modify files. Report findings and recommendations o
 
 ## Convention axis (DipCatch-specific)
 
-- `declare(strict_types=1)` on every PHP file (Pint enforces it); classes `final` unless the framework needs to extend them (Eloquent models, Livewire and Filament components are the normal exceptions); members `private` by default.
+- `declare(strict_types=1)` on every PHP file (Pint enforces it); classes `final` unless the framework needs to extend them (Eloquent models and Filament components are the normal exceptions); members `private` by default.
 - Space after `!`, braces on every control structure, one statement per line — Pint's `not_operator_with_successor_space` and the JS rules in `CLAUDE.md`.
-- String rules or `Rule::` instead of `FluentRule` builders. A FormRequest missing `HasFluentRules`; a Livewire component missing `HasFluentValidation`. Do not accept `->rule('some_string')` where a native FluentRule method exists.
+- String rules or `Rule::` instead of `FluentRule` builders. A FormRequest missing `HasFluentRules`; a Filament page that validates by itself without `HasFluentValidation`. Do not accept `->rule('some_string')` where a native FluentRule method exists.
 - Validation messages inline on the chain (`message:`) rather than a `messages()` array.
-- Business logic that belongs in `app/Actions`, extraction logic that belongs in `app/PriceAdapters`, and pure helpers that belong in `app/Support` — sitting in a controller, a Livewire component or a Filament resource instead.
+- Business logic that belongs in `app/Actions`, extraction logic that belongs in `app/PriceAdapters`, and pure helpers that belong in `app/Support` — sitting in a controller, a presenter in `app/Http/Web` or a Filament resource instead.
 - A fixed set of values carried as a raw string where `app/Enums` already has (or wants) a backed enum.
 - Migrations referencing app code, using `->after()`, or inserting a column mid-table. New columns append.
 - Comments that should have been a rename or an extract; docblocks duplicating type hints.
@@ -70,7 +70,7 @@ Scope this to *changed or new* types. Don't demand value objects for genuinely f
 - Dead code, unreachable branches, leftover debug (`dd`, `dump`, `ray`, `Log::debug` left in).
 - A long method that should be split; a block that should be a well-named private method.
 - **Adapter diffs (`app/PriceAdapters/**`)** — flag a change that re-implements a shared seam instead of reusing it: hand-rolled price parsing instead of `PriceNormalizer`, a private pack-size parser instead of `Support\PackSize`, a bespoke absolute-URL builder instead of `EntityUrl`, a new currency map instead of `Support\Iso4217`/`LocaleCurrency`. A new host adapter should extend the shared contract, not fork it.
-- **Livewire, Flux and Filament diffs** — for a non-trivial UI change, confirm the author **eye-verified** it in a real browser, per the `CLAUDE.md` eye-verify rule. Type-check and lint green is not evidence a toggle works.
+- **React, Blade and Filament diffs** — for a non-trivial UI change, confirm the author **eye-verified** it in a real browser, per the `CLAUDE.md` eye-verify rule. Type-check and lint green is not evidence a toggle works.
 
 ## Boundaries
 

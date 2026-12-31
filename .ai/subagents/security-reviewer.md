@@ -30,7 +30,7 @@ Ownership is the whole model. `app/Policies/ProductPolicy` and `ShopPolicy` comp
 - Every query that reaches a user-owned record starts from the authenticated user, not from an id in the request. An id taken from input and looked up globally is IDOR, even when a policy check follows — the existence of the record has already leaked through the difference between 403 and 404.
 - Route-model binding on a bare `{product}` resolves globally. Confirm the route or controller scopes it, or that the policy runs on every path including the not-found one.
 - `app/Mcp/Concerns/InteractsWithOwner` is the deliberate pattern for this: no MCP tool takes a user id, every query starts at the token's user, and another account's record answers exactly like one that never existed. A new tool or endpoint that departs from that is a finding.
-- Filament resources and Livewire components need the same scoping. A relation manager or a table query that forgets it exposes rows the page's own record does not own.
+- Filament resources and the controllers in `app/Http/Controllers/App` need the same scoping. A relation manager or a table query that forgets it exposes rows the page's own record does not own.
 
 ## Server-side request forgery (a first-class risk here)
 
@@ -47,7 +47,7 @@ DipCatch fetches pages at URLs a user typed. Treat every change under `app/Servi
 - **Passport / OAuth** guards the MCP surface. `routes/ai.php` applies `auth:api`, `scopes:mcp:use`, and `throttle:mcp`. `auth:api` proves who a token belongs to, **not** that it was issued for this purpose — the scope check is what does that. A route that drops `scopes:`, widens the scope, or grants `['*']` is Critical.
 - Confirm the OAuth endpoints behave on malformed input: a bad `client_id` or a malformed uuid answers 400 or 404, never a 500 that leaks internals. This has been a real finding in this repo before.
 - **Fortify** owns login, registration, password reset, email verification and two-factor. Check rate limiting on every auth endpoint a change adds or moves, and `password.confirm` on sensitive operations.
-- Token, secret and signing values must never be logged, returned in an error message, or serialised into a Livewire component's public state.
+- Token, secret and signing values must never be logged, returned in an error message, or sent as an Inertia prop, which anyone can read in the browser.
 - `app/Mcp/Support/DraftToken` gates the two-step confirm flow. A draft token that is guessable, not bound to the issuing user, or not expiring turns "confirm before storing" into a bypass.
 
 ## Billing and webhooks
@@ -67,7 +67,7 @@ DipCatch fetches pages at URLs a user typed. Treat every change under `app/Servi
 
 ### Authorization
 - [ ] Every user-owned query starts from the authenticated user, not from a request id
-- [ ] New routes, Livewire actions, Filament actions and MCP tools have an `authorize()` or a policy check
+- [ ] New routes, Filament actions and MCP tools have an `authorize()` or a policy check
 - [ ] A record belonging to another user answers as not-found, not as forbidden
 - [ ] Route-model binding is scoped, or the policy covers every path
 
