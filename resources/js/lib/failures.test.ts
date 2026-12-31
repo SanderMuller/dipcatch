@@ -16,9 +16,9 @@ function send(name: string, detail: object): boolean {
     return goesOn;
 }
 
-function start(change: Partial<Visit> = {}): Visit {
+function click(change: Partial<Visit> = {}): Visit {
     const visit = { id: 'v1', method: 'get', only: [], async: false, url: new URL('https://dipcatch.test/app/products/gone'), ...change };
-    send('start', { visit });
+    send('before', { visit });
 
     return visit;
 }
@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 test('a page that answers with an error opens, as a plain link would open it', () => {
-    start();
+    click();
     // `false`: Inertia does not show its own dialog.
     expect(send('httpException', { response: { status: 404 } })).toBe(false);
 
@@ -58,16 +58,18 @@ test.each<[string, Partial<Visit>]>([
     ['a refresh of a part of the page', { only: ['list'] }],
     ['a request behind the page', { async: true }],
 ])('%s that fails leaves the page open, with a message', (_case, visit) => {
-    start(visit);
+    click(visit);
     send('httpException', { response: { status: 500 } });
 
     expect(open).not.toHaveBeenCalled();
     expect(shown()).toEqual([{ heading: 'Could not complete that', text: 'Something went wrong. Reload the page to see where things stand.' }]);
 });
 
-test('a page that opened is not opened again for the failure after it', () => {
-    const visit = start();
-    send('finish', { visit });
+test.each<[string, (visit: Visit) => void]>([
+    ['a page that opened', (visit) => send('finish', { visit })],
+    ['a page that loaded before the click', (visit) => send('success', { visitId: visit.id })],
+])('%s is not opened again for the failure after it', (_case, done) => {
+    done(click());
     send('httpException', { response: { status: 500 } });
 
     expect(open).not.toHaveBeenCalled();
@@ -78,7 +80,7 @@ test.each([
     [419, 'Reload it to go on.'],
     [429, 'That was too often in a short time. Wait a minute and try again.'],
 ])('a change refused with %i says what to do', (status, text) => {
-    start({ method: 'post' });
+    click({ method: 'post' });
     send('httpException', { response: { status } });
     send('httpException', { response: { status } });
 

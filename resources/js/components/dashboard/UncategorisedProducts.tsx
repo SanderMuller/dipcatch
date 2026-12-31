@@ -69,7 +69,7 @@ function UncategorisedRow({ product, canSuggest, groups }: { product: Uncategori
             <div className="flex min-w-0 items-center gap-3">
                 <ProductThumb src={product.image} size="size-12" />
                 <div className="min-w-0 flex-1">
-                    <Link href={route('app.products.show', { product: id })} className="line-clamp-2 font-medium underline-offset-4 hover:underline">{title}</Link>
+                    <Link prefetch href={route('app.products.show', { product: id })} className="line-clamp-2 font-medium underline-offset-4 hover:underline">{title}</Link>
                 </div>
                 <Menu trigger={(
                     <MenuButton className={buttonClass({ size: 'sm', variant: 'ghost', className: iconButton }, true)} aria-label={`Options for ${title}`} data-test="uncategorised-more">

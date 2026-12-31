@@ -143,6 +143,28 @@ it('does not count a reload of a part of the page', function (): void {
     expect(PageView::query()->count())->toBe(0);
 });
 
+it('counts a page that loaded before the click once it is open', function (): void {
+    $this->actingAs(User::factory()->create());
+    $inertia = [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) resolve(HandleInertiaRequests::class)->version(request()),
+    ];
+
+    analyticsVisit(route('app.changelog'), [...$inertia, 'Purpose' => 'prefetch', 'Referer' => route('app.dashboard')])->assertOk();
+    expect(PageView::query()->count())->toBe(0);
+
+    $this->flushHeaders();
+    analyticsVisit(route('app.changelog'), [
+        ...$inertia,
+        'X-Inertia-Partial-Component' => 'changelog',
+        'X-Inertia-Partial-Data' => 'bell,shoppingMenu',
+        'X-Opened-Early-Page' => 'true',
+        'Referer' => route('app.changelog'),
+    ])->assertOk();
+
+    expect(analyticsOnlyPageView()->route_name)->toBe('app.changelog');
+});
+
 it('skips a browser prefetch', function (string $header, string $value): void {
     analyticsVisit('/pricing', [$header => $value])->assertOk();
 

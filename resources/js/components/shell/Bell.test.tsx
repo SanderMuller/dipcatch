@@ -1,8 +1,10 @@
-import { router } from '@inertiajs/react';
-import { screen } from '@testing-library/react';
+import { router, usePage } from '@inertiajs/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { vi } from 'vitest';
-import { answerWith, renderOnPage } from '@/test/render';
+import { handleFailedVisits } from '@/lib/failures';
+import { answerWith, holdVisits, renderOnLivePage, renderOnPage } from '@/test/render';
 import type { AlertItem } from '@/types/shell';
 import { Bell } from './Bell';
 
@@ -15,6 +17,8 @@ async function openBell(items: AlertItem[], unreadCount = items.length): Promise
     renderOnPage(<Bell bell={{ unreadCount, items }} />);
     await userEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
 }
+
+beforeAll(handleFailedVisits);
 
 test('it says so when there are no alerts, without a badge or a button to mark them read', async () => {
     await openBell([]);
@@ -65,4 +69,53 @@ test('an alert without a link is text to mark read, not a dead link', async () =
     // A visit, so the bell is drawn again.
     await userEvent.click(screen.getByTestId('bell-item'));
     expect(post.mock.calls[0]).toMatchObject(['/app/alerts/n1/read', {}, { only: ['bell'] }]);
+});
+
+test('"Mark all read" shows at once, and is undone when it fails', async () => {
+    const sent = holdVisits();
+    const Shown = (): ReactElement => <Bell bell={usePage().props.bell!} />;
+    await renderOnLivePage(<Shown />, { bell: { unreadCount: 1, items: [alert] } });
+    await userEvent.click(screen.getByRole('button', { name: 'Notifications, 1 unread' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark all read' }));
+
+    await waitFor(() => {
+        expect(screen.queryByTestId('bell-badge')).toBeNull();
+    });
+    expect(sent.map(({ method, url }) => [method, url])).toEqual([['post', expect.stringContaining('/app/alerts/read')]]);
+
+    act(() => {
+        sent[0]!.fail(500);
+    });
+    expect((await screen.findByTestId('bell-badge')).textContent).toBe('1');
+});
+
+test('a failed "Mark all read" is undone, also when another answer came in between', async () => {
+    const sent = holdVisits();
+    const Shown = (): ReactElement => <Bell bell={usePage().props.bell!} />;
+    await renderOnLivePage(<Shown />, { bell: { unreadCount: 1, items: [alert] } });
+    await userEvent.click(screen.getByRole('button', { name: 'Notifications, 1 unread' }));
+    act(() => {
+        router.reload({ only: ['slow'] });
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark all read' }));
+    await waitFor(() => {
+        expect(sent).toHaveLength(2);
+    });
+
+    await act(async () => {
+        sent[0]!.answer({ slow: 'here' });
+        await Promise.resolve();
+    });
+    act(() => {
+        sent[1]!.fail(500);
+    });
+    await waitFor(() => {
+        expect(sent).toHaveLength(3);
+    });
+    expect(sent[2]!.headers).toMatchObject({ 'X-Inertia-Partial-Data': 'bell', 'X-Timed-Request': 'true' });
+    act(() => {
+        sent[2]!.answer({ bell: { unreadCount: 1, items: [alert] } });
+    });
+
+    expect((await screen.findByTestId('bell-badge')).textContent).toBe('1');
 });

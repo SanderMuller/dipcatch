@@ -12,6 +12,8 @@ import { Modal, ModalActions } from '@/components/ui/Modal';
 import { Heading, Text } from '@/components/ui/Text';
 import { cn } from '@/lib/cn';
 import { route } from '@/lib/routes';
+import { withoutListed } from '@/lib/shoppingMenu';
+import type { SharedProps } from '@/types/shell';
 import type { ShopName as ShopNameData } from '@/types/shop';
 
 type Item = {
@@ -65,7 +67,7 @@ type Actions = {
 /**
  * In the shop the connection is slow, and a shop choice can cross a change to
  * an item. So a change to an item brings no list with it: the list loads again
- * after it, for the shops that are chosen by then.
+ * after it, for the shops that are chosen by then. Also when the change failed.
  */
 function useListActions(skip: string[]): Actions {
     /** The choice on its way to the server. */
@@ -90,7 +92,7 @@ function useListActions(skip: string[]): Actions {
         });
     };
 
-    const change: VisitOptions = { async: true, preserveScroll: true, preserveUrl: true, only: ['shoppingMenu'], onSuccess: loadList };
+    const change: VisitOptions = { async: true, preserveScroll: true, preserveUrl: true, only: ['shoppingMenu'], onFinish: loadList };
 
     return {
         // The choice lives in the address, so a printed or shared link keeps it.
@@ -125,7 +127,12 @@ function useListActions(skip: string[]): Actions {
                 .patch(route('app.shopping-list.items.update', { product: id }), { crossed_off: ! crossedOff }, change);
         },
         remove: ({ id }) => {
-            router.delete(route('app.shopping-list.items.destroy', { product: id }), change);
+            router
+                .optimistic<Props & SharedProps>(({ list, shoppingMenu }) => ({
+                    list: withoutItem(list, id),
+                    ...(shoppingMenu === undefined ? {} : { shoppingMenu: withoutListed(shoppingMenu, id) }),
+                }))
+                .delete(route('app.shopping-list.items.destroy', { product: id }), change);
         },
     };
 }
@@ -376,6 +383,25 @@ function markItem(group: Group, id: string, crossedOff: boolean): Group {
     return { ...group, items: group.items.map((item) => item.id === id ? { ...item, crossedOff } : item) };
 }
 
+function withoutItem(list: ShoppingListData, id: string): ShoppingListData {
+    const removed = list.groups.flatMap((group) => group.items).find((item) => item.id === id);
+
+    if (removed === undefined) {
+        return list;
+    }
+
+    const open = removed.crossedOff ? 0 : 1;
+
+    return {
+        ...list,
+        openCount: list.openCount - open,
+        crossedOffCount: list.crossedOffCount - (1 - open),
+        groups: list.groups
+            .map((group) => group.items.includes(removed) ? { ...group, open: group.open - open, items: group.items.filter((item) => item !== removed) } : group)
+            .filter((group) => group.items.length > 0),
+    };
+}
+
 function ItemRow({ item, actions }: { item: Item; actions: Actions }): ReactElement {
     return (
         <li
@@ -398,6 +424,7 @@ function ItemRow({ item, actions }: { item: Item; actions: Actions }): ReactElem
 
             <div className="min-w-0 flex-1">
                 <Link
+                    prefetch
                     href={route('app.products.show', { product: item.id })}
                     className={cn('block truncate font-medium underline-offset-4 hover:underline print:whitespace-normal print:text-black print:no-underline', { 'text-zinc-500 line-through dark:text-zinc-400': item.crossedOff })}
                 >

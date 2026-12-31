@@ -1,3 +1,5 @@
+import { router } from '@inertiajs/react';
+
 /**
  * JSON requests for the parts of a page that answer while the person waits: a
  * search, a shop check. A change to what is stored goes through Inertia's
@@ -60,7 +62,18 @@ function answerOf<T>({ status, body }: Answer): T {
     return body as T;
 }
 
+/** A change makes a page that `<Link prefetch>` loaded before it out of date. */
 async function send(method: string, url: string, data?: Record<string, unknown>, signal?: AbortSignal, keepalive = false): Promise<Answer> {
+    try {
+        return await request(method, url, data, signal, keepalive);
+    } finally {
+        if (method !== 'GET') {
+            router.flushAll();
+        }
+    }
+}
+
+async function request(method: string, url: string, data: Record<string, unknown> | undefined, signal: AbortSignal | undefined, keepalive: boolean): Promise<Answer> {
     const response = await fetch(url, {
         method,
         keepalive,

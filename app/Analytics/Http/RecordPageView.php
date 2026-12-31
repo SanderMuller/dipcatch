@@ -106,11 +106,17 @@ final class RecordPageView
     /**
      * An HTML document, or the page an Inertia visit asks for as JSON. A
      * partial reload, and the visit back to the same page after a change or a
-     * filter, refresh a page that was counted already.
+     * filter, refresh a page that was counted already. A page the browser had
+     * loaded before the click was a prefetch: `earlyPages.ts` reports it with
+     * a partial reload once it is open.
      */
     private function isPage(Request $request, Response $response): bool
     {
         if ($response->headers->has('X-Inertia')) {
+            if ($request->headers->has('X-Opened-Early-Page')) {
+                return true;
+            }
+
             return ! $request->headers->has('X-Inertia-Partial-Component')
                 && Request::create((string) $request->headers->get('Referer', ''))->getPathInfo() !== $request->getPathInfo();
         }

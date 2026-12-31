@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import type { HttpExceptionResponse } from '@inertiajs/core';
+import type { HttpExceptionResponse, HttpNetworkError } from '@inertiajs/core';
 import { RequestFailed, isAborted } from './http';
 import { toastFailure, toastOnce } from './toast';
 
@@ -14,16 +14,48 @@ const OFFLINE = 'DipCatch could not be reached. Check your connection and try ag
 export function handleFailedVisits(): void {
     // Only one page opens at a time: a second click takes over from the first.
     let opening: { id: string; url: string } | null = null;
+    // The addresses of links the pointer rests on.
+    const loadingEarly = new Set<string>();
 
-    router.on('start', ({ detail: { visit } }) => {
+    // Not `start`: a click on a page that loaded early sends no request.
+    router.on('before', ({ detail: { visit } }) => {
         if (! visit.async) {
             opening = visit.method === 'get' && visit.only.length === 0 ? { id: visit.id, url: visit.url.href } : null;
         }
     });
 
-    router.on('finish', ({ detail: { visit } }) => {
-        if (opening?.id === visit.id) {
+    const opened = (id: string | undefined): void => {
+        if (opening?.id === id) {
             opening = null;
+        }
+    };
+
+    router.on('finish', ({ detail: { visit } }) => {
+        opened(visit.id);
+        loadingEarly.delete(visit.url.href);
+    });
+    router.on('prefetching', ({ detail: { visit } }) => {
+        loadingEarly.add(visit.url.href);
+    });
+    // The only one of the two for a page that loaded early.
+    router.on('success', ({ detail: { visitId } }) => {
+        opened(visitId);
+    });
+
+    const changing = new Set<string>();
+    router.on('before', ({ detail: { visit } }) => {
+        if (visit.optimistic !== undefined) {
+            changing.add(visit.id);
+        }
+    });
+    router.on('success', ({ detail: { visitId } }) => {
+        changing.delete(visitId ?? '');
+    });
+    // Inertia puts the old state back when a change shown early fails. But when
+    // another answer came in meanwhile, it takes the change for the old state.
+    router.on('finish', ({ detail: { visit } }) => {
+        if (changing.delete(visit.id)) {
+            router.reload({ ...timedRequest, only: visit.only });
         }
     });
 
@@ -39,6 +71,19 @@ export function handleFailedVisits(): void {
 
     router.on('networkError', (event) => {
         event.preventDefault();
+
+        if (loadingEarly.has((event.detail.error as HttpNetworkError).url ?? '')) {
+            // Else the next click waits for the request that failed.
+            router.flushAll();
+
+            // Nobody asked for the page yet.
+            if (opening === null) {
+                return;
+            }
+
+            opening = null;
+        }
+
         toastFailure(OFFLINE);
     });
 }

@@ -85,7 +85,7 @@ function itemElement({ content, classes, href, external, target, rel, onSelect, 
         return <a href={href} target={target} rel={rel} onClick={onSelect} className={classes} data-test={test}>{content}</a>;
     }
 
-    return <Link href={href} onClick={() => onSelect?.()} className={classes} data-test={test}>{content}</Link>;
+    return <Link prefetch href={href} onClick={() => onSelect?.()} className={classes} data-test={test}>{content}</Link>;
 }
 
 export function MenuSeparator(): ReactElement {

@@ -12,8 +12,9 @@ import { menuItemClass, MenuSeparator } from '@/components/ui/Menu';
 import { Popover, PopoverButton } from '@/components/ui/Popover';
 import { cn } from '@/lib/cn';
 import { route } from '@/lib/routes';
+import { withCrossedOff, withoutListed } from '@/lib/shoppingMenu';
 import { besideOthers } from '@/lib/visits';
-import type { ListMenuItem, ShoppingMenu } from '@/types/shell';
+import type { ListMenuItem, SharedProps, ShoppingMenu } from '@/types/shell';
 
 /** The latest few only, so the menu stays the size of a menu. */
 const KEPT = 8;
@@ -49,7 +50,9 @@ export function ShoppingListMenu({ menu }: { menu: ShoppingMenu }): ReactElement
             }));
         }
 
-        router.patch(route('app.shopping-list.items.update', { product: item.id }), { crossed_off: crossOff }, quietly);
+        router
+            .optimistic<SharedProps>(({ shoppingMenu }) => shoppingMenu && { shoppingMenu: withCrossedOff(shoppingMenu, item, crossOff) })
+            .patch(route('app.shopping-list.items.update', { product: item.id }), { crossed_off: crossOff }, quietly);
     };
 
     return (
@@ -88,6 +91,7 @@ export function ShoppingListMenu({ menu }: { menu: ShoppingMenu }): ReactElement
                                 data-test="shopping-menu-cross-off"
                             />
                             <Link
+                                prefetch
                                 href={route('app.products.show', { product: item.id })}
                                 onClick={() => {
                                     close();
@@ -108,7 +112,9 @@ export function ShoppingListMenu({ menu }: { menu: ShoppingMenu }): ReactElement
                                 aria-label={`Remove ${item.title} from shopping list`}
                                 data-test="shopping-menu-remove"
                                 onClick={() => {
-                                    router.delete(route('app.shopping-list.items.destroy', { product: item.id }), quietly);
+                                    router
+                                        .optimistic<SharedProps>(({ shoppingMenu }) => shoppingMenu && { shoppingMenu: withoutListed(shoppingMenu, item.id) })
+                                        .delete(route('app.shopping-list.items.destroy', { product: item.id }), quietly);
                                 }}
                             />
                         </div>
@@ -116,6 +122,7 @@ export function ShoppingListMenu({ menu }: { menu: ShoppingMenu }): ReactElement
                     {more > 0 && <p className="px-3 py-1 text-xs text-zinc-500 dark:text-white/70">and {more} more</p>}
                     <MenuSeparator />
                     <Link
+                        prefetch
                         href={route('app.shopping-list')}
                         onClick={() => {
                             close();

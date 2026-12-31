@@ -1,8 +1,10 @@
-import { router } from '@inertiajs/react';
-import { act, screen, within } from '@testing-library/react';
+import { router, usePage } from '@inertiajs/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { vi } from 'vitest';
-import { pageWith, renderOnPage } from '@/test/render';
+import { handleFailedVisits } from '@/lib/failures';
+import { holdVisits, pageWith, renderOnLivePage, renderOnPage } from '@/test/render';
 import type { ListMenuItem, ShoppingMenu } from '@/types/shell';
 import { ShoppingListMenu } from './ShoppingListMenu';
 
@@ -16,6 +18,8 @@ async function openMenu(menu: ShoppingMenu): Promise<ReturnType<typeof renderOnP
 
     return view;
 }
+
+beforeAll(handleFailedVisits);
 
 test('it tells an empty list from one where everything is crossed off', async () => {
     const { unmount } = await openMenu(empty);
@@ -70,4 +74,31 @@ test('two items crossed off at once both stay, although the first answer is stil
     });
 
     expect(screen.getAllByTestId('shopping-menu-item')).toHaveLength(2);
+});
+
+test('crossing off and removing show at once, and are undone when they fail', async () => {
+    const sent = holdVisits();
+    const Shown = (): ReactElement => <ShoppingListMenu menu={usePage().props.shoppingMenu!} />;
+    await renderOnLivePage(<Shown />, { shoppingMenu: { listedCount: 2, openCount: 2, crossedIds: [], items: [item('a', 1), item('b', 2)] } });
+    await userEvent.click(screen.getByRole('button', { name: 'Shopping list, 2 to buy' }));
+
+    await userEvent.click(await screen.findByLabelText('Cross off Product a'));
+    expect(await screen.findByLabelText('Put Product a back on the list')).toBeDefined();
+    expect(screen.getByTestId('shopping-list-badge').textContent).toBe('1');
+
+    await userEvent.click(screen.getByLabelText('Remove Product b from shopping list'));
+    await waitFor(() => {
+        expect(screen.getAllByTestId('shopping-menu-item')).toHaveLength(1);
+    });
+    expect(screen.queryByTestId('shopping-list-badge')).toBeNull();
+    expect(sent.map(({ method }) => method)).toEqual(['patch', 'delete']);
+
+    act(() => {
+        sent.forEach((visit) => {
+            visit.fail(500);
+        });
+    });
+    expect(await screen.findByLabelText('Cross off Product a')).toBeDefined();
+    expect(await screen.findByLabelText('Cross off Product b')).toBeDefined();
+    expect(screen.getByTestId('shopping-list-badge').textContent).toBe('2');
 });

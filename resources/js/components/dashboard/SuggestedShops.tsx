@@ -109,7 +109,7 @@ function SuggestedProductCard({ product, ...actions }: RowActions & { product: S
             <div className="flex min-w-0 items-center gap-3">
                 <ProductThumb src={product.image} size="size-14" />
                 <div className="min-w-0 flex-1">
-                    <Link href={route('app.products.show', { product: product.id })} className="line-clamp-2 font-medium underline-offset-4 hover:underline">{product.title}</Link>
+                    <Link prefetch href={route('app.products.show', { product: product.id })} className="line-clamp-2 font-medium underline-offset-4 hover:underline">{product.title}</Link>
                     {product.now !== null && <p className="truncate text-sm text-zinc-500 tabular-nums dark:text-zinc-400">{product.now}</p>}
                 </div>
             </div>

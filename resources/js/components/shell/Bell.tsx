@@ -10,7 +10,7 @@ import { menuItemClass, MenuSeparator } from '@/components/ui/Menu';
 import { cn } from '@/lib/cn';
 import { sendQuietly } from '@/lib/http';
 import { route } from '@/lib/routes';
-import type { AlertItem, Bell as BellData } from '@/types/shell';
+import type { AlertItem, Bell as BellData, SharedProps } from '@/types/shell';
 
 const small = 'text-xs text-zinc-500 dark:text-white/70';
 
@@ -35,7 +35,7 @@ export function Bell({ bell }: { bell: BellData }): ReactElement {
                                 variant="ghost"
                                 size="xs"
                                 onClick={() => {
-                                    router.post(route('app.alerts.read-all'), {}, { preserveScroll: true, preserveState: true, only: ['bell'] });
+                                    router.optimistic<SharedProps>(({ bell: shown }) => shown && { bell: allRead(shown) }).post(route('app.alerts.read-all'), {}, { preserveScroll: true, preserveState: true, only: ['bell'] });
                                 }}
                             >
                                 Mark all read
@@ -54,6 +54,10 @@ export function Bell({ bell }: { bell: BellData }): ReactElement {
             )}
         </Popover>
     );
+}
+
+function allRead(bell: BellData): BellData {
+    return { unreadCount: 0, items: bell.items.map((item) => ({ ...item, unread: false })) };
 }
 
 function AlertRow({ item, close }: { item: AlertItem; close: () => void }): ReactElement {

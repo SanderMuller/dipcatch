@@ -59,7 +59,7 @@ function Trip({ trip }: { trip: ShoppingTrip }): ReactElement {
             <div className="flex min-w-0 flex-1 items-center gap-3">
                 <div className="flex shrink-0 -space-x-3">
                     {products.map((product) => (
-                        <Link key={product.id} href={route('app.products.show', { product: product.id })} title={product.title} className="rounded-xl ring-2 ring-paper">
+                        <Link prefetch key={product.id} href={route('app.products.show', { product: product.id })} title={product.title} className="rounded-xl ring-2 ring-paper">
                             <ProductThumb src={product.image} size="size-10" />
                             <span className="sr-only">{product.title}</span>
                         </Link>

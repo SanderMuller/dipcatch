@@ -1,11 +1,16 @@
-import { router } from '@inertiajs/react';
-import { screen, within } from '@testing-library/react';
+import { router, usePage } from '@inertiajs/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { vi } from 'vitest';
+import { handleFailedVisits } from '@/lib/failures';
 import * as flight from '@/lib/flyToList';
 import { cardShop, productCard } from '@/test/productCard';
-import { answerWith, renderOnPage } from '@/test/render';
+import { answerWith, holdVisits, renderOnLivePage, renderOnPage } from '@/test/render';
+import type { ProductPage } from '@/types/product-list';
 import { ProductCard } from './ProductCard';
+
+beforeAll(handleFailedVisits);
 
 test('it links to the product, and each shop to its own page in a new tab', () => {
     renderOnPage(<ProductCard product={productCard('Coffee', { shops: [cardShop('ah.nl'), cardShop('jumbo.com')], moreShops: 2 })} />);
@@ -94,4 +99,28 @@ test('the hover panel is read from the card\'s own address, on hover only', asyn
 
     expect((await screen.findByTestId('product-card-details')).textContent).toContain('No discount right now.');
     expect(fetch.mock.calls[0]?.[0]).toBe('/app/products/coffee/card-details');
+});
+
+test('a product is on the list at once, and off it again when that fails', async () => {
+    const sent = holdVisits();
+    const Shown = (): ReactElement => {
+        const { products, shoppingMenu } = usePage<{ products: ProductPage }>().props;
+
+        return <>{products.cards.map((card) => <ProductCard key={card.id} listToggle product={card} />)}<output>{shoppingMenu?.openCount}</output></>;
+    };
+    await renderOnLivePage(<Shown />, {
+        products: { cards: [productCard('Coffee'), productCard('Tea')].map((card) => ({ ...card, divider: null })), emptyMessage: null, pagination: {} },
+        shoppingMenu: { listedCount: 0, openCount: 0, crossedIds: [], items: [] },
+    }, '/app/products');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add Coffee to shopping list' }));
+    expect(await screen.findByRole('button', { name: 'Remove Coffee from shopping list' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Add Tea to shopping list' })).toBeDefined();
+    expect(screen.getByRole('status').textContent).toBe('1');
+
+    act(() => {
+        sent.find(({ method }) => method === 'post')!.fail(500);
+    });
+    expect(await screen.findByRole('button', { name: 'Add Coffee to shopping list' })).toBeDefined();
+    expect(screen.getByRole('status').textContent).toBe('0');
 });
