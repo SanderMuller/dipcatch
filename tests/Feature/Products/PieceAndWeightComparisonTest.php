@@ -337,7 +337,7 @@ it('gives no pack warning for a page that sells what a shop states as its second
 it('gives no pack warning for a page whose own second size is the pack the shops sell', function (): void {
     Http::fake([
         'https://webwinkel.poiesz-supermarkten.nl/robots.txt' => Http::response('', 404),
-        'https://webwinkel.poiesz-supermarkten.nl/boodschappen/producten/278550' => Http::response(poieszPage(price: '3.75', packageDescription: '20.00 Stuks', volumeCe: 560.0, unitId: 'GR'), 200, ['Content-Type' => 'text/html']),
+        'https://webwinkel.poiesz-supermarkten.nl/boodschappen/producten/278550' => Http::response(poieszPage(price: '3.75', packaging: '20.00 Stuks', perUnit: 6.70, perUnitCode: 'KG'), 200, ['Content-Type' => 'text/html']),
     ]);
 
     $user = User::factory()->create();

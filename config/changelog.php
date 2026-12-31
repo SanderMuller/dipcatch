@@ -29,6 +29,12 @@ return [
 
     'entries' => [
         [
+            'date' => '2026-12-31',
+            'category' => 'fix',
+            'title' => 'Poiesz and Vomar prices work again',
+            'body' => "Poiesz and Vomar changed their websites, so DipCatch could no longer read their product pages. Prices of products you track at Poiesz stopped updating around 28 December. They update again, deals included.\n\nYou can also add products from both shops again.",
+        ],
+        [
             'date' => '2026-12-30',
             'category' => 'fix',
             'title' => 'Suggested shops without the product are removed',
