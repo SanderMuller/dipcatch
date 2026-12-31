@@ -1070,6 +1070,9 @@ it('releases the read job for the delay the shop asks', function (): void {
 });
 
 it('starts stale findings over from the stored search when no new search can be made', function (): void {
+    // Noon: the minute travelled below must not cross into a new day, which
+    // brings a new search.
+    $this->travelTo(now()->setTime(12, 0));
     config()->set('dipcatch.web_discovery.daily_search_limit', 1);
     $product = discoveryProduct();
     fakeDiscovery(
