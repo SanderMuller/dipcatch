@@ -9,28 +9,19 @@ use App\PriceAdapters\OwnsHosts;
 use App\PriceAdapters\PriceNormalizer;
 use App\PriceAdapters\ShopAdapter;
 use App\PriceAdapters\ShopSnapshot;
-use App\Support\Gtin;
-use App\Support\JsObjectLiteral;
-use Symfony\Component\DomCrawler\Crawler;
+use App\Support\NuxtData;
 
 /**
  * Host-specific adapter for vomar.nl. The page carries no JSON-LD and no
- * price meta tags: it is a Nuxt 2 app whose server-rendered state sits in a
- * minified `window.__NUXT__` IIFE, so the product fields are read out of the
- * `productDetails:{…}` object literal with targeted patterns rather than by
- * decoding JSON (observed 2026-09-01).
- *
- * The minifier hoists repeated values into IIFE parameters, so a field can
- * be an identifier instead of a literal. Prices were literals in every page
- * sampled; when one is not, the adapter fails rather than guessing. The
- * title falls back to the page's `<h1>`, which carries the product name.
+ * price meta tags: the product sits in the Nuxt `__NUXT_DATA__` payload, as
+ * a record with `articleNumber`, `description`, `contents`, `unit`, `price`
+ * and `images` (observed 2026-12-31; before that the site was a Nuxt 2 app
+ * with the same fields in a script). The page no longer states an EAN, so a
+ * stored one is left alone.
  */
 final readonly class VomarAdapter implements HostSpecificAdapter, OwnsHosts, ShopAdapter
 {
     private const string IMAGE_BASE = 'https://d3vricquk1sjgf.cloudfront.net/';
-
-    /** Scan cap for the product object; a real one is a few kB. */
-    private const int MAX_OBJECT_BYTES = 20_000;
 
     public function key(): string
     {
@@ -48,101 +39,76 @@ final readonly class VomarAdapter implements HostSpecificAdapter, OwnsHosts, Sho
             return ExtractionResult::skip();
         }
 
-        $details = self::productDetails($html);
+        $data = NuxtData::decode($html);
 
-        if ($details === null) {
-            return ExtractionResult::failed('vomar_no_product');
+        if ($data === null) {
+            return ExtractionResult::failed('vomar_no_payload');
         }
-
-        // Only the object's own fields: a nested promotion or unit-price
-        // object carries a `price` too, and reading that as the shelf price
-        // would raise a price-drop alert for a discount that is not one.
-        $fields = JsObjectLiteral::fields($details);
 
         $productId = HostUrl::lastNumericSegment($url);
 
         if ($productId === null) {
-            // A category or search URL names no article, and the state holds
-            // whichever product the page happened to render first.
+            // A category or search URL names no article, so any product in
+            // the payload would be a guess.
             return ExtractionResult::failed('vomar_no_product_id');
         }
 
-        // The state must say it describes that article. A hoisted (non
-        // literal) articleNumber proves nothing, so it is refused too.
-        if (JsObjectLiteral::literal($fields, 'articleNumber') !== $productId) {
-            return ExtractionResult::failed('vomar_product_mismatch');
+        $record = NuxtData::recordsFor($data, ['articleNumber', 'price'], 'articleNumber', $productId)[0] ?? null;
+
+        if ($record === null) {
+            return ExtractionResult::failed('vomar_no_product');
         }
 
-        $price = PriceNormalizer::fromMixed(JsObjectLiteral::literal($fields, 'price'));
+        $price = PriceNormalizer::fromMixed(NuxtData::value($data, $record, 'price'));
 
         if ($price === null) {
             return ExtractionResult::failed('vomar_no_price');
         }
 
+        $title = NuxtData::value($data, $record, 'description');
+
         return ExtractionResult::success(new ShopSnapshot(
-            title: JsObjectLiteral::literal($fields, 'description') ?? self::heading($html) ?? 'Unknown',
-            imageUrl: self::imageUrl($details),
+            title: is_string($title) && $title !== '' ? $title : 'Unknown',
+            imageUrl: self::imageUrl($data, $record),
             price: $price,
             currency: 'EUR',
-            // `inWebshop` is minified to an identifier, so its value cannot
-            // be read reliably; the shop only serves pages for products it
-            // lists, and a delisted id 500s instead.
+            // The payload carries no availability flag; the shop only serves
+            // pages for products it lists, and a delisted id answers 404.
             inStock: true,
             raw: ['source' => 'vomar'],
-            packSize: self::packSize($fields),
+            packSize: self::packSize($data, $record),
             packSizeAuthoritative: true,
-            gtin: Gtin::normalize(JsObjectLiteral::literal($fields, 'primaryEan')),
-            gtinAuthoritative: true,
         ));
     }
 
     /**
-     * The `productDetails` object, cut at its own closing brace rather than
-     * at a fixed width: a window that overruns the object would read a
-     * neighbouring product's fields as if they belonged to this one.
+     * @param  list<mixed>  $data
+     * @param  array<string, mixed>  $record
      */
-    private static function productDetails(string $html): ?string
+    private static function packSize(array $data, array $record): ?string
     {
-        return JsObjectLiteral::after($html, 'productDetails:{', self::MAX_OBJECT_BYTES);
+        $contents = NuxtData::value($data, $record, 'contents');
+        $unit = NuxtData::value($data, $record, 'unit');
+
+        return is_numeric($contents) && is_string($unit) && $unit !== '' ? $contents . ' ' . $unit : null;
     }
 
     /**
-     * @param  array<string, string>  $fields
+     * @param  list<mixed>  $data
+     * @param  array<string, mixed>  $record
      */
-    private static function packSize(array $fields): ?string
+    private static function imageUrl(array $data, array $record): ?string
     {
-        $contents = JsObjectLiteral::literal($fields, 'contents');
-        $unit = JsObjectLiteral::literal($fields, 'unit');
+        $images = NuxtData::value($data, $record, 'images');
+        $first = is_array($images) ? NuxtData::value($data, ['image' => $images[0] ?? null], 'image') : null;
 
-        if ($contents === null || $unit === null) {
+        if (! is_array($first)) {
             return null;
         }
 
-        return $contents . ' ' . $unit;
-    }
+        /** @var array<string, mixed> $first */
+        $path = NuxtData::value($data, $first, 'fileName');
 
-    private static function imageUrl(string $details): ?string
-    {
-        if (preg_match('/fileName:"([^"]+)"/', $details, $m) !== 1) {
-            return null;
-        }
-
-        // The payload escapes slashes as /.
-        $path = str_replace('\\u002F', '/', $m[1]);
-
-        return self::IMAGE_BASE . ltrim($path, '/');
-    }
-
-    private static function heading(string $html): ?string
-    {
-        $heading = new Crawler($html)->filter('h1')->first();
-
-        if ($heading->count() === 0) {
-            return null;
-        }
-
-        $text = trim($heading->text(''));
-
-        return $text === '' ? null : $text;
+        return is_string($path) && $path !== '' ? self::IMAGE_BASE . ltrim($path, '/') : null;
     }
 }

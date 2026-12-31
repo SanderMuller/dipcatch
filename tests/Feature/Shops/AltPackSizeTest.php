@@ -213,18 +213,19 @@ test('a shop pointed at another page forgets its second size', function (): void
         ->alt_pack_since->toBeNull();
 });
 
-test('Poiesz states its content apart from the description', function (?float $volume, ?string $unitId, array $expected, bool $authoritative): void {
+test('Poiesz states its content through the price per kilo or litre', function (string $price, ?float $perUnit, ?string $code, array $expected): void {
     $this->travelTo('2026-10-06 12:00:00');
-    $result = app(PoieszAdapter::class)->extract('https://webwinkel.poiesz-supermarkten.nl/boodschappen/producten/278550', poieszPage(packageDescription: '20.00 Stuks', volumeCe: $volume, unitId: $unitId));
+    $result = app(PoieszAdapter::class)->extract('https://webwinkel.poiesz-supermarkten.nl/boodschappen/producten/278550', poieszPage(price: $price, packaging: '20.00 Stuks', perUnit: $perUnit, perUnitCode: $code));
 
     expect($result->snapshot?->altPackSizes)->toBe($expected)
-        ->and($result->snapshot?->altPackSizesAuthoritative)->toBe($authoritative);
+        ->and($result->snapshot?->altPackSizesAuthoritative)->toBe($expected !== []);
 })->with([
-    'grams' => [560.0, 'GR', ['560 g'], true],
-    'millilitres' => [900.0, 'ML', ['900 ml'], true],
-    'pieces' => [1.0, 'ST', ['1 stuks'], true],
-    'an unknown code' => [560.0, 'XX', [], false],
-    'no content field' => [null, null, [], false],
+    'grams' => ['3.29', 28.36, 'KG', ['116 g']],
+    'the roundest millilitres the rounded price allows' => ['1.94', 2.59, 'LT', ['750 ml']],
+    'no whole number fits' => ['9.79', 24.49, 'KG', []],
+    'an unknown code' => ['3.29', 28.36, 'XX', []],
+    'no price per unit' => ['3.29', null, null, []],
+    'a price per unit of zero' => ['3.29', 0.0, 'KG', []],
 ]);
 
 test('an attached shop stores the second size its page stated', function (): void {

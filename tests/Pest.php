@@ -554,46 +554,41 @@ function fakeBolApi(array $routes): void
 /**
  * Trimmed replica of a Poiesz webshop product page: no JSON-LD at all, only
  * the Nuxt `__NUXT_DATA__` flat-array payload whose product record carries
- * price, name, image, pack description and EAN (observed 2026-09-01), and
- * the offer fields `promotion`, `promotionLabel` and `strikeThroughPrice`
- * (observed 2026-10-04). Index 0 is the product; a recommended product rides
+ * name, image, packaging, EAN and offer label, and a price record of its own
+ * with the amount, the price before an offer and the price per kilo or litre
+ * (observed 2026-12-31). Index 0 is the product; a recommended product rides
  * along at index 1 to prove the id in the URL decides.
  */
 function poieszPage(
     string $price = '1.99',
-    string $packageDescription = '120.00 Gram',
-    string $productId = '278550',
+    string $packaging = '120.00 Gram',
+    int $productId = 278550,
     string $ean = '5060503500747',
-    ?string $strikeThroughPrice = null,
+    ?string $regular = null,
     ?string $promotionLabel = null,
-    ?bool $promotion = null,
-    ?float $volumeCe = null,
-    ?string $unitId = null,
+    ?float $perUnit = null,
+    ?string $perUnitCode = null,
 ): string {
-    $record = ['id' => 2, 'name' => 3, 'image' => 4, 'price' => 5, 'packageDescription' => 6, 'ean' => 7, 'strikeThroughPrice' => 12, 'promotion' => 13, 'promotionLabel' => 14];
-
-    if ($volumeCe !== null) {
-        $record += ['volumeCe' => 15, 'unitId' => 16];
-    }
-
     $payload = json_encode([
-        $record,
-        ['id' => 8, 'name' => 9, 'image' => 4, 'price' => 10, 'packageDescription' => 6, 'ean' => 11],
+        ['id' => 2, 'name' => 3, 'imageUrl' => 4, 'price' => 5, 'packaging' => 6, 'ean' => 7, 'promotionLabel' => 14],
+        ['id' => 8, 'name' => 9, 'imageUrl' => 4, 'price' => 10, 'packaging' => 6, 'ean' => 11],
         $productId,
         "Ella's Kitchen Aardbeien met Appel 4+ Mnd.",
-        'https://images.poiesz-supermarkten.nl/artikelen/278550.jpg',
-        (float) $price,
-        $packageDescription,
+        'https://images.poiesz-supermarkten.nl/artikelen/278550.png',
+        ['amount' => 12, 'regular' => 13, 'perUnit' => 15],
+        $packaging,
         $ean,
-        '503642',
+        503642,
         'Zwitsal Shampoo',
-        4.29,
+        ['amount' => 18],
         '8710447318539',
-        $strikeThroughPrice === null ? null : (float) $strikeThroughPrice,
-        $promotion ?? $promotionLabel !== null,
+        (float) $price,
+        $regular === null ? null : (float) $regular,
         $promotionLabel,
-        $volumeCe,
-        $unitId,
+        $perUnit === null ? null : ['amount' => 16, 'unit' => 17],
+        $perUnit,
+        $perUnitCode,
+        4.29,
     ], JSON_THROW_ON_ERROR);
 
     return '<html><body><script type="application/json" id="__NUXT_DATA__">' . $payload . '</script></body></html>';
@@ -626,24 +621,32 @@ function poieszOffers(array $offers): array
 }
 
 /**
- * Trimmed replica of a vomar.nl product page: a Nuxt 2 app whose SSR state
- * lives in a minified `window.__NUXT__` IIFE, so the product fields sit in
- * a `productDetails:{…}` object literal. Passing null for the description
- * reproduces a value the minifier hoisted into an IIFE parameter, which the
- * adapter must not read as a name (observed 2026-09-01).
+ * Trimmed replica of a vomar.nl product page: the Nuxt `__NUXT_DATA__`
+ * flat-array payload with one product record, its images in a list of
+ * records (observed 2026-12-31). A second product rides along at index 1 to
+ * prove the id in the URL decides.
  */
-function vomarPage(string $price = '2.39', ?string $description = 'Aardappelgratin Kaas', string $articleNumber = '119614', string $ean = '8718989087319'): string
+function vomarPage(string|float|null $price = 2.39, ?string $contents = '500', bool $withImage = true): string
 {
-    $name = $description === null ? 'T' : '"' . $description . '"';
+    $payload = json_encode([
+        ['articleNumber' => 2, 'description' => 3, 'contents' => 4, 'unit' => 5, 'price' => 6, 'labels' => 7, 'images' => 8],
+        ['articleNumber' => 11, 'description' => 12, 'contents' => 4, 'unit' => 5, 'price' => 13, 'labels' => 7, 'images' => 7],
+        119614,
+        'Aardappelgratin Kaas',
+        $contents,
+        'gram',
+        $price,
+        [],
+        $withImage ? [9] : [],
+        ['fileName' => 10, 'imageType' => 14],
+        'product-images/21070f17-ce64-430b-ae24-ef8572a67a37.png',
+        999999,
+        'Other product',
+        99.99,
+        'PackShot',
+    ], JSON_THROW_ON_ERROR);
 
-    $state = 'window.__NUXT__=(function(a,b,d,T){return {layout:a,data:[{productDetails:{'
-        . 'id:"5ab39d03-f524-4daf-9011-a13ce60aa4d8",articleNumber:' . $articleNumber . ','
-        . 'description:' . $name . ',contents:"500",unit:"gram",price:' . $price . ',inWebshop:d,'
-        . 'primaryEan:"' . $ean . '",brand:b,labels:[],'
-        . 'images:[{fileName:"product-images\u002F21070f17-ce64-430b-ae24-ef8572a67a37.png",imageType:a}]'
-        . '}}]}}("x","y",true,"Vomar Ontbijtkoek"));';
-
-    return '<html><body><h1> Ontbijtkoek </h1><script>' . $state . '</script></body></html>';
+    return '<html><body><h1>Aardappelgratin Kaas</h1><script type="application/json" id="__NUXT_DATA__">' . $payload . '</script></body></html>';
 }
 
 /**
