@@ -21,6 +21,8 @@ export const testUser: NonNullable<SharedProps['auth']['user']> = {
  * `<Deferred>` work. `props` are the page's props on top of the shared ones.
  */
 export function renderOnPage(ui: ReactElement, props: Partial<SharedProps> & Record<string, unknown> = {}, url = '/app'): RenderResult {
+    const Page = (): ReactElement => ui;
+
     return render(
         <App
             initialPage={{
@@ -32,8 +34,8 @@ export function renderOnPage(ui: ReactElement, props: Partial<SharedProps> & Rec
                 rememberedState: {},
                 rescuedProps: [],
             }}
-            initialComponent={() => ui}
-            resolveComponent={() => () => ui}
+            initialComponent={Page}
+            resolveComponent={() => Page}
         />,
     );
 }

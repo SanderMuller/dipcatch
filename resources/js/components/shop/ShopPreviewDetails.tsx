@@ -26,7 +26,7 @@ export function ShopPreviewDetails({ preview, title, onChooseAnother }: {
         <div className="flex flex-col gap-4 @sm:flex-row @sm:items-start">
             <PreviewPhotos images={preview.images} shop={preview.shop} page={preview.page} />
             <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 text-sm text-zinc-500">
+                <div className="flex items-center gap-1.5 text-sm text-zinc-500 dark:text-zinc-400">
                     <ShopName shop={preview.shop} />
                 </div>
                 {title ?? (preview.title !== '' && <Heading data-test="preview-title">{preview.title}</Heading>)}

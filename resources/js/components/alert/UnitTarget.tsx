@@ -1,9 +1,11 @@
 import { Radio, RadioGroup } from '@headlessui/react';
 import { useRef } from 'react';
-import type { ReactElement, ReactNode, Ref } from 'react';
+import type { KeyboardEvent, ReactElement, ReactNode, Ref } from 'react';
 import { ErrorText } from '@/components/ui/Field';
+import { FocusRegion } from '@/components/ui/FocusRegion';
 import { Heading } from '@/components/ui/Text';
 import { cn } from '@/lib/cn';
+import { focusSoon } from '@/lib/focus';
 import type { AlertHelper, Level } from '@/lib/unitTarget';
 import { bestUnitPrice, chartLow, cheaperElsewhere, choosePack, chosenPack, currencySymbol, isTarget, levels, money, ownPriceError, perShownUnit, pickTarget, smallerPack, switchHelper, targetOf, typeOwnPrice } from '@/lib/unitTarget';
 import type { PackChoice } from '@/types/alert';
@@ -53,7 +55,7 @@ export function UnitTarget({ form, errors, heading = true, className }: { form: 
 
             <PackQuestion form={form} pack={pack} />
             <AlertPrices form={form} pack={pack} errors={errors} />
-            <Summary form={form} pack={pack} />
+            <FocusRegion className="focus:outline-none"><Summary form={form} pack={pack} /></FocusRegion>
         </div>
     );
 }
@@ -76,7 +78,7 @@ function PackQuestion({ form, pack }: { form: AlertForm; pack: PackChoice }): Re
     return (
         <div>
             <p id="pack-choice-question" tabIndex={-1} className="text-base/7 font-medium text-zinc-900 focus:outline-none sm:text-sm/6 dark:text-white">Which pack do you buy?</p>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div role="group" aria-labelledby="pack-choice-question" className="mt-2 flex flex-wrap gap-2">
                 {packs.map((option) => {
                     const isChosen = option.shopId === pack.shopId;
 
@@ -90,7 +92,7 @@ function PackQuestion({ form, pack }: { form: AlertForm; pack: PackChoice }): Re
                             }}
                             className={cn('rounded-full px-3 py-1.5 text-base/6 tabular-nums ring-1 sm:text-sm/6', isChosen ? 'bg-zinc-900 text-white ring-zinc-900 dark:bg-white dark:text-zinc-900 dark:ring-white' : 'bg-white text-zinc-700 ring-zinc-950/10 hover:ring-zinc-950/20 dark:bg-white/5 dark:text-zinc-200 dark:ring-white/10')}
                         >
-                            {option.pack} <span className="opacity-60">· {option.shop}{option.price === null ? '' : ` · ${money(option.price, alert.currency)}`}</span>
+                            {option.pack} <span className={isChosen ? 'opacity-60' : 'text-zinc-500 dark:text-zinc-400'}>· {option.shop}{option.price === null ? '' : ` · ${money(option.price, alert.currency)}`}</span>
                         </button>
                     );
                 })}
@@ -104,6 +106,8 @@ function PackQuestion({ form, pack }: { form: AlertForm; pack: PackChoice }): Re
                         type="button"
                         onClick={() => {
                             choose(best.shopId);
+                            // This button goes with the sentence.
+                            focusSoon('pack-choice-question');
                         }}
                         className="font-medium underline underline-offset-4"
                     >
@@ -164,12 +168,14 @@ function AlertPrices({ form, pack, errors }: { form: AlertForm; pack: PackChoice
             form.applySuggestion();
         } else if (level !== undefined) {
             form.change(pickTarget(choice, packs, level.unit));
-        } else if (name === OWN_PRICE) {
-            // There is no price to choose until one is typed. A frame later, as the radio takes focus itself.
-            window.requestAnimationFrame(() => {
-                ownPrice.current?.focus();
-            });
         }
+    };
+
+    // There is no price to choose until one is typed. A frame later, as the radio takes focus itself.
+    const askOwnPrice = (): void => {
+        window.requestAnimationFrame(() => {
+            ownPrice.current?.focus();
+        });
     };
 
     return (
@@ -225,11 +231,11 @@ function AlertPrices({ form, pack, errors }: { form: AlertForm; pack: PackChoice
                             );
                     })}
 
-                    <OwnPrice ref={ownPrice} form={form} pack={pack} isChosen={chosen() === OWN_PRICE} />
+                    <OwnPrice ref={ownPrice} form={form} pack={pack} isChosen={chosen() === OWN_PRICE} isRefused={errors['unit_price_target'] !== undefined} onAsk={askOwnPrice} />
                 </RadioGroup>
                 <OwnPriceHelpers form={form} pack={pack} />
             </div>
-            <ErrorText className="mt-2">{errors['unit_price_target']}</ErrorText>
+            <ErrorText id="unit-target-error" className="mt-2">{errors['unit_price_target']}</ErrorText>
             <ErrorText className="mt-2">{errors['pack_shop_id']}</ErrorText>
             <ErrorText className="mt-2">{errors['alert_helper_value']}</ErrorText>
         </div>
@@ -261,7 +267,7 @@ function PriceRow({ form, pack, name, unit, isChosen, className, dotClassName, c
             {children}
             <span className="text-end tabular-nums">
                 <span className="block text-base/6 font-semibold text-zinc-900 sm:text-sm/6 dark:text-white">{money(unit * pack.perPack, form.alert.currency)}</span>
-                <span className="block text-sm/5 text-zinc-500 sm:text-[0.8125rem]/5 dark:text-zinc-400">{perUnit(form, unit)}</span>
+                <span className="block text-sm/5 text-zinc-600 sm:text-[0.8125rem]/5 dark:text-zinc-400">{perUnit(form, unit)}</span>
             </span>
         </Radio>
     );
@@ -275,12 +281,30 @@ function helperLabels({ alert }: AlertForm, pack: PackChoice): Record<AlertHelpe
     };
 }
 
-function OwnPrice({ form, pack, isChosen, ref }: { form: AlertForm; pack: PackChoice; isChosen: boolean; ref: Ref<HTMLInputElement> }): ReactElement {
+function OwnPrice({ form, pack, isChosen, isRefused, onAsk, ref }: {
+    form: AlertForm;
+    pack: PackChoice;
+    isChosen: boolean;
+    /** The server did not accept it. */
+    isRefused: boolean;
+    /** Picked with a click or the space bar: the arrow keys only pass by. */
+    onAsk: () => void;
+    ref: Ref<HTMLInputElement>;
+}): ReactElement {
     const { alert, packs, choice } = form;
 
     return (
         <div className="flex items-center gap-3 px-4 pt-3" data-test="unit-target-own-price">
-            <Radio value={OWN_PRICE} className={cn('flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-sm', radioFocus)}>
+            <Radio
+                value={OWN_PRICE}
+                onClick={onAsk}
+                onKeyDown={(event: KeyboardEvent) => {
+                    if (event.key === ' ') {
+                        onAsk();
+                    }
+                }}
+                className={cn('flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-sm', radioFocus)}
+            >
                 <Dot on={isChosen} />
                 <span id="unit-target-own-price-label" className="min-w-0 text-base/6 text-zinc-700 sm:text-sm/6 dark:text-zinc-200">My own price</span>
             </Radio>
@@ -304,8 +328,8 @@ function OwnPrice({ form, pack, isChosen, ref }: { form: AlertForm; pack: PackCh
                         }
                     }}
                     aria-labelledby="unit-target-own-price-label unit-target-own-price-mode"
-                    aria-invalid={ownPriceError(choice, packs) !== null}
-                    aria-describedby="unit-target-helper-error"
+                    aria-invalid={isRefused || ownPriceError(choice, packs) !== null}
+                    aria-describedby={isRefused ? 'unit-target-helper-error unit-target-error' : 'unit-target-helper-error'}
                     className={cn('w-full rounded-lg bg-white py-1.5 text-end text-base/6 tabular-nums ring-1 ring-zinc-950/10 focus:outline-2 focus:-outline-offset-1 focus:outline-zinc-900 sm:text-sm/6 dark:bg-white/5 dark:ring-white/10 dark:focus:outline-white', choice.helper === 'percent' ? 'ps-2 pe-7' : 'ps-7 pe-2')}
                     data-test="unit-target-pack-price"
                 />
@@ -355,26 +379,31 @@ function Summary({ form, pack }: { form: AlertForm; pack: PackChoice }): ReactEl
     const target = targetOf(choice);
     const smallest = smallerPack(packs, pack);
 
-    if (target === null) {
-        return <p className="text-base/7 text-zinc-500 sm:text-sm/6 dark:text-zinc-400" data-test="unit-target-none">No target: we tell you when the price drops well under its usual price.</p>;
-    }
-
     return (
-        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-base/7 text-zinc-600 sm:text-sm/6 dark:text-zinc-300" aria-live="polite" data-test="unit-target-summary">
-            <span>
-                Your alert: <strong className="rounded bg-yellow-100 px-1 font-semibold text-yellow-900 tabular-nums dark:bg-yellow-400/20 dark:text-yellow-200">{perUnit(form, target)}</strong>
-                <span className="tabular-nums"> — {money(target * pack.perPack, alert.currency)} for your {pack.pack}.</span>
-                {smallest !== null && <span className="tabular-nums" data-test="unit-target-smallest"> The {smallest.pack} at {smallest.shop} alerts at {money(target * smallest.perPack, alert.currency)} or less.</span>}
-            </span>
-            <button
-                type="button"
-                onClick={() => {
-                    form.change(pickTarget(choice, packs, null));
-                }}
-                className="text-zinc-500 underline underline-offset-4 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
-            >
-                Remove<span className="sr-only"> alert</span>
-            </button>
-        </p>
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-base/7 sm:text-sm/6">
+            {/* One element for both: one that comes with its text is not announced. */}
+            <p aria-live="polite" className={target === null ? 'text-zinc-500 dark:text-zinc-400' : 'text-zinc-600 dark:text-zinc-300'} data-test={target === null ? 'unit-target-none' : 'unit-target-summary'}>
+                {target === null
+                    ? 'No target: we tell you when the price drops well under its usual price.'
+                    : (
+                        <>
+                            Your alert: <strong className="rounded bg-yellow-100 px-1 font-semibold text-yellow-900 tabular-nums dark:bg-yellow-400/20 dark:text-yellow-200">{perUnit(form, target)}</strong>
+                            <span className="tabular-nums"> — {money(target * pack.perPack, alert.currency)} for your {pack.pack}.</span>
+                            {smallest !== null && <span className="tabular-nums" data-test="unit-target-smallest"> The {smallest.pack} at {smallest.shop} alerts at {money(target * smallest.perPack, alert.currency)} or less.</span>}
+                        </>
+                    )}
+            </p>
+            {target !== null && (
+                <button
+                    type="button"
+                    onClick={() => {
+                        form.change(pickTarget(choice, packs, null));
+                    }}
+                    className="text-zinc-500 underline underline-offset-4 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
+                >
+                    Remove<span className="sr-only"> alert</span>
+                </button>
+            )}
+        </div>
     );
 }

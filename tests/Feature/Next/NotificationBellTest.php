@@ -137,6 +137,17 @@ it('marks a single notification read', function (): void {
         ->and($user->readNotifications()->sole()->id)->toBe($id);
 });
 
+it('draws the bell again for an alert without a page to open', function (): void {
+    $user = User::factory()->create();
+    $id = storeNotification($user);
+
+    $this->actingAs($user)->from(route('app.changelog'))
+        ->post(route('app.alerts.read', $id), [], ['X-Inertia' => 'true'])
+        ->assertRedirect(route('app.changelog'));
+
+    expect($user->unreadNotifications()->count())->toBe(0);
+});
+
 it('marks no notification of another user read', function (): void {
     $theirs = User::factory()->create();
     $id = storeNotification($theirs);

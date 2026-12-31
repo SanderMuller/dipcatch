@@ -1,5 +1,7 @@
+import { router } from '@inertiajs/react';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { vi } from 'vitest';
 import { answerWith, renderOnPage } from '@/test/render';
 import type { AlertItem } from '@/types/shell';
 import { Bell } from './Bell';
@@ -46,8 +48,13 @@ test('opening an alert marks it read', async () => {
 });
 
 test('an alert without a link is text to mark read, not a dead link', async () => {
+    const post = vi.spyOn(router, 'post').mockImplementation(() => undefined);
     await openBell([{ ...alert, url: null, price: null, body: 'Pro was withdrawn.' }]);
 
     expect((await screen.findByTestId('bell-item')).tagName).toBe('BUTTON');
     expect(screen.getByText('Pro was withdrawn.')).toBeDefined();
+
+    // A visit, so the bell is drawn again.
+    await userEvent.click(screen.getByTestId('bell-item'));
+    expect(post.mock.calls[0]).toMatchObject(['/app/alerts/n1/read', {}, { only: ['bell'] }]);
 });

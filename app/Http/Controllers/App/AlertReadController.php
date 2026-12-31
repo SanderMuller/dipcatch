@@ -16,8 +16,11 @@ final class AlertReadController extends Controller
 {
     use ReadsOwnAccount;
 
-    /** No page in the answer: the click also opens the product. */
-    public function store(Request $request, string $notification): Response
+    /**
+     * No page in the answer when the click also opens the product. An alert
+     * without a link stays in the bell, which is drawn again.
+     */
+    public function store(Request $request, string $notification): Response|RedirectResponse
     {
         abort_unless(Str::isUuid($notification), 404);
 
@@ -26,7 +29,7 @@ final class AlertReadController extends Controller
             ->whereKey($notification)
             ->update(['read_at' => now()]);
 
-        return response()->noContent();
+        return $request->inertia() ? back() : response()->noContent();
     }
 
     public function all(Request $request): RedirectResponse

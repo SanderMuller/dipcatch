@@ -81,14 +81,17 @@ export function PackTarget({ form, errors, className }: { form: AlertForm; error
                 <ErrorText className="mt-2">{errors['pack_shop_id']}</ErrorText>
             </div>
 
-            {price === null
-                ? <p className="text-base/7 text-zinc-500 sm:text-sm/6 dark:text-zinc-400" data-test="pack-target-none">No target: we tell you when the price drops well under its usual price.</p>
-                : (
-                    <p className="text-base/7 text-zinc-600 sm:text-sm/6 dark:text-zinc-300" aria-live="polite" data-test="pack-target-summary">
-                        Your alert: <strong className="rounded bg-yellow-100 px-1 font-semibold text-yellow-900 tabular-nums dark:bg-yellow-400/20 dark:text-yellow-200">{money(price, alert.currency)} or less at {pack.shop}</strong>
-                        {pack.price !== null && <span className="tabular-nums"> Today: {money(pack.price, alert.currency)}.</span>}
-                    </p>
-                )}
+            {/* One element for both: one that comes with its text is not announced. */}
+            <p aria-live="polite" className={cn('text-base/7 sm:text-sm/6', price === null ? 'text-zinc-500 dark:text-zinc-400' : 'text-zinc-600 dark:text-zinc-300')} data-test={price === null ? 'pack-target-none' : 'pack-target-summary'}>
+                {price === null
+                    ? 'No target: we tell you when the price drops well under its usual price.'
+                    : (
+                        <>
+                            Your alert: <strong className="rounded bg-yellow-100 px-1 font-semibold text-yellow-900 tabular-nums dark:bg-yellow-400/20 dark:text-yellow-200">{money(price, alert.currency)} or less at {pack.shop}</strong>
+                            {pack.price !== null && <span className="tabular-nums"> Today: {money(pack.price, alert.currency)}.</span>}
+                        </>
+                    )}
+            </p>
         </div>
     );
 }

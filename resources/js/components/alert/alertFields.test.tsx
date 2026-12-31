@@ -133,6 +133,15 @@ test('one of the prices is chosen at a time, and the arrow keys go past them', a
     expect(document.activeElement).toBe(prices[0]);
     expect(checked()).toEqual([prices[0]?.textContent]);
 
+    // They stop at the own price too: only choosing it goes into the field.
+    prices.at(-2)?.focus();
+    fireEvent.keyDown(prices.at(-2)!, { key: 'ArrowDown' });
+    await new Promise((resolve) => {
+        window.requestAnimationFrame(resolve);
+    });
+    expect(document.activeElement).toBe(prices.at(-1));
+    fireEvent.click(prices[0]!);
+
     // In the field they move the cursor.
     fireEvent.keyDown(ownPrice(), { key: 'ArrowDown' });
     expect(checked()).toEqual([prices[0]?.textContent]);
@@ -142,6 +151,47 @@ test('one of the prices is chosen at a time, and the arrow keys go past them', a
     await waitFor(() => {
         expect(document.activeElement).toBe(ownPrice());
     });
+});
+
+test('the space bar on the own price goes into its field', async () => {
+    renderOnPage(<Fields alert={alertWith({ target: '7.77' })} />);
+    const own = screen.getByRole('radio', { name: 'My own price' });
+    own.focus();
+    fireEvent.keyDown(own, { key: ' ' });
+
+    await waitFor(() => {
+        expect(document.activeElement).toBe(ownPrice());
+    });
+});
+
+test('removing the alert is said in the same element, and keeps the focus beside it', async () => {
+    renderOnPage(<Fields alert={alertWith({ target: '8' })} />);
+    const summary = screen.getByTestId('unit-target-summary');
+    const remove = screen.getByRole('button', { name: 'Remove alert' });
+    remove.focus();
+    fireEvent.click(remove);
+
+    expect(screen.getByTestId('unit-target-none')).toBe(summary);
+    expect(summary.getAttribute('aria-live')).toBe('polite');
+    await waitFor(() => {
+        expect(document.activeElement?.contains(summary)).toBe(true);
+        expect(document.activeElement).not.toBe(document.body);
+    });
+});
+
+test('a target the server refuses is tied to the field', () => {
+    const alert = alertWith({ target: '8' });
+
+    function Refused(): ReactElement {
+        const form = useAlertForm(alert, () => undefined, '');
+
+        return form === null ? <></> : <UnitTarget form={form} errors={{ unit_price_target: 'Too low.' }} />;
+    }
+
+    renderOnPage(<Refused />);
+
+    expect(ownPrice().getAttribute('aria-invalid')).toBe('true');
+    expect(ownPrice().getAttribute('aria-describedby')?.split(' ').map((id) => document.getElementById(id)?.textContent)).toContain('Too low.');
 });
 
 test('a price that cannot be read is not saved as "no alert"', () => {

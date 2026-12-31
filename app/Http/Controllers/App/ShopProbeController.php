@@ -96,9 +96,9 @@ final class ShopProbeController extends Controller
         $input = $request->safe();
         $finding = $this->suggested($product, $input->nullableInteger('finding_id'));
         // The address comes from the finding, so the browser's own is not used.
-        [$url, $variantKey] = $finding instanceof WebShopFinding
-            ? [$finding->add_url ?? $finding->url, $finding->variant_key]
-            : [$input->string('url')->toString(), $input->nullableString('variant_key')];
+        // Its variant is the one its read picked, until the person picks another.
+        $url = $finding instanceof WebShopFinding ? $finding->add_url ?? $finding->url : $input->string('url')->toString();
+        $variantKey = $input->nullableString('variant_key') ?? $finding?->variant_key;
         $preview = ($this->previewShop)(
             $user,
             $product->load('shops'),

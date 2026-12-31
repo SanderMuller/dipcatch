@@ -52,8 +52,8 @@ use Illuminate\Support\Facades\Route;
  * `tests/Feature/Web/ClientRoutesTest.php` checks that the two agree.
  */
 
-// The layout's own actions: search, alerts, the shopping list and the AI
-// offers. Open to an account that has not verified its address, which sees the
+// The layout's own actions: search, alerts, crossing off the shopping list and
+// the AI offer. Open to an account that has not verified its address, which sees the
 // layout around its profile page.
 Route::prefix('app')
     ->name('app.')
@@ -63,13 +63,10 @@ Route::prefix('app')
         Route::post('search/empty', [SearchController::class, 'logEmpty'])->name('search.empty');
         Route::post('alerts/read', [AlertReadController::class, 'all'])->name('alerts.read-all');
         Route::post('alerts/{notification}/read', [AlertReadController::class, 'store'])->whereUuid('notification')->name('alerts.read');
-        Route::post('shopping-list/{product}', [ShoppingListItemController::class, 'store'])->whereUuid('product')->name('shopping-list.items.store');
         Route::patch('shopping-list/{product}', [ShoppingListItemController::class, 'update'])->whereUuid('product')->name('shopping-list.items.update');
         Route::delete('shopping-list/{product}', [ShoppingListItemController::class, 'destroy'])->whereUuid('product')->name('shopping-list.items.destroy');
         Route::post('ai-offer/shown', [AiFeatureController::class, 'offerShown'])->name('ai-offer.shown');
         Route::post('ai-offer', [AiFeatureController::class, 'acceptOffer'])->name('ai-offer.accept');
-        Route::post('ai-prompts/{place}/switch-on', [AiFeatureController::class, 'switchOn'])->whereIn('place', AiPromptPlace::cases())->name('ai-prompts.switch-on');
-        Route::post('ai-prompts/{place}/dismiss', [AiFeatureController::class, 'dismiss'])->whereIn('place', AiPromptPlace::cases())->name('ai-prompts.dismiss');
     });
 
 Route::prefix('app')
@@ -145,7 +142,11 @@ Route::prefix('app')
         Route::get('changelog', ChangelogController::class)->name('changelog');
         Route::get('stats', StatsController::class)->name('stats');
         Route::get('shopping-list', [ShoppingListController::class, 'show'])->name('shopping-list');
+        Route::post('shopping-list/{product}', [ShoppingListItemController::class, 'store'])->whereUuid('product')->name('shopping-list.items.store');
         Route::delete('shopping-list/crossed-off', [ShoppingListController::class, 'clearCrossedOff'])->name('shopping-list.clear-crossed-off');
+        // The prompts to switch an AI feature on, where that feature shows.
+        Route::post('ai-prompts/{place}/switch-on', [AiFeatureController::class, 'switchOn'])->whereIn('place', AiPromptPlace::cases())->name('ai-prompts.switch-on');
+        Route::post('ai-prompts/{place}/dismiss', [AiFeatureController::class, 'dismiss'])->whereIn('place', AiPromptPlace::cases())->name('ai-prompts.dismiss');
         Route::get('name-search/photo', NameSearchPhotoController::class)
             ->middleware([ValidateSignature::class, 'throttle:name-search-photo'])
             ->name('name-search.photo');

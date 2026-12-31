@@ -116,11 +116,11 @@ export function useShopProbe({ productId, onGone }: Options): ShopProbe {
     }, [run]);
 
     const submitSelectors = useCallback(({ currency, ...selectors }: ManualSelectors): void => {
-        run({ url: last.current?.url ?? '', selectors, currency }, true);
+        run({ ...samePage(last.current), selectors, currency }, true);
     }, [run]);
 
     const chooseVariant = useCallback((key: string): void => {
-        run({ url: last.current?.url ?? '', variant_key: key }, true);
+        run({ ...samePage(last.current), variant_key: key }, true);
     }, [run]);
 
     const chooseAnother = useCallback((): void => {
@@ -142,6 +142,11 @@ export function useShopProbe({ productId, onGone }: Options): ShopProbe {
     }, [stop]);
 
     return { ...state, check, submitSelectors, chooseVariant, chooseAnother, again, reset };
+}
+
+/** The page and the suggestion it comes from, without what was asked of it before. */
+function samePage(check: Check | null): Check {
+    return { url: check?.url ?? '', ...(check?.finding_id === undefined ? {} : { finding_id: check.finding_id }) };
 }
 
 /** Null when the selectors are not what was refused. */

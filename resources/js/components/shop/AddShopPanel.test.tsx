@@ -129,8 +129,14 @@ test('a page that cannot be read says why, next to the form, and can be kept as 
     expect(alert.textContent).toContain('This shop is blocking automated checks.');
     expect(screen.getByLabelText('Add another shop')).toBeDefined();
 
-    fireEvent.click(within(alert).getByRole('button', { name: 'Keep as a link' }));
+    const keep = within(alert).getByRole('button', { name: 'Keep as a link' });
+    keep.focus();
+    fireEvent.click(keep);
     expect(post.mock.calls[0]?.slice(0, 2)).toEqual(['/app/products/p1/shops/link', { token: 'link-1' }]);
+    expect(screen.getByTestId('add-shop-status').textContent).toBe('The page was kept as a link.');
+    await waitFor(() => {
+        expect(document.activeElement).toBe(screen.getByLabelText('Add another shop'));
+    });
 });
 
 test('trying a different URL empties the address and puts focus there', async () => {
@@ -212,6 +218,7 @@ test('asks which variant to track', async () => {
     renderOnPage(<AddShopPanel product={product} suggestions={suggestions} start={start} />);
 
     const variants = await screen.findByRole('radiogroup', { name: 'Pick the one to track' });
+    expect(screen.getByTestId('add-shop-status').textContent).toContain('Multiple variants on this page.');
     fireEvent.click(within(variants).getByText('10 kg'));
     const asked = answerWith(previewResult());
     fireEvent.click(screen.getByRole('button', { name: 'Use this variant' }));

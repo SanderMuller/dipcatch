@@ -21,7 +21,7 @@ import { ProbeErrorMessage, ProbeFeedback } from './ProbeFeedback';
 import { ShopPreviewDetails } from './ShopPreviewDetails';
 import { ShopSuggestions } from './ShopSuggestions';
 import type { AcceptedSuggestion } from './ShopSuggestions';
-import { spokenPreview } from './spokenPreview';
+import { spokenCheck } from './spokenPreview';
 import { TitleDiff } from './TitleDiff';
 import { useAddShop } from './useAddShop';
 
@@ -90,13 +90,8 @@ export function AddShopPanel({ product, suggestions, start = null, onAdded }: Pr
         },
     });
 
-    const spoken = (): string => {
-        if (stage === 'checking') {
-            return CHECKING;
-        }
-
-        return stage === 'preview' && probe.result?.state === 'preview' ? spokenPreview(probe.result.preview) : added;
-    };
+    const spoken = spokenCheck(probe, CHECKING);
+    const hasForm = stage === 'form' || stage === 'error';
 
     // A shop that is being added cannot be stopped any more.
     const cancel = (): void => {
@@ -108,12 +103,12 @@ export function AddShopPanel({ product, suggestions, start = null, onAdded }: Pr
     return (
         <div ref={root} tabIndex={-1} className="space-y-4 focus:outline-hidden">
             {/* Always in the page: one that comes with its text is not announced. */}
-            <p role="status" className="sr-only" data-test="add-shop-status">{spoken()}</p>
+            <p role="status" className="sr-only" data-test="add-shop-status">{spoken === '' ? added : spoken}</p>
 
             {/* Above the address: a suggestion is usually what someone with a link in mind wants as well. */}
-            {stage === 'form' && <ShopSuggestions productId={product.id} suggestions={suggestions} expanded explainEmpty onAccept={accept} onAdded={onAdded} />}
+            {hasForm && <ShopSuggestions productId={product.id} suggestions={suggestions} expanded explainEmpty onAccept={accept} onAdded={onAdded} />}
 
-            {stage === 'form' && (
+            {hasForm && (
                 <form
                     className="space-y-3"
                     onSubmit={(event) => {
@@ -136,7 +131,7 @@ export function AddShopPanel({ product, suggestions, start = null, onAdded }: Pr
                 <Preview product={product} preview={probe.result.preview} onChooseAnother={probe.chooseAnother} adding={sending === 'shop'} onConfirm={add} onCancel={cancel} />
             )}
 
-            {probe.result?.state === 'error' && ! probe.checking && (
+            {stage === 'error' && probe.result?.state === 'error' && (
                 <Callout
                     variant="danger"
                     icon={ExclamationTriangleIcon}
@@ -159,7 +154,7 @@ export function AddShopPanel({ product, suggestions, start = null, onAdded }: Pr
                 >
                     <ProbeErrorMessage probe={probe} />
                     {probe.result.error.linkToken !== null && (
-                        <p className="mt-2 text-zinc-500 dark:text-zinc-400">It is saved without a price, never decides the cheapest or the best value, and is checked again weekly — if the page becomes readable, DipCatch starts tracking it by itself.</p>
+                        <p className="mt-2">It is saved without a price, never decides the cheapest or the best value, and is checked again weekly — if the page becomes readable, DipCatch starts tracking it by itself.</p>
                     )}
                 </Callout>
             )}
@@ -167,7 +162,7 @@ export function AddShopPanel({ product, suggestions, start = null, onAdded }: Pr
     );
 }
 
-type Stage = 'form' | 'checking' | 'question' | 'preview';
+type Stage = 'form' | 'checking' | 'question' | 'preview' | 'error';
 
 function stageOf({ checking, result }: ShopProbe): Stage {
     if (result?.state === 'manual_selector' || result?.state === 'variant_chooser') {
@@ -178,12 +173,12 @@ function stageOf({ checking, result }: ShopProbe): Stage {
         return 'checking';
     }
 
-    return result?.state === 'preview' ? 'preview' : 'form';
+    return result?.state ?? 'form';
 }
 
 /**
  * Each stage takes away the button that had focus. The next one gets it: the
- * address when the form is back, the panel itself otherwise.
+ * address when the form is there, the panel itself otherwise.
  */
 function useFocusOnStage(stage: Stage, urlInput: React.RefObject<HTMLInputElement | null>): React.RefObject<HTMLDivElement | null> {
     const root = useRef<HTMLDivElement>(null);
@@ -197,7 +192,7 @@ function useFocusOnStage(stage: Stage, urlInput: React.RefObject<HTMLInputElemen
         before.current = stage;
 
         if ([null, document.body, root.current].includes(document.activeElement as HTMLElement | null)) {
-            (stage === 'form' ? urlInput.current : root.current)?.focus({ preventScroll: true });
+            (stage === 'form' || stage === 'error' ? urlInput.current : root.current)?.focus({ preventScroll: true });
         }
     }, [stage, urlInput]);
 

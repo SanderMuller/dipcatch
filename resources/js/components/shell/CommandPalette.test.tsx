@@ -1,3 +1,4 @@
+import { router } from '@inertiajs/react';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
@@ -119,4 +120,21 @@ test('an empty search counts once, also when the search is opened again', async 
     } finally {
         vi.useRealTimers();
     }
+});
+
+test('the arrow keys and Enter work before anything is typed', async () => {
+    answerWith(nothing);
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => undefined);
+    renderOnPage(<CommandPalette />);
+    const input = await openPalette();
+    await waitFor(() => {
+        expect(input.getAttribute('aria-activedescendant')).not.toBeNull();
+    });
+    const first = input.getAttribute('aria-activedescendant');
+
+    await userEvent.keyboard('{ArrowDown}');
+    expect(input.getAttribute('aria-activedescendant')).not.toBe(first);
+    await userEvent.keyboard('{Enter}');
+
+    expect(visit).toHaveBeenCalledExactlyOnceWith('/app/products');
 });

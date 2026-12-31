@@ -144,7 +144,8 @@ function PaletteSearch({ close, loggedTerms }: { close: () => void; loggedTerms:
     };
 
     return (
-        <Combobox onChange={go}>
+        // `immediate`: the arrow keys work before anything is typed.
+        <Combobox immediate onChange={go}>
             <div className="flex items-center gap-2 border-b border-zinc-200 px-3 dark:border-zinc-600">
                 {searching
                     ? <Spinner className="size-5 text-zinc-400" />
@@ -291,7 +292,7 @@ function Item({ destination, test, children }: { destination: Destination; test?
         <ComboboxOption
             value={destination}
             data-test={test}
-            className={cn('group/option flex min-h-9 cursor-pointer items-center rounded-md px-2 text-sm font-medium text-zinc-800 data-focus:bg-zinc-100 dark:text-white dark:data-focus:bg-zinc-600', test === undefined ? 'gap-2' : 'gap-3 py-2')}
+            className={cn('group/option flex min-h-9 cursor-pointer items-center rounded-md px-2 text-sm font-medium text-zinc-800 data-focus:bg-zinc-100 data-focus:outline-2 data-focus:-outline-offset-2 data-focus:outline-brand dark:text-white dark:data-focus:bg-zinc-600', test === undefined ? 'gap-2' : 'gap-3 py-2')}
         >
             {children}
         </ComboboxOption>

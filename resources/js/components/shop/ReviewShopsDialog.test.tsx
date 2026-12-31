@@ -65,7 +65,7 @@ const position = async (text: string): Promise<void> => {
 
 async function press(test: string): Promise<void> {
     await waitFor(() => {
-        expect((screen.getByTestId(test) as HTMLButtonElement).disabled).toBe(false);
+        expect(screen.getByTestId(test).getAttribute('aria-disabled')).not.toBe('true');
     });
     fireEvent.click(screen.getByTestId(test));
 }
@@ -91,7 +91,9 @@ test('walks the suggestions, sums up at the end, and tells the dashboard that so
     await press('review-skip');
 
     const done = await screen.findByTestId('review-done');
-    expect(done.textContent).toContain('You added 1 shop. 1 suggestion is hidden for its product. 1 skipped suggestion stays on the dashboard.');
+    const summary = 'You added 1 shop. 1 suggestion is hidden for its product. 1 skipped suggestion stays on the dashboard.';
+    expect(done.textContent).toContain(summary);
+    expect(screen.getByTestId('review-ending').textContent).toBe(`All suggestions reviewed. ${summary}`);
     expect(post).toHaveBeenCalledTimes(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
@@ -254,4 +256,89 @@ test('the focus stays in the dialog when the page turns out to be gone', async (
     await screen.findByTestId('review-page-gone');
 
     expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+});
+
+test('a page found gone while the suggestion is being hidden counts once', async () => {
+    let answerPage = (): void => undefined;
+    const answer = serve([cheese, coffee], goneResult());
+    const answers = answer.getMockImplementation() as typeof fetch;
+    answer.mockImplementation(async (input, init) => {
+        if ((input as string).includes('shop-probe')) {
+            await new Promise<void>((resolve) => {
+                answerPage = resolve;
+            });
+        }
+
+        return answers(input, init);
+    });
+    const post = vi.spyOn(router, 'post').mockImplementation((_url, _data, options) => {
+        options?.onStart?.({} as never);
+    });
+    const onChanged = open();
+    await screen.findByTestId('review-decline');
+    await press('review-decline');
+
+    answerPage();
+    await screen.findByTestId('review-page-gone');
+    act(() => {
+        void post.mock.calls[0]?.[2]?.onSuccess?.({} as never);
+        // A second end of the same step takes no other suggestion away.
+        void post.mock.calls[0]?.[2]?.onSuccess?.({} as never);
+    });
+
+    await position('Suggestion 2 of 2');
+    await press('review-skip');
+    expect((await screen.findByTestId('review-done')).textContent).toContain('You added no shops. 1 suggestion was removed, because the shop no longer sells the product. 1 skipped suggestion stays on the dashboard.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onChanged).toHaveBeenCalledOnce();
+});
+
+test.each<[string, ProbeResult, string]>([
+    ['a price', previewResult(), 'Price found at Example'],
+    ['variants', { state: 'variant_chooser', chosen: null, variants: [{ key: 'a', label: '3 kg', description: '' }] }, 'Multiple variants on this page.'],
+    ['no price', { state: 'manual_selector', message: null }, 'We couldn’t find the price on that page.'],
+])('says that it reads the page, and what it found: %s', async (_name, page, found) => {
+    let answerPage = (): void => undefined;
+    const answer = serve([cheese], page);
+    const answers = answer.getMockImplementation() as typeof fetch;
+    answer.mockImplementation(async (input, init) => {
+        if ((input as string).includes('shop-probe')) {
+            await new Promise<void>((resolve) => {
+                answerPage = resolve;
+            });
+        }
+
+        return answers(input, init);
+    });
+    open();
+
+    const status = await screen.findByTestId('review-status');
+    await waitFor(() => {
+        expect(status.textContent).toBe('Reading the product page on Spar. This takes a few seconds.');
+    });
+
+    answerPage();
+    await waitFor(() => {
+        expect(status.textContent).toContain(found);
+    });
+});
+
+test('the focus goes to the question when the button that had it is gone', async () => {
+    let fails = true;
+    const answer = serve([cheese]);
+    const answers = answer.getMockImplementation() as typeof fetch;
+    answer.mockImplementation(async (input, init) => fails && /shop-review\/\w/.test(input as string)
+        ? Promise.resolve(new Response('', { status: 500 }))
+        : answers(input, init));
+    open();
+    const again = within(await screen.findByTestId('review-product-failed')).getByRole('button', { name: 'Try again' });
+    again.focus();
+
+    fails = false;
+    fireEvent.click(again);
+    await screen.findByTestId('review-product-title');
+
+    expect(document.activeElement?.contains(screen.getByTestId('review-position'))).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
 });

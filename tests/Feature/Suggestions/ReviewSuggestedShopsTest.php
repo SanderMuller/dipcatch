@@ -181,6 +181,17 @@ it('drops a web suggestion whose page is gone, and says so instead of asking for
     'a 404' => [fn () => Http::response('', 404)],
 ]);
 
+it('drops a web suggestion whose page is gone once a variant is chosen on it', function (): void {
+    $product = reviewProduct(User::factory()->create(), 'Beemster Extra belegen 48+ plakken');
+    $finding = reviewFinding($product);
+    $this->actingAs($product->user()->sole());
+    Http::fake(['https://kaas.example/robots.txt' => Http::response('', 404), $finding->url => Http::response('', 404)]);
+
+    probeShop($finding->url, $product, ['finding_id' => $finding->id, 'variant_key' => 'large'])->assertOk()->assertJsonPath('error.gone', true);
+
+    expect($finding->refresh()->status)->toBe(WebFindingStatus::Unreadable);
+});
+
 it('keeps a web suggestion whose shop refuses or has a problem', function (int $status): void {
     $product = reviewProduct(User::factory()->create(), 'Beemster Extra belegen 48+ plakken');
     $finding = reviewFinding($product);

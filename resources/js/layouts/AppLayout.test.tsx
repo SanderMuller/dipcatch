@@ -101,6 +101,17 @@ test('the mobile menu opens on its button and closes on Escape', async () => {
     expect(document.activeElement).toBe(button);
 });
 
+test('a link in the mobile menu closes it, also one to the page itself', async () => {
+    vi.spyOn(router, 'visit').mockImplementation(() => undefined);
+    renderOnPage(<AppLayout />, {}, '/app/products');
+    const button = screen.getByRole('button', { name: 'Menu' });
+
+    await userEvent.click(button);
+    await userEvent.click(within(document.getElementById('app-menu')!).getByText('Products'));
+
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+});
+
 test('the admin panel is offered to an admin alone', async () => {
     const { unmount } = renderOnPage(<AppLayout />, { auth: { user: { ...testUser, isAdmin: true } } });
     await userEvent.click(screen.getAllByTestId('sidebar-menu-button')[0]!);

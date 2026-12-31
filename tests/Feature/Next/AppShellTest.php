@@ -96,16 +96,28 @@ it('makes the browser forget the pages of a session that ended by itself', funct
 
 it('lets an account without a verified address use the layout around its profile page', function (): void {
     $user = User::factory()->unverified()->create();
-    $product = Product::factory()->for($user)->create();
+    $product = Product::factory()->for($user)->create(['listed_at' => now()]);
     $this->actingAs($user);
 
     $this->get(route('profile.edit'))->assertOk();
     $this->getJson(route('app.search', ['q' => 'x']))->assertOk();
-    $this->from(route('profile.edit'))->post(route('app.shopping-list.items.store', $product))->assertRedirect(route('profile.edit'));
+    $this->from(route('profile.edit'))->delete(route('app.shopping-list.items.destroy', $product))->assertRedirect(route('profile.edit'));
     $this->from(route('profile.edit'))->post(route('app.alerts.read-all'))->assertRedirect(route('profile.edit'));
 
-    expect($product->refresh()->listed_at)->not->toBeNull();
+    expect($product->refresh()->listed_at)->toBeNull();
+});
+
+it('keeps what the pages themselves do behind a verified address', function (): void {
+    $user = User::factory()->unverified()->create();
+    $product = Product::factory()->for($user)->create();
+    $this->actingAs($user);
+
     $this->get(route('app.products.show', $product))->assertRedirect(route('verification.notice'));
+    $this->post(route('app.shopping-list.items.store', $product))->assertRedirect(route('verification.notice'));
+    $this->post(route('app.ai-prompts.switch-on', 'product_list'))->assertRedirect(route('verification.notice'));
+    $this->post(route('app.ai-prompts.dismiss', 'product_list'))->assertRedirect(route('verification.notice'));
+
+    expect($product->refresh()->listed_at)->toBeNull();
 });
 
 it('refuses a request of a timer without sending the page elsewhere', function (string $route, bool $signedIn, bool $newVersion): void {

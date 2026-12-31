@@ -89,6 +89,12 @@ function Header(): ReactElement {
     // By address, so opening a page closes the sheet.
     const [openAt, setOpenAt] = useState<string | null>(null);
     const open = openAt === url;
+
+    // Else it would be open again once that address is back.
+    if (openAt !== null && ! open) {
+        setOpenAt(null);
+    }
+
     const menuButton = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
@@ -166,13 +172,19 @@ function Header(): ReactElement {
             </div>
 
             <div id="app-menu" hidden={! open} className="lg:hidden">
-                <MobileMenu path={path} pitch={proPitch ?? null} />
+                <MobileMenu
+                    path={path}
+                    pitch={proPitch ?? null}
+                    onLeave={() => {
+                        setOpenAt(null);
+                    }}
+                />
             </div>
         </header>
     );
 }
 
-function MobileMenu({ path, pitch }: { path: string; pitch: ProPitch | null }): ReactElement {
+function MobileMenu({ path, pitch, onLeave }: { path: string; pitch: ProPitch | null; onLeave: () => void }): ReactElement {
     const { user } = usePage().props.auth;
 
     return (
@@ -183,10 +195,11 @@ function MobileMenu({ path, pitch }: { path: string; pitch: ProPitch | null }): 
 
                 return link.external === true
                     ? <a key={link.route} href={route(link.route)} className={classes} data-test={link.test}>{link.label}</a>
-                    : <Link key={link.route} href={route(link.route)} aria-current={current ? 'page' : undefined} className={classes} data-test={link.test}>{link.label}</Link>;
+                    // Closed here too: a link to this very page changes no address.
+                    : <Link key={link.route} href={route(link.route)} onClick={onLeave} aria-current={current ? 'page' : undefined} className={classes} data-test={link.test}>{link.label}</Link>;
             })}
             {pitch?.canBuy === true && (
-                <Link href={route('app.pro')} className={cn('mt-2 flex items-center gap-2 rounded-xl px-3 py-2.5 text-base font-medium sm:hidden', PRO_GRADIENT)}>
+                <Link href={route('app.pro')} onClick={onLeave} className={cn('mt-2 flex items-center gap-2 rounded-xl px-3 py-2.5 text-base font-medium sm:hidden', PRO_GRADIENT)}>
                     <SparklesIcon className="size-4" aria-hidden="true" />
                     {pitch.buttonLabel}
                 </Link>
