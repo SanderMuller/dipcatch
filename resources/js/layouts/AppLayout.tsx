@@ -243,8 +243,8 @@ export function AffiliateDisclosure({ shops, className }: { shops: string[]; cla
     return (
         <p className={cn('text-xs text-zinc-500 dark:text-zinc-400', className)} data-test="affiliate-disclosure">
             Links to {shops.join(' and ')} are affiliate links: the shop may pay DipCatch a commission when you buy, at no cost to you. It never changes which shop comes first.
-            {shops.includes('bol.com') && ' DipCatch is not a bol.com site.'}
-            {shops.includes('Amazon') && ' As an Amazon Associate, DipCatch earns from qualifying purchases.'}
+            {shops.some((shop) => shop === 'bol.com') && ' DipCatch is not a bol.com site.'}
+            {shops.some((shop) => shop === 'Amazon') && ' As an Amazon Associate, DipCatch earns from qualifying purchases.'}
         </p>
     );
 }

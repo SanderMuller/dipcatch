@@ -72,7 +72,8 @@ final class ProductFeatureController extends Controller
      */
     private function hiddenShops(User $user): array
     {
-        return array_values($user->hiddenShops()->orderBy('label')->get()->map(static fn (HiddenShop $shop): array => [
+        // Sorted here: whether the database puts SPAR before koffie.test depends on its collation.
+        return array_values($user->hiddenShops()->get()->sortBy('label', SORT_NATURAL | SORT_FLAG_CASE)->map(static fn (HiddenShop $shop): array => [
             'host' => $shop->host,
             'label' => $shop->label,
             'favicon' => Favicon::url($shop->host),
