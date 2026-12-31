@@ -20,9 +20,10 @@ use Illuminate\Support\Str;
  * A shop with too little evidence, or whose stored price no fresh reading
  * backs, gets nothing at all.
  *
- * Each shop's history is cached for an hour, and cleared when a check or a
- * change to the shop could move it. The rules that depend on the time, the
- * freshness and the promotion boundaries, run on every read.
+ * Each shop's history is cached until its next check, and cleared when a check
+ * or a change to the shop could move it; the check then reads it again
+ * ({@see warm()}), so a page finds it ready. The rules that depend on the time,
+ * the freshness and the promotion boundaries, run on every read.
  *
  * @phpstan-import-type History from VerdictHistory
  */
@@ -31,7 +32,8 @@ final class PriceVerdicts
     /** Versioned: an entry of an older shape must not be read after a deploy. */
     private const string CACHE_PREFIX = 'price-verdict:v1:';
 
-    private const int CACHE_SECONDS = 3600;
+    /** Longer than the day between two checks, so {@see warm()} leaves no gap. */
+    private const int CACHE_SECONDS = 36 * 3600;
 
     /** Far longer than an entry lives, so an expired generation matches no entry. */
     private const int GENERATION_DAYS = 30;
@@ -109,6 +111,16 @@ final class PriceVerdicts
     public static function forget(string $shopId): void
     {
         DB::afterCommit(static fn (): bool => Cache::put(self::generationKey($shopId), Str::random(), now()->addDays(self::GENERATION_DAYS)));
+    }
+
+    /**
+     * Reads a shop's history into the cache after a check, in the background:
+     * a page that finds none of its shops there reads thousands of old rows.
+     * A failure costs only that head start, never the check.
+     */
+    public static function warm(string $shopId): void
+    {
+        rescue(static fn (): array => self::forShops(Shop::query()->whereKey($shopId)->get()));
     }
 
     private static function entryKey(string $shopId): string
