@@ -33,7 +33,7 @@ final class ShoppingListPresenter
             // not every item it sells: a shop that sells an item another shop
             // has cheaper would otherwise count it too.
             'shops' => array_map(static fn (array $shop): array => [
-                ...ShopPresenter::name($shop['host']),
+                ...(array) ShopPresenter::name($shop['host']),
                 'going' => ! in_array($shop['host'], $skip, strict: true),
                 'toBuy' => $toBuyAt[$shop['host']] ?? 0,
             ], $list->shops),

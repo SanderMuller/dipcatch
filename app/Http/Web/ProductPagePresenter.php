@@ -6,6 +6,7 @@ use App\Actions\Products\CategoriseProduct;
 use App\Billing\Entitlements;
 use App\Billing\Plan;
 use App\Billing\ProPitch;
+use App\Http\Web\Data\ShopPrice;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -55,7 +56,7 @@ final class ProductPagePresenter
         return [
             'perUnit' => $perUnit,
             'price' => $perUnit
-                ? ['text' => $headline->text(), 'regular' => ProductPresenter::regularUnitPrice($headline)]
+                ? new ShopPrice(text: $headline->text(), regular: ProductPresenter::regularUnitPrice($headline))
                 : ShopPresenter::price($shop, $product->cheapest_price === null ? null : (string) $product->cheapest_price, $product->currency),
             'pack' => $perUnit ? ShopPresenter::packLine($headline->packLine()) : null,
             'unitLine' => $headline->unitLine(),

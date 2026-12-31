@@ -1,5 +1,5 @@
 import type { CatalogueSuggestion, ProbeResult, ReviewItem, ReviewProduct, ShopComparison, ShopPreview, ShopSuggestionsData, WebSuggestion } from '@/types/add-shop';
-import type { ShopName } from '@/types/shop';
+import type { ShopName } from '@/types/generated';
 
 export function shopNamed(name: string, host = `${name.toLowerCase()}.example`): ShopName {
     return { name, host, favicon: `https://icons.example/${host}` };

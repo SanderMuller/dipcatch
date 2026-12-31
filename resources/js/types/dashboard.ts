@@ -1,7 +1,6 @@
 import type { OptionGroup } from '@/components/ui/Select';
 import type { TitleWord } from './add-shop';
-import type { AiPrompt, ProductCardData } from './product';
-import type { ShopLink, ShopName } from './shop';
+import type { AiPrompt, ProductCard as ProductCardData, ShopLink, ShopName } from './generated';
 
 /** The shapes of the dashboard's presenters in `App\Http\Web`. */
 

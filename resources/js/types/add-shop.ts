@@ -1,5 +1,4 @@
-import type { AiPrompt } from './product';
-import type { ShopLink, ShopName, Stock } from './shop';
+import type { AiPrompt, ShopLink, ShopName, Stock } from './generated';
 
 /** The shapes of `App\Http\Web\ProbePresenter`, `ShopComparisonPresenter` and `ShopSuggestionsPresenter`. */
 

@@ -4,6 +4,10 @@ namespace App\Http\Web;
 
 use App\Billing\ProPitch;
 use App\Enums\AiFeature;
+use App\Http\Web\Data\AlertItem;
+use App\Http\Web\Data\Bell;
+use App\Http\Web\Data\ListMenuItem;
+use App\Http\Web\Data\ShoppingMenu;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\TypeSafe\TypeSafeClient;
@@ -26,18 +30,16 @@ final class ShellPresenter
 
     /**
      * Whether a Pro hint may show, and what its button says. See {@see ProPitch}.
-     *
-     * @return array{canBuy: bool, offersTrial: bool, buttonLabel: string}|null
      */
-    public static function proPitch(User $user): ?array
+    public static function proPitch(User $user): ?Data\ProPitch
     {
         $pitch = ProPitch::for($user);
 
-        return $pitch === null ? null : [
-            'canBuy' => $pitch->canBuy,
-            'offersTrial' => $pitch->offersTrial,
-            'buttonLabel' => $pitch->buttonLabel(),
-        ];
+        return $pitch === null ? null : new Data\ProPitch(
+            canBuy: $pitch->canBuy,
+            offersTrial: $pitch->offersTrial,
+            buttonLabel: $pitch->buttonLabel(),
+        );
     }
 
     /**
@@ -46,7 +48,7 @@ final class ShellPresenter
      * `ai_offer_shown_at`. On every page, so it reaches each way into Pro: a
      * checkout, a trial, Pro given by an admin, and older accounts.
      *
-     * @return list<array{value: string, label: string, does: list<string>}>|null
+     * @return list<Data\AiFeature>|null
      */
     public static function aiOffer(User $user): ?array
     {
@@ -60,48 +62,54 @@ final class ShellPresenter
             static fn (AiFeature $feature): bool => ! $feature->isOn($user) && $feature->planAllows($user),
         ));
 
-        return $offered === [] ? null : array_map(static fn (AiFeature $feature): array => [
-            'value' => $feature->value,
-            'label' => $feature->label(),
-            'does' => array_values($feature->does()),
-        ], $offered);
+        return $offered === [] ? null : array_map(static fn (AiFeature $feature): Data\AiFeature => new Data\AiFeature(
+            value: $feature->value,
+            label: $feature->label(),
+            does: array_values($feature->does()),
+        ), $offered);
     }
 
-    /**
-     * @return array{unreadCount: int, items: list<array<string, mixed>>}
-     */
-    public static function bell(User $user): array
+    public static function bell(User $user): Bell
     {
         $notifications = $user->notifications()->latest()->limit(self::ALERTS)->get();
         $products = NotificationPresenter::productsFor($user, $notifications);
 
-        return [
-            'unreadCount' => $user->unreadNotifications()->count(),
-            'items' => array_values($notifications->map(static function (DatabaseNotification $notification) use ($products): array {
+        return new Bell(
+            unreadCount: $user->unreadNotifications()->count(),
+            items: array_values($notifications->map(static function (DatabaseNotification $notification) use ($products): AlertItem {
                 $alert = NotificationPresenter::present($notification);
                 $product = $products->get((string) NotificationPresenter::productId($notification));
 
-                return [
-                    ...$alert,
-                    'id' => $notification->id,
-                    'unread' => $notification->read_at === null,
-                    'ago' => $notification->created_at?->diffForHumans(),
-                    'hasProduct' => $product instanceof Product,
-                    'image' => $product instanceof Product ? ProductPresenter::thumbnail($product) : null,
-                    // Struck through beside a bundle's price.
-                    'regularPrice' => $alert['bundleLabel'] === null ? null : MoneyFormatter::format($alert['singleItemPrice'], $alert['currency'] ?? 'EUR'),
-                ];
+                return new AlertItem(
+                    id: $notification->id,
+                    unread: $notification->read_at === null,
+                    ago: $notification->created_at?->diffForHumans(),
+                    hasProduct: $product instanceof Product,
+                    image: $product instanceof Product ? ProductPresenter::thumbnail($product) : null,
+                    title: $alert['title'],
+                    body: $alert['body'],
+                    url: $alert['url'],
+                    host: $alert['host'],
+                    price: $alert['price'],
+                    pack: $alert['pack'],
+                    unitFigure: $alert['unitFigure'],
+                    leadsWithUnit: $alert['leadsWithUnit'],
+                    change: $alert['change'],
+                    target: $alert['target'],
+                    betterValue: $alert['betterValue'],
+                    bundleLabel: $alert['bundleLabel'],
+                    regularPrice: $alert['bundleLabel'] === null ? null : MoneyFormatter::format($alert['singleItemPrice'], $alert['currency'] ?? 'EUR'),
+                    alsoCheck: $alert['alsoCheck'],
+                );
             })->all()),
-        ];
+        );
     }
 
     /**
      * The list icon beside the bell: how much is left to buy, and the first
      * few items. A fixed number of queries whatever the list's size.
-     *
-     * @return array{listedCount: int, openCount: int, crossedIds: list<string>, items: list<array<string, mixed>>}
      */
-    public static function shoppingMenu(User $user): array
+    public static function shoppingMenu(User $user): ShoppingMenu
     {
         // Every id with its state in one query: the menu keeps the items
         // crossed off in it on show, and must drop one that left the list.
@@ -125,24 +133,24 @@ final class ShellPresenter
             ->get()
             ->all();
 
-        return [
-            'listedCount' => $listed->count(),
-            'openCount' => $openCount,
-            'crossedIds' => array_values(array_filter($crossed->pluck('id')->all(), is_string(...))),
-            'items' => array_values(array_map(static function (Product $product): array {
+        return new ShoppingMenu(
+            listedCount: $listed->count(),
+            openCount: $openCount,
+            crossedIds: array_values(array_filter($crossed->pluck('id')->all(), is_string(...))),
+            items: array_values(array_map(static function (Product $product): ListMenuItem {
                 $item = ShoppingList::item($product);
 
-                return [
-                    'id' => $product->id,
-                    'title' => $product->title,
-                    'image' => ProductPresenter::thumbnail($product),
-                    'detail' => $item['shop'] === null
+                return new ListMenuItem(
+                    id: $product->id,
+                    title: $product->title,
+                    image: ProductPresenter::thumbnail($product),
+                    detail: $item['shop'] === null
                         ? __('No shop sells this now')
                         : $item['headline']->text() . ' · ' . $item['shop']->displayName(),
-                    'listedAt' => $product->listed_at?->getTimestamp() ?? 0,
-                ];
+                    listedAt: $product->listed_at?->getTimestamp() ?? 0,
+                );
             }, $open)),
-        ];
+        );
     }
 
     /**

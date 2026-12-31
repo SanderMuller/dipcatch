@@ -1,4 +1,4 @@
-import type { ListMenuItem, ShoppingMenu } from '@/types/shell';
+import type { ListMenuItem, ShoppingMenu } from '@/types/generated';
 import { withCrossedOff, withListed, withoutListed } from './shoppingMenu';
 
 const item = (id: string): ListMenuItem => ({ id, title: id, image: null, detail: '', listedAt: 1 });

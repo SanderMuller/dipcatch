@@ -8,6 +8,7 @@ use App\Http\Controllers\App\Concerns\ReadsOwnAccount;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\App\ProductPageRequest;
 use App\Http\Web\AiPromptPresenter;
+use App\Http\Web\Data\AiPrompt;
 use App\Http\Web\PriceHistoryPresenter;
 use App\Http\Web\ProductPagePresenter;
 use App\Http\Web\ProductShopsPresenter;
@@ -44,7 +45,7 @@ final class ProductPageController extends Controller
             // refusal, after a live fetch of the page.
             'shopSuggestions' => Inertia::defer(static fn (): ?array => $limits->canAddShop($product) ? ShopSuggestionsPresenter::of($product, $user) : null),
             // After the suggestions: both can offer the same AI feature, and the first to ask gets it.
-            'packSizePrompt' => Inertia::defer(static fn (): ?array => AiPromptPresenter::at(AiPromptPlace::PackSize, $user)),
+            'packSizePrompt' => Inertia::defer(static fn (): ?AiPrompt => AiPromptPresenter::at(AiPromptPlace::PackSize, $user)),
         ]);
     }
 }

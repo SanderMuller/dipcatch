@@ -92,7 +92,7 @@ final readonly class SuggestedShopsPresenter
     private static function shop(array $row, bool $aiChecked): array
     {
         return [
-            'shop' => [...ShopPresenter::linkTo($row['host'], $row['url']), 'name' => $row['shop']],
+            'shop' => ShopPresenter::linkTo($row['host'], $row['url'], $row['shop']),
             'title' => $row['name'],
             'price' => implode(' · ', array_filter([$row['unitPrice'], $row['packPrice']])),
             'priceSource' => match (true) {

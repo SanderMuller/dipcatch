@@ -46,7 +46,7 @@ final class ProductFormPresenter
     /**
      * The photos the shops reported, to pick from instead of pasting an address.
      *
-     * @return list<array{url: string, shop: array{host: string, name: string, favicon: string}}>
+     * @return list<array{url: string, shop: Data\ShopName}>
      */
     public static function shopImages(Product $product): array
     {
@@ -82,7 +82,7 @@ final class ProductFormPresenter
      * What helps a product without a category: a suggestion that waits for an
      * answer, or a button to ask for one. Null while the AI has no key.
      *
-     * @return array{canAsk: bool, suggestion: array{value: string, label: string}|null, aiPrompt: array<string, string>|null}|null
+     * @return array{canAsk: bool, suggestion: array{value: string, label: string}|null, aiPrompt: Data\AiPrompt|null}|null
      */
     private static function categoryHelp(Product $product, User $user): ?array
     {

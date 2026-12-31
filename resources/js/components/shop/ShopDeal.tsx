@@ -2,7 +2,7 @@ import { CalendarDaysIcon } from '@heroicons/react/16/solid';
 import type { ReactElement } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/lib/cn';
-import type { ShopDeal as ShopDealData } from '@/types/shop';
+import type { ShopDeal as ShopDealData } from '@/types/generated';
 
 const small = 'text-base text-zinc-500 sm:text-sm dark:text-zinc-400';
 

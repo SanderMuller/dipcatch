@@ -1,4 +1,4 @@
-import type { ListMenuItem, ShoppingMenu } from '@/types/shell';
+import type { ListMenuItem, ShoppingMenu } from '@/types/generated';
 
 /*
  * What the list menu says before the server has answered. Inertia applies such

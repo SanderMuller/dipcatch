@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Billing\BillingGate;
+use App\Http\Web\Data\AuthUser;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
@@ -73,10 +74,7 @@ final class HandleInertiaRequests extends Middleware
         return in_array(self::class, $this->router->gatherRouteMiddleware($route), strict: true);
     }
 
-    /**
-     * @return array{name: string, email: string, initials: string, isAdmin: bool, isPro: bool, canUpgrade: bool, needsTimezone: bool}|null
-     */
-    private function user(Request $request): ?array
+    private function user(Request $request): ?AuthUser
     {
         $user = $request->user();
 
@@ -86,15 +84,15 @@ final class HandleInertiaRequests extends Middleware
 
         $isPro = $user->isPro();
 
-        return [
-            'name' => $user->name,
-            'email' => $user->email,
-            'initials' => $user->initials(),
-            'isAdmin' => $user->is_admin,
-            'isPro' => $isPro,
+        return new AuthUser(
+            name: $user->name,
+            email: $user->email,
+            initials: $user->initials(),
+            isAdmin: $user->is_admin,
+            isPro: $isPro,
             // Only for someone who can buy it now.
-            'canUpgrade' => ! $isPro && ! $user->hasLivePlaySubscription() && BillingGate::isOpen(),
-            'needsTimezone' => $user->timezone_detected_at === null,
-        ];
+            canUpgrade: ! $isPro && ! $user->hasLivePlaySubscription() && BillingGate::isOpen(),
+            needsTimezone: $user->timezone_detected_at === null,
+        );
     }
 }

@@ -41,7 +41,7 @@ final class SearchController extends Controller
                 ];
             }),
             'shops' => array_map(static fn (array $shop): array => [
-                ...ShopPresenter::name($shop['host']),
+                ...(array) ShopPresenter::name($shop['host']),
                 'isNamed' => ShopNames::of($shop['host']) !== null,
             ], $search->shops($term)),
             'categories' => $search->categories($term),

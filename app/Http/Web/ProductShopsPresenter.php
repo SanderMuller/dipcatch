@@ -117,7 +117,7 @@ final class ProductShopsPresenter
     }
 
     /**
-     * @return array{line: ?array<string, mixed>, price: string, hint: string}
+     * @return array{line: ?Data\PackLine, price: string, hint: string}
      */
     private static function pack(Shop $shop, PackLine $line): array
     {

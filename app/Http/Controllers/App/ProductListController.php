@@ -12,6 +12,7 @@ use App\Http\Controllers\App\Concerns\ReadsOwnAccount;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\App\ProductListRequest;
 use App\Http\Web\AiPromptPresenter;
+use App\Http\Web\Data\AiPrompt;
 use App\Http\Web\ProductListPresenter;
 use App\Http\Web\ShopPresenter;
 use App\Models\User;
@@ -56,7 +57,7 @@ final class ProductListController extends Controller
             'autoCategoriesPromo' => fn (): ?array => $this->autoCategoriesPromo($user, $filter),
             'canAddProduct' => static fn (): bool => $limits->canAddProduct($user),
             'productLimitHint' => fn (): ?string => $this->productLimitHint($user),
-            'aiPrompt' => static fn (): ?array => AiPromptPresenter::at(AiPromptPlace::ProductList, $user),
+            'aiPrompt' => static fn (): ?AiPrompt => AiPromptPresenter::at(AiPromptPlace::ProductList, $user),
         ]);
     }
 

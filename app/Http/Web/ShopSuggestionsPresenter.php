@@ -33,7 +33,7 @@ final class ShopSuggestionsPresenter
      *     catalogueUsable: bool,
      *     discovery: array{running: bool, queuedAt: ?int, startedSecondsAgo: ?int},
      *     polling: array{fastEvery: int, fastFor: int, every: int, for: int},
-     *     aiPrompt: ?array<string, string>
+     *     aiPrompt: Data\AiPrompt|null
      * }
      */
     public static function of(Product $product, User $user): array
@@ -82,7 +82,7 @@ final class ShopSuggestionsPresenter
         return [
             'chain' => $suggestion->chain,
             'externalId' => $suggestion->externalId,
-            'shop' => [...ShopPresenter::name((string) parse_url($suggestion->url, PHP_URL_HOST)), 'name' => $suggestion->chainLabel],
+            'shop' => ShopPresenter::name((string) parse_url($suggestion->url, PHP_URL_HOST), $suggestion->chainLabel),
             'hideName' => HiddenShop::displayName($suggestion->chainLabel),
             'title' => $suggestion->name,
             'unitPrice' => ShopPresenter::unitPriceOf($size, $suggestion->price, 'EUR'),

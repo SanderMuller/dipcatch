@@ -35,7 +35,7 @@ final class ShopReviewController extends Controller
             $byProduct[$row['product']->id][] = [
                 'productId' => $row['product']->id,
                 'host' => $row['host'],
-                'shop' => [...ShopPresenter::name($row['host']), 'name' => $row['shop']],
+                'shop' => ShopPresenter::name($row['host'], $row['shop']),
                 'url' => $row['url'],
                 'findingId' => $row['findingId'],
                 'chain' => $row['chain'],

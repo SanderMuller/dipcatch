@@ -15,10 +15,8 @@ final class HeadlinePresenter
      * beside a per-kilo headline. A drop measured in another basis shows no
      * old figure, because "Was €12" beside "€0.0275 /piece" compares two
      * different things. Its badge says which basis it was measured in.
-     *
-     * @return array{text: string, active: bool, was: ?array{text: string, struck: bool, title: ?string}, drop: ?array{percent: int, measured: string}}
      */
-    public static function price(Product $product, HeadlinePrice $headline): array
+    public static function price(Product $product, HeadlinePrice $headline): Data\HeadlinePrice
     {
         // A drop the price has climbed back out of reads as −0%: shown as none.
         $percent = $product->activeDropPercent();
@@ -45,14 +43,14 @@ final class HeadlinePresenter
             };
         }
 
-        return [
-            'text' => $headline->text(),
-            'active' => $product->active,
-            'was' => $was,
-            'drop' => $drop === null ? null : [
+        return new Data\HeadlinePrice(
+            text: $headline->text(),
+            active: $product->active,
+            was: $was,
+            drop: $drop === null ? null : [
                 'percent' => $percent,
                 'measured' => __('Measured :unit', ['unit' => UnitWord::forCode($drop->comparison_unit) ?? __('per pack')]),
             ],
-        ];
+        );
     }
 }

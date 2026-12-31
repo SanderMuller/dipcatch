@@ -1,5 +1,5 @@
 import type { Alerts, HistoryLine, PageProduct, PriceHistory, ProductPageProps, ShopComparison, ShopRow } from '@/types/product-page';
-import type { ShopLink } from '@/types/shop';
+import type { ShopLink } from '@/types/generated';
 import { shopNamed } from './addShop';
 
 export function shopLink(name: string): ShopLink {

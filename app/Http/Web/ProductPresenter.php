@@ -2,6 +2,8 @@
 
 namespace App\Http\Web;
 
+use App\Http\Web\Data\CardShop;
+use App\Http\Web\Data\ProductCard;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Support\HeadlinePrice;
@@ -39,42 +41,40 @@ final class ProductPresenter
      *
      * `$compare` lists the shops and notes the lowest pack price. The
      * dashboard turns it off: its cards answer what is cheap now and where.
-     *
-     * @return array<string, mixed>
      */
-    public static function card(Product $product, HeadlinePrice $headline, ?ShopPriceVerdict $verdict = null, bool $compare = true): array
+    public static function card(Product $product, HeadlinePrice $headline, ?ShopPriceVerdict $verdict = null, bool $compare = true): ProductCard
     {
         $shop = $headline->shop;
         // The dashboard's deal box states a bundle itself, so there the line
         // covers the rest.
         $deal = $compare || $shop?->liveBundleOffer() === null ? PromotionLabel::runningDeal($shop) : null;
 
-        return [
-            'id' => $product->id,
-            'title' => $product->title,
-            'image' => $product->safeImageUrl(),
-            'active' => $product->active,
-            'atTarget' => $product->active && $product->isAtTarget(),
-            'onList' => $product->isOnShoppingList(),
-            'category' => $product->category?->label(),
-            'price' => HeadlinePresenter::price($product, $headline),
-            'verdict' => ShopPresenter::verdict($verdict),
+        return new ProductCard(
+            id: $product->id,
+            title: $product->title,
+            image: $product->safeImageUrl(),
+            active: $product->active,
+            atTarget: $product->active && $product->isAtTarget(),
+            onList: $product->isOnShoppingList(),
+            category: $product->category?->label(),
+            price: HeadlinePresenter::price($product, $headline),
+            verdict: ShopPresenter::verdict($verdict),
             // Under a pack price, what it comes to per kilo, litre or piece.
-            'unitLine' => $headline->isPerUnit() ? null : self::unitLine($product, $headline),
+            unitLine: $headline->isPerUnit() ? null : self::unitLine($product, $headline),
             // The pack behind a per-unit figure.
-            'pack' => $headline->isPerUnit() ? ShopPresenter::packLine($headline->packLine()) : null,
-            'regularUnitPrice' => self::regularUnitPrice($headline),
-            'deal' => $deal,
-            'lowest' => $compare ? self::lowest($headline) : null,
-            'shops' => $compare ? self::cardShops($product, $headline) : [],
-            'moreShops' => $compare ? max(0, $product->shops->count() - self::CARD_SHOPS) : 0,
-            'bestShop' => $compare || ! $shop instanceof Shop ? null : [
+            pack: $headline->isPerUnit() ? ShopPresenter::packLine($headline->packLine()) : null,
+            regularUnitPrice: self::regularUnitPrice($headline),
+            deal: $deal,
+            lowest: $compare ? self::lowest($headline) : null,
+            shops: $compare ? self::cardShops($product, $headline) : [],
+            moreShops: $compare ? max(0, $product->shops->count() - self::CARD_SHOPS) : 0,
+            bestShop: $compare || ! $shop instanceof Shop ? null : [
                 'shop' => ShopPresenter::link($shop),
                 // The deal line or the deal box states any deadline, once.
                 'deal' => $deal === null ? DealPresenter::of($shop, showSource: false) : null,
                 'deadline' => $shop->liveBundleOffer() !== null || $shop->promotionWindow() !== null ? null : PromotionLabel::short($shop),
             ],
-        ];
+        );
     }
 
     private static function unitLine(Product $product, HeadlinePrice $headline): ?string
@@ -128,24 +128,24 @@ final class ProductPresenter
      * the best value never falls off the short list and a sold-out or
      * trade-only row never outranks a live one.
      *
-     * @return list<array<string, mixed>>
+     * @return list<CardShop>
      */
     private static function cardShops(Product $product, HeadlinePrice $headline): array
     {
         return array_values(self::rankedShops($product, $headline, headlineFirst: true)
             ->take(self::CARD_SHOPS)
-            ->map(static function (Shop $shop) use ($headline): array {
+            ->map(static function (Shop $shop) use ($headline): CardShop {
                 $isBest = $shop->is($headline->shop);
                 $unitPrice = $headline->isComparable($shop) ? $headline->packs->unitPriceOf($shop) : null;
 
-                return [
-                    'shop' => ShopPresenter::link($shop),
-                    'isBest' => $isBest,
+                return new CardShop(
+                    shop: ShopPresenter::link($shop),
+                    isBest: $isBest,
                     // The bundle line above the shops already states the best shop's deadline.
-                    'deadline' => $isBest && $shop->liveBundleOffer() !== null ? null : PromotionLabel::short($shop),
-                    'unitPrice' => $unitPrice === null ? null : $headline->figureFor($shop, $unitPrice),
-                    'price' => ShopPresenter::price($shop),
-                ];
+                    deadline: $isBest && $shop->liveBundleOffer() !== null ? null : PromotionLabel::short($shop),
+                    unitPrice: $unitPrice === null ? null : $headline->figureFor($shop, $unitPrice),
+                    price: ShopPresenter::price($shop),
+                );
             })
             ->all());
     }

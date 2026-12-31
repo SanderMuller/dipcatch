@@ -11,7 +11,7 @@ import { cn } from '@/lib/cn';
 import { focusAfter } from '@/lib/focus';
 import { sendQuietly } from '@/lib/http';
 import { route } from '@/lib/routes';
-import type { AiPrompt } from '@/types/product';
+import type { AiPrompt } from '@/types/generated';
 
 /**
  * Offers one AI feature at a place where the person does its work by hand.

@@ -11,7 +11,7 @@ import { Text } from '@/components/ui/Text';
 import { SettingsSection } from '@/layouts/SettingsLayout';
 import { route } from '@/lib/routes';
 import type { RegionalPreferences } from '@/types/settings';
-import type { AuthUser } from '@/types/shell';
+import type { AuthUser } from '@/types/generated';
 
 type Props = {
     emailVerified: boolean;

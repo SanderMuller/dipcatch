@@ -2,7 +2,7 @@ import { ArrowTopRightOnSquareIcon } from '@heroicons/react/16/solid';
 import type { ReactElement, ReactNode } from 'react';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/cn';
-import type { ShopLink as ShopLinkData, ShopName as ShopNameData } from '@/types/shop';
+import type { ShopLink as ShopLinkData, ShopName as ShopNameData } from '@/types/generated';
 
 /** A shop by its name, with its favicon. */
 export function ShopName({ shop, favicon = true, className }: { shop: ShopNameData; favicon?: boolean | undefined; className?: string | undefined }): ReactElement {

@@ -14,7 +14,8 @@ import { cn } from '@/lib/cn';
 import { route } from '@/lib/routes';
 import { withCrossedOff, withoutListed } from '@/lib/shoppingMenu';
 import { besideOthers } from '@/lib/visits';
-import type { ListMenuItem, SharedProps, ShoppingMenu } from '@/types/shell';
+import type { ListMenuItem, ShoppingMenu } from '@/types/generated';
+import type { SharedProps } from '@/types/shell';
 
 /** The latest few only, so the menu stays the size of a menu. */
 const KEPT = 8;

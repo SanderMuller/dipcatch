@@ -2,6 +2,7 @@
 
 use App\Enums\AiPromptPlace;
 use App\Http\Web\AiPromptPresenter;
+use App\Http\Web\Data\AiPrompt;
 use App\Models\Product;
 use App\Models\User;
 
@@ -22,10 +23,8 @@ function proAccountWithAi(array $attributes = []): User
 
 /**
  * The prompt a new page shows at this place.
- *
- * @return array<string, string>|null
  */
-function promptOnNewPage(AiPromptPlace $place, User $user): ?array
+function promptOnNewPage(AiPromptPlace $place, User $user): ?AiPrompt
 {
     app()->forgetScopedInstances();
 

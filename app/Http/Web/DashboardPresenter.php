@@ -2,6 +2,7 @@
 
 namespace App\Http\Web;
 
+use App\Http\Web\Data\ProductCard;
 use App\Models\Product;
 use App\Models\User;
 use App\Support\DashboardDigest;
@@ -30,12 +31,12 @@ final class DashboardPresenter
         $cards = [...$atAlert, ...$drops];
         $headlines = HeadlinePrice::forProducts($cards);
         $verdicts = PriceVerdicts::forProducts($cards, $headlines);
-        $card = static fn (Product $product): array => ProductPresenter::card($product, $headlines[$product->id], $verdicts[$product->id] ?? null, compare: false);
+        $card = static fn (Product $product): ProductCard => ProductPresenter::card($product, $headlines[$product->id], $verdicts[$product->id] ?? null, compare: false);
 
         return [
             'trips' => self::trips($digest),
             'atAlert' => self::list($atAlert, $card),
-            'drops' => self::list($drops, static fn (Product $product): array => [...$card($product), 'droppedAgo' => $product->last_notified_at?->diffForHumans()]),
+            'drops' => self::list($drops, static fn (Product $product): array => [...(array) $card($product), 'droppedAgo' => $product->last_notified_at?->diffForHumans()]),
             'recent' => self::list($recent, self::recent(...)),
             // One nudge for an account that never compared two shops. It disappears by itself.
             'addSecondShopTo' => $newest instanceof Product && ! $products->comparesShops() ? $newest->id : null,
@@ -54,9 +55,11 @@ final class DashboardPresenter
     }
 
     /**
+     * @template T
+     *
      * @param  EloquentCollection<int, Product>  $products
-     * @param  callable(Product): array<string, mixed>  $present
-     * @return list<array<string, mixed>>
+     * @param  callable(Product): T  $present
+     * @return list<T>
      */
     private static function list(EloquentCollection $products, callable $present): array
     {

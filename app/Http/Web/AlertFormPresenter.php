@@ -100,7 +100,7 @@ final readonly class AlertFormPresenter
      * What the AI shop check would add to the suggestion: the switch for a
      * plan that has it, the plans for one that has not.
      *
-     * @return array{aiPrompt: array<string, string>|null, proTeaser: bool}
+     * @return array{aiPrompt: Data\AiPrompt|null, proTeaser: bool}
      */
     private function aiHelp(User $user): array
     {

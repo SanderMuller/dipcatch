@@ -3,6 +3,7 @@
 namespace App\Http\Web;
 
 use App\Enums\PackProvenance;
+use App\Http\Web\Data\ShopDeal;
 use App\Models\Shop;
 use App\PriceAdapters\BundleOffer;
 use App\PriceAdapters\PromotionWindow;
@@ -22,18 +23,19 @@ final class DealPresenter
      * Null when the shop states no deal. `$showSource` quotes the shop's
      * page. `$packs` adds the price per unit of an announced bundle,
      * comparable with the other rows.
-     *
-     * @return array<string, mixed>|null
      */
-    public static function of(Shop $shop, bool $showSource = true, ?DiscountCheck $beforeDiscount = null, ?ComparablePacks $packs = null): ?array
+    public static function of(Shop $shop, bool $showSource = true, ?DiscountCheck $beforeDiscount = null, ?ComparablePacks $packs = null): ?ShopDeal
     {
         $window = $shop->promotionWindow();
 
         if ($window?->hasNotStarted() === true) {
-            return [
-                ...self::upcoming($shop, $window, $packs),
-                'check' => self::check($beforeDiscount),
-            ];
+            return new ShopDeal(
+                upcoming: self::upcoming($shop, $window, $packs),
+                bundle: null,
+                deadline: null,
+                source: null,
+                check: self::check($beforeDiscount),
+            );
         }
 
         $bundle = $shop->liveBundleOffer();
@@ -44,27 +46,27 @@ final class DealPresenter
 
         $deadline = PromotionLabel::short($shop);
 
-        return [
-            'upcoming' => null,
-            'bundle' => $bundle === null ? null : [
+        return new ShopDeal(
+            upcoming: null,
+            bundle: $bundle === null ? null : [
                 'terms' => BundlePriceLabel::condition($bundle, $shop->currency),
                 'regular' => self::singlePrice($shop),
             ],
-            'deadline' => $showSource ? null : $deadline,
-            'source' => $showSource && $window !== null ? [
+            deadline: $showSource ? null : $deadline,
+            source: $showSource && $window !== null ? [
                 // A bare amount is a reader's own label, not the shop page's words.
                 'quote' => is_numeric($window->label) ? null : $window->label,
                 'deadline' => $deadline,
             ] : null,
-            'check' => self::check($beforeDiscount),
-        ];
+            check: self::check($beforeDiscount),
+        );
     }
 
     /**
      * Announced, not running: what it gives, at which shop and when, so it
      * cannot be read as today's price.
      *
-     * @return array<string, mixed>
+     * @return array{terms: string|null, at: string, unitPrice: array{text: string, estimated: bool}|null, untilThen: string|null, period: string}
      */
     private static function upcoming(Shop $shop, PromotionWindow $window, ?ComparablePacks $packs): array
     {
@@ -72,17 +74,12 @@ final class DealPresenter
         $single = $bundle === null ? null : self::singlePrice($shop);
 
         return [
-            'upcoming' => [
-                'terms' => PromotionLabel::upcomingTerms($shop),
-                'at' => __('at :host', ['host' => $shop->displayName()]),
-                'unitPrice' => $bundle === null ? null : self::announcedUnitPrice($shop, $bundle, $packs),
-                // Until the deal starts this is what a shopper pays.
-                'untilThen' => $single === null ? null : __('Until then: :price each', ['price' => $single]),
-                'period' => PromotionLabel::period($window),
-            ],
-            'bundle' => null,
-            'deadline' => null,
-            'source' => null,
+            'terms' => PromotionLabel::upcomingTerms($shop),
+            'at' => __('at :host', ['host' => $shop->displayName()]),
+            'unitPrice' => $bundle === null ? null : self::announcedUnitPrice($shop, $bundle, $packs),
+            // Until the deal starts this is what a shopper pays.
+            'untilThen' => $single === null ? null : (string) __('Until then: :price each', ['price' => $single]),
+            'period' => PromotionLabel::period($window),
         ];
     }
 
@@ -90,7 +87,7 @@ final class DealPresenter
      * An announced bundle per unit, beside the rows it will compete with. Only
      * where the row leads with a price per unit, so both read alike.
      *
-     * @return array<string, mixed>|null
+     * @return array{text: string, estimated: bool}|null
      */
     private static function announcedUnitPrice(Shop $shop, BundleOffer $bundle, ?ComparablePacks $packs): ?array
     {

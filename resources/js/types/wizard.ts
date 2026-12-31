@@ -1,7 +1,6 @@
 import type { ShopSuggestionsData } from './add-shop';
 import type { AlertFormData } from './alert';
-import type { AiPrompt } from './product';
-import type { ShopLink, ShopName } from './shop';
+import type { AiPrompt, ShopLink, ShopName } from './generated';
 
 /** The shapes of `App\Http\Web\WizardPresenter`, `ProductFormPresenter` and `NameSearchPresenter`. */
 
