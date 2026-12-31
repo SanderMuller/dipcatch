@@ -1,4 +1,4 @@
-import type { CardShop, ProductCardData } from '@/types/product';
+import type { CardShop, ProductCard as ProductCardData } from '@/types/generated';
 
 /** One shop on a product card, by its host. */
 export function cardShop(host: string, changes: Partial<CardShop> = {}): CardShop {

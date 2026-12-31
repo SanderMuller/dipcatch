@@ -7,6 +7,7 @@ use App\Console\Commands\MobileClientCommand;
 use App\Enums\ProductDepartment;
 use App\Enums\ScrapeStatus;
 use App\Http\Mobile\MobileScope;
+use App\Http\Web\Data\AiPrompt;
 use App\Http\Web\ShopSuggestionsPresenter;
 use App\Models\CheckjebonChain;
 use App\Models\CheckjebonPrice;
@@ -152,7 +153,7 @@ function propsText(TestResponse $response): string
  * The other shops the product's owner sees on its page, as a new request
  * reads them.
  *
- * @return array{catalogue: list<array<string, mixed>>, web: list<array<string, mixed>>, catalogueUsable: bool, discovery: array{running: bool, queuedAt: ?int, startedSecondsAgo: ?int}, polling: array{fastEvery: int, fastFor: int, every: int, for: int}, aiPrompt: ?array<string, string>}
+ * @return array{catalogue: list<array<string, mixed>>, web: list<array<string, mixed>>, catalogueUsable: bool, discovery: array{running: bool, queuedAt: ?int, startedSecondsAgo: ?int}, polling: array{fastEvery: int, fastFor: int, every: int, for: int}, aiPrompt: ?AiPrompt}
  */
 function shopSuggestions(Product $product): array
 {

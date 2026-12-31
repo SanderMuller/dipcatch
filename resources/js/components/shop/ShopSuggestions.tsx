@@ -13,7 +13,7 @@ import { route } from '@/lib/routes';
 import { useLast } from '@/lib/useLast';
 import { besideOthers } from '@/lib/visits';
 import type { CatalogueSuggestion, ShopSuggestionsData, WebSuggestion } from '@/types/add-shop';
-import type { ShopName } from '@/types/shop';
+import type { ShopName } from '@/types/generated';
 import { DiscoveryProgress } from './DiscoveryProgress';
 import { HideShopDialog } from './HideShopDialog';
 import type { ShopToHide } from './HideShopDialog';

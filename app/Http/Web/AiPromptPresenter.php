@@ -3,6 +3,7 @@
 namespace App\Http\Web;
 
 use App\Enums\AiPromptPlace;
+use App\Http\Web\Data\AiPrompt;
 use App\Models\User;
 use App\Support\AiPromptsOnPage;
 
@@ -13,10 +14,7 @@ use App\Support\AiPromptsOnPage;
  */
 final class AiPromptPresenter
 {
-    /**
-     * @return array{place: string, feature: string, heading: string, text: string, switchedOnText: string}|null
-     */
-    public static function at(AiPromptPlace $place, User $user): ?array
+    public static function at(AiPromptPlace $place, User $user): ?AiPrompt
     {
         $feature = $place->feature();
 
@@ -24,12 +22,12 @@ final class AiPromptPresenter
             return null;
         }
 
-        return [
-            'place' => $place->value,
-            'feature' => $feature->value,
-            'heading' => __(':feature come with your Pro plan.', ['feature' => $feature->label()]),
-            'text' => $place->text(),
-            'switchedOnText' => $feature->switchedOnText(),
-        ];
+        return new AiPrompt(
+            place: $place->value,
+            feature: $feature->value,
+            heading: __(':feature come with your Pro plan.', ['feature' => $feature->label()]),
+            text: $place->text(),
+            switchedOnText: $feature->switchedOnText(),
+        );
     }
 }

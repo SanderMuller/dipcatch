@@ -19,7 +19,7 @@ import { timedRequest } from '@/lib/failures';
 import { sendQuietly } from '@/lib/http';
 import { route } from '@/lib/routes';
 import type { RouteName } from '@/lib/routes';
-import type { ProPitch } from '@/types/shell';
+import type { ProPitch } from '@/types/generated';
 
 const POLL_MS = 60_000;
 

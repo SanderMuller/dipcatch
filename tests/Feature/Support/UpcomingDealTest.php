@@ -46,19 +46,19 @@ function announcedAhDeal(): Shop
 }
 
 it('shows an announced deal on the card with its terms, its shop and its period', function (): void {
-    expect(DealPresenter::of(announcedAhDeal(), showSource: false))
-        ->toHaveKey('upcoming.terms', '25% korting')
-        ->toHaveKey('upcoming.at', 'at Albert Heijn')
-        ->toHaveKey('upcoming.period', '28 Sep – 4 Oct');
+    expect(DealPresenter::of(announcedAhDeal(), showSource: false)?->upcoming)
+        ->toHaveKey('terms', '25% korting')
+        ->toHaveKey('at', 'at Albert Heijn')
+        ->toHaveKey('period', '28 Sep – 4 Oct');
 });
 
 it('lists an announced deal in the hover details apart from the discount now', function (): void {
     $product = announcedAhDeal()->product()->firstOrFail()->load('shops');
 
     expect(CardDetailsPresenter::of($product, HeadlinePrice::of($product)))
-        ->toHaveKey('upcoming', [['shop' => 'Albert Heijn', 'text' => '25% korting · 28 Sep – 4 Oct']])
-        ->toHaveKey('deals', [])
-        ->toHaveKey('drop', null);
+        ->upcoming->toBe([['shop' => 'Albert Heijn', 'text' => '25% korting · 28 Sep – 4 Oct']])
+        ->deals->toBe([])
+        ->drop->toBeNull();
 });
 
 it('shows a deal stated only as a price in the reader\'s money format', function (): void {
@@ -75,6 +75,6 @@ it('shows a deal stated only as a price in the reader\'s money format', function
     $this->travelTo('2026-10-29 12:00:00');
 
     expect(PromotionLabel::runningDeal($shop))->toBe('€0.99 until 3 Nov')
-        ->and(DealPresenter::of($shop))
-        ->toHaveKey('source.quote', null);
+        ->and(DealPresenter::of($shop)?->source)
+        ->toHaveKey('quote', null);
 });

@@ -24,8 +24,8 @@ test('a check stores next campaign\'s lower price as an upcoming deal and shows 
 
     expect((string) $shop->current_price)->toBe('1.15')
         ->and($shop->promotionWindow()?->hasNotStarted())->toBeTrue()
-        ->and(DealPresenter::of($shop, showSource: false))
-        ->toHaveKey('upcoming.terms', '-26%');
+        ->and(DealPresenter::of($shop, showSource: false)?->upcoming)
+        ->toHaveKey('terms', '-26%');
 });
 
 test('a check clears the period a regular Aldi price stored as a deal', function (): void {

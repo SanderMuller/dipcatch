@@ -17,7 +17,7 @@ import { FocusRegion } from '@/components/ui/FocusRegion';
 import { Heading, Text, TextLink } from '@/components/ui/Text';
 import { route } from '@/lib/routes';
 import type { DashboardOverview, SuggestedShopsData, TrackingIdeasData, UncategorisedProductsData } from '@/types/dashboard';
-import type { ProductCardData } from '@/types/product';
+import type { ProductCard as ProductCardData } from '@/types/generated';
 
 type Props = {
     canAddProduct: boolean;

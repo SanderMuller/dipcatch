@@ -51,12 +51,18 @@ use Spatie\Health\Checks\Checks\EnvironmentCheck;
 use Spatie\Health\Checks\Checks\ScheduleCheck;
 use Spatie\Health\Checks\Checks\UsedDiskSpaceCheck;
 use Spatie\Health\Facades\Health;
+use Spatie\LaravelTypeScriptTransformer\TypeScriptTransformerApplicationServiceProvider;
 use Spatie\SecurityAdvisoriesHealthCheck\SecurityAdvisoriesCheck;
 
 final class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // The package is a development one, so its class is not there in production.
+        if ($this->app->runningInConsole() && class_exists(TypeScriptTransformerApplicationServiceProvider::class)) {
+            $this->app->register(TypeScriptServiceProvider::class);
+        }
+
         // One suggestion computation per request: the product page renders
         // the suggestions component twice, and the catalogue scan is the
         // expensive part.

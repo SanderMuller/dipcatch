@@ -12,7 +12,7 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { showRequestError } from '@/lib/failures';
 import { postJson } from '@/lib/http';
 import { route } from '@/lib/routes';
-import type { AiPrompt } from '@/types/product';
+import type { AiPrompt } from '@/types/generated';
 import { CategorySuggestion } from './CategorySuggestion';
 
 /** What helps a product without a category; null while the AI cannot. */

@@ -11,9 +11,9 @@ import { flyToList } from '@/lib/flyToList';
 import { route } from '@/lib/routes';
 import { withListed, withoutListed } from '@/lib/shoppingMenu';
 import { besideOthers } from '@/lib/visits';
-import type { CardShop, HeadlinePrice, ProductCardData } from '@/types/product';
-import type { ProductPage } from '@/types/product-list';
+import type { CardShop, HeadlinePrice, ProductCard as ProductCardData } from '@/types/generated';
 import type { SharedProps } from '@/types/shell';
+import type { ProductPage } from '@/types/product-list';
 import { CardDetailsTooltip } from './CardDetails';
 import { ProductThumb } from './ProductThumb';
 

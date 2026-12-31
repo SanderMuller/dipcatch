@@ -85,7 +85,7 @@ final class ShopComparisonPresenter
 
                 return [
                     'id' => (string) $shop->id,
-                    'shop' => [...ShopPresenter::name($shop->host), 'name' => $shop->displayName()],
+                    'shop' => ShopPresenter::name($shop->host, $shop->displayName()),
                     'size' => $size === null ? null : UnitWord::pack($size),
                     'price' => $shop->current_price === null ? null : MoneyFormatter::format((string) $shop->current_price, $product->currency),
                 ];

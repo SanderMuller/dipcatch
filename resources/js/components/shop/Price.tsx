@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/Badge';
 import type { IconType } from '@/components/ui/Button';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/cn';
-import type { Freshness, PackLine as PackLineData, PriceVerdict as PriceVerdictData, ShopPrice as ShopPriceData, UnitPrice as UnitPriceData } from '@/types/shop';
+import type { Freshness, PackLine as PackLineData, PriceVerdict as PriceVerdictData, ShopPrice as ShopPriceData, UnitPrice as UnitPriceData } from '@/types/generated';
 
 /** A figure with something more to say about it: it takes focus, so a keyboard reaches the tooltip. */
 const hintClass = 'cursor-help rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';

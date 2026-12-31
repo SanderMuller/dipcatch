@@ -6,7 +6,7 @@ import type { ReactElement } from 'react';
 import { CsrfForm } from '@/components/ui/CsrfForm';
 import { Menu, MenuButton, MenuItem, MenuSeparator } from '@/components/ui/Menu';
 import { route } from '@/lib/routes';
-import type { AuthUser } from '@/types/shell';
+import type { AuthUser } from '@/types/generated';
 
 export function Avatar({ initials }: { initials: string }): ReactElement {
     return <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-zinc-200 text-sm font-medium text-zinc-800 dark:bg-zinc-600 dark:text-white" aria-hidden="true">{initials}</span>;

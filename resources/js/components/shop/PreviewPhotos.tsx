@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { CSSProperties, MouseEvent, ReactElement } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { cn } from '@/lib/cn';
-import type { ShopLink, ShopName } from '@/types/shop';
+import type { ShopLink, ShopName } from '@/types/generated';
 import { OpenPageLink } from './ShopName';
 
 /**

@@ -7,7 +7,7 @@ import { Checkbox } from '@/components/ui/Choice';
 import { Modal, ModalActions, ModalTitle } from '@/components/ui/Modal';
 import { sendQuietly } from '@/lib/http';
 import { route } from '@/lib/routes';
-import type { AiFeature } from '@/types/shell';
+import type { AiFeature } from '@/types/generated';
 import { ProBadge } from './Pro';
 
 /**

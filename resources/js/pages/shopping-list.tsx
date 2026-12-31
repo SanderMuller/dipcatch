@@ -13,8 +13,8 @@ import { Heading, Text } from '@/components/ui/Text';
 import { cn } from '@/lib/cn';
 import { route } from '@/lib/routes';
 import { withoutListed } from '@/lib/shoppingMenu';
+import type { ShopName as ShopNameData } from '@/types/generated';
 import type { SharedProps } from '@/types/shell';
-import type { ShopName as ShopNameData } from '@/types/shop';
 
 type Item = {
     id: string;

@@ -12,7 +12,7 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/cn';
 import { route } from '@/lib/routes';
 import type { ShopComparison, ShopRow } from '@/types/product-page';
-import type { Stock } from '@/types/shop';
+import type { Stock } from '@/types/generated';
 
 const small = 'text-base text-zinc-500 sm:text-sm dark:text-zinc-400';
 

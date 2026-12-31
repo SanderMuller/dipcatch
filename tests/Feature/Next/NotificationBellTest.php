@@ -1,5 +1,7 @@
 <?php declare(strict_types=1);
 
+use App\Http\Web\Data\AlertItem;
+use App\Http\Web\Data\Bell;
 use App\Http\Web\ShellPresenter;
 use App\Models\Product;
 use App\Models\User;
@@ -40,12 +42,9 @@ function storeNotification(User $user, array $data = [], ?string $readAt = null,
     return $id;
 }
 
-/**
- * @return array<string, mixed>
- */
-function firstAlertOf(User $user): array
+function firstAlertOf(User $user): AlertItem
 {
-    return ShellPresenter::bell($user)['items'][0] ?? [];
+    return ShellPresenter::bell($user)->items[0];
 }
 
 it('is on every page of the app', function (): void {
@@ -79,7 +78,7 @@ it('discloses bundle terms in notification rows', function (): void {
 
     expect(firstAlertOf($user))
         ->toMatchArray(['regularPrice' => '€2.85'])
-        ->and(firstAlertOf($user)['bundleLabel'])->toContain('2 for €4.00', 'or €2.85 each');
+        ->and(firstAlertOf($user)->bundleLabel)->toContain('2 for €4.00', 'or €2.85 each');
 });
 
 it('leaves out a bundle line whose row carries no single item price', function (): void {
@@ -122,7 +121,7 @@ it('clears the badge when everything is marked read', function (): void {
 
     $this->actingAs($user)->from(route('app.changelog'))->post(route('app.alerts.read-all'))->assertRedirect(route('app.changelog'));
 
-    expect(ShellPresenter::bell($user)['unreadCount'])->toBe(0);
+    expect(ShellPresenter::bell($user)->unreadCount)->toBe(0);
 });
 
 it('marks a single notification read', function (): void {
@@ -164,7 +163,7 @@ it('never shows another users notifications', function (): void {
     $theirs = User::factory()->create();
     storeNotification($theirs, ['title' => 'Somebody elses product']);
 
-    expect(ShellPresenter::bell($mine))->toBe(['unreadCount' => 0, 'items' => []]);
+    expect(ShellPresenter::bell($mine))->toEqual(new Bell(unreadCount: 0, items: []));
 });
 
 it('renders a notification type that carries no link or price', function (): void {
@@ -190,7 +189,7 @@ it('keeps showing rows written before in-app alerts were switched off', function
 
     // Turning the preference off stops new rows arriving; it does not delete
     // the history a user already has.
-    expect(firstAlertOf($user)['title'])->toBe('Coffee beans 1 kg');
+    expect(firstAlertOf($user)->title)->toBe('Coffee beans 1 kg');
 });
 
 it('leads a per-unit drop with its unit price and names the pack', function (): void {
@@ -241,8 +240,8 @@ it('renders a row per item when the alert kept the size of one item', function (
         'item_size' => 350,
     ]);
 
-    expect(firstAlertOf($user)['unitFigure'])->toBe('€5.75 each')
-        ->and(firstAlertOf($user)['change'])->toContain('per item · was €6.30 each');
+    expect(firstAlertOf($user)->unitFigure)->toBe('€5.75 each')
+        ->and(firstAlertOf($user)->change)->toContain('per item · was €6.30 each');
 });
 
 it('leads a target-price row with the pack price and names the better buy', function (): void {
@@ -275,7 +274,7 @@ it('names the unit in the reader\'s language from the stored code', function ():
 
     app()->setLocale('nl');
 
-    expect(ShellPresenter::bell($user)['items'][0]['unitFigure'])->toBe('€0.0275 /stuk');
+    expect(ShellPresenter::bell($user)->items[0]->unitFigure)->toBe('€0.0275 /stuk');
 });
 
 it('shows the product picture beside an alert, and only for this account\'s products', function (): void {
@@ -286,7 +285,7 @@ it('shows the product picture beside an alert, and only for this account\'s prod
     storeNotification($user, ['product_id' => $theirs->id, 'title' => 'Not mine']);
     storeNotification($user, ['product_id' => 'not-a-uuid', 'title' => 'Broken id']);
 
-    expect(collect(ShellPresenter::bell($user)['items'])->pluck('image', 'title')->all())->toEqual([
+    expect(collect(ShellPresenter::bell($user)->items)->pluck('image', 'title')->all())->toEqual([
         'Coffee beans 1 kg' => 'https://example.test/mine.png',
         'Not mine' => null,
         'Broken id' => null,

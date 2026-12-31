@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
 import { route } from '@/lib/routes';
 import type { ShopSuggestionsData } from '@/types/add-shop';
-import type { AiPrompt } from '@/types/product';
+import type { AiPrompt } from '@/types/generated';
 import type { WizardProduct, WizardShops, WizardStep } from '@/types/wizard';
 
 type Props = {

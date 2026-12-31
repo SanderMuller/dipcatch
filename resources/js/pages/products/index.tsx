@@ -14,7 +14,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { Heading, Text } from '@/components/ui/Text';
 import { route } from '@/lib/routes';
 import { useProductFilters } from '@/lib/useProductFilters';
-import type { AiPrompt } from '@/types/product';
+import type { AiPrompt } from '@/types/generated';
 import type { FilterChoices, ProductFilters, ProductPage, SearchSuggestion } from '@/types/product-list';
 
 type Props = FilterChoices & {

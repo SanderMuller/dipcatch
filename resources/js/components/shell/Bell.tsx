@@ -10,7 +10,8 @@ import { menuItemClass, MenuSeparator } from '@/components/ui/Menu';
 import { cn } from '@/lib/cn';
 import { sendQuietly } from '@/lib/http';
 import { route } from '@/lib/routes';
-import type { AlertItem, Bell as BellData, SharedProps } from '@/types/shell';
+import type { AlertItem, Bell as BellData } from '@/types/generated';
+import type { SharedProps } from '@/types/shell';
 
 const small = 'text-xs text-zinc-500 dark:text-white/70';
 

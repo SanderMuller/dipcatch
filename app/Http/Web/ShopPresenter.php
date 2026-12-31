@@ -3,6 +3,17 @@
 namespace App\Http\Web;
 
 use App\Enums\PackProvenance;
+use App\Http\Web\Data\Freshness;
+use App\Http\Web\Data\FreshnessState;
+use App\Http\Web\Data\PriceVerdict;
+use App\Http\Web\Data\ShopLink;
+use App\Http\Web\Data\ShopName;
+use App\Http\Web\Data\ShopPrice;
+use App\Http\Web\Data\Stock;
+use App\Http\Web\Data\UnitPrice;
+use App\Http\Web\Data\UnitPriceKind;
+use App\Http\Web\Data\VerdictColor;
+use App\Http\Web\Data\VerdictIcon;
 use App\Models\Shop;
 use App\Models\User;
 use App\Support\AffiliateLink;
@@ -17,44 +28,44 @@ use App\Support\UnitWord;
 use Illuminate\Support\Facades\Config;
 
 /**
- * A shop as the web app's pages show it. `resources/js/types/shop.ts` has the
- * shapes.
+ * A shop as the web app's pages show it.
  */
 final class ShopPresenter
 {
     /**
-     * @return array{host: string, name: string, favicon: string}
+     * `$name` is for a shop the page calls something else than its host's name.
      */
-    public static function name(string $host): array
+    public static function name(string $host, ?string $name = null): ShopName
     {
-        return ['host' => $host, 'name' => ShopNames::label($host), 'favicon' => Favicon::url($host)];
+        return new ShopName(host: $host, name: $name ?? ShopNames::label($host), favicon: Favicon::url($host));
     }
 
     /**
      * The shop by its name, linking out to the page that sells the product.
-     *
-     * @return array{host: string, name: string, favicon: string, href: string, rel: string}
      */
-    public static function link(Shop $shop): array
+    public static function link(Shop $shop): ShopLink
     {
         return self::linkTo($shop->host, $shop->url);
     }
 
-    /**
-     * @return array{host: string, name: string, favicon: string, href: string, rel: string}
-     */
-    public static function linkTo(string $host, string $url): array
+    public static function linkTo(string $host, string $url, ?string $name = null): ShopLink
     {
-        return [...self::name($host), 'href' => AffiliateLink::for($url), 'rel' => AffiliateLink::rel($url)];
+        $shop = self::name($host, $name);
+
+        return new ShopLink(
+            host: $shop->host,
+            name: $shop->name,
+            favicon: $shop->favicon,
+            href: AffiliateLink::for($url),
+            rel: AffiliateLink::rel($url),
+        );
     }
 
     /**
      * Pack money only: a price per unit comes from the product's comparison,
      * {@see self::unitPrice()}. Null for a link: nothing was ever read there.
-     *
-     * @return array{text: string, regular: ?string}|null
      */
-    public static function price(?Shop $shop, ?string $fallback = null, string $currency = 'EUR'): ?array
+    public static function price(?Shop $shop, ?string $fallback = null, string $currency = 'EUR'): ?ShopPrice
     {
         if ($shop?->isReference() === true) {
             return null;
@@ -64,22 +75,20 @@ final class ShopPresenter
         $currency = $shop->currency ?? $currency;
         $regular = $shop?->liveBundleOffer() === null ? null : $shop->singleItemPrice();
 
-        return [
-            'text' => MoneyFormatter::format($amount === null ? null : (string) $amount, $currency),
-            'regular' => $regular === null ? null : MoneyFormatter::format($regular, $currency),
-        ];
+        return new ShopPrice(
+            text: MoneyFormatter::format($amount === null ? null : (string) $amount, $currency),
+            regular: $regular === null ? null : MoneyFormatter::format($regular, $currency),
+        );
     }
 
     /**
      * What this shop costs per kilo, litre or piece for this product, or the
      * one reason it takes no part in that comparison. A shop is never silently
      * absent: it says which fact is missing.
-     *
-     * @return array{kind: 'note'|'warning'|'figure', text: string, badge: ?array{label: string, hint: string, test: ?string}}|null
      */
-    public static function unitPrice(Shop $shop, ?ComparablePacks $packs): ?array
+    public static function unitPrice(Shop $shop, ?ComparablePacks $packs): ?UnitPrice
     {
-        $note = static fn (?string $text, string $kind = 'note'): ?array => $text === null ? null : ['kind' => $kind, 'text' => $text, 'badge' => null];
+        $note = static fn (?string $text): ?UnitPrice => $text === null ? null : new UnitPrice(kind: UnitPriceKind::Note, text: $text, badge: null);
 
         // Ahead of everything: this shop holds no price at all.
         if ($shop->isReference()) {
@@ -90,7 +99,7 @@ final class ShopPresenter
         $notAConsumerPrice = $shop->notAConsumerPriceReason();
 
         if ($notAConsumerPrice !== null) {
-            return $note($notAConsumerPrice, 'warning');
+            return new UnitPrice(kind: UnitPriceKind::Warning, text: $notAConsumerPrice, badge: null);
         }
 
         if ($packs === null || ! $packs->hasComparisonUnit()) {
@@ -112,13 +121,13 @@ final class ShopPresenter
         // Where the price per item leads, it is the figure this row shows.
         $itemPrice = $packs->leadingItems()?->priceFor($shop);
 
-        return [
-            'kind' => 'figure',
-            'text' => $itemPrice !== null
+        return new UnitPrice(
+            kind: UnitPriceKind::Figure,
+            text: $itemPrice !== null
                 ? MoneyFormatter::each($itemPrice, $shop->currency)
                 : MoneyFormatter::unitPrice($unitPrice, $shop->currency) . ' ' . $pack?->size?->label(),
-            'badge' => self::sizeBadge($shop, $pack?->provenance),
-        ];
+            badge: self::sizeBadge($shop, $pack?->provenance),
+        );
     }
 
     /**
@@ -155,71 +164,65 @@ final class ShopPresenter
 
     /**
      * `€21.99 for 800 pieces`, with what qualifies it.
-     *
-     * @return array{text: string, estimated: bool, aside: ?string, bundle: ?string}|null
      */
-    public static function packLine(?PackLine $line): ?array
+    public static function packLine(?PackLine $line): ?Data\PackLine
     {
-        return $line === null ? null : [
-            'text' => $line->priceAndSize(),
-            'estimated' => $line->estimated,
-            'aside' => $line->aside,
-            'bundle' => $line->bundle,
-        ];
+        return $line === null ? null : new Data\PackLine(
+            text: $line->priceAndSize(),
+            estimated: $line->estimated,
+            aside: $line->aside,
+            bundle: $line->bundle,
+        );
     }
 
     /**
      * Null without a verdict: a new shop must not look broken.
-     *
-     * @return array{label: string, color: string, icon: string, range: ?string, lowestIn90Days: bool}|null
      */
-    public static function verdict(?ShopPriceVerdict $verdict): ?array
+    public static function verdict(?ShopPriceVerdict $verdict): ?PriceVerdict
     {
-        return $verdict === null ? null : [
-            'label' => $verdict->verdict->label(),
-            'color' => $verdict->verdict->color(),
-            'icon' => $verdict->verdict->icon(),
-            'range' => $verdict->usualRange(),
-            'lowestIn90Days' => $verdict->lowestIn90Days,
-        ];
+        return $verdict === null ? null : new PriceVerdict(
+            label: $verdict->verdict->label(),
+            color: VerdictColor::of($verdict->verdict),
+            icon: VerdictIcon::of($verdict->verdict),
+            range: $verdict->usualRange(),
+            lowestIn90Days: $verdict->lowestIn90Days,
+        );
     }
 
     /**
      * How old the price is, and whether it is still being read. An attempt
      * that failed moves `last_checked_at` too, so this reads the last price.
-     *
-     * @return array{state: 'never'|'failing'|'fresh', text: string, hint: ?string}
      */
-    public static function freshness(Shop $shop, ?User $viewer): array
+    public static function freshness(Shop $shop, ?User $viewer): Freshness
     {
         $readAt = $shop->priceReadAt();
 
         if ($readAt === null) {
-            return ['state' => 'never', 'text' => __('never read'), 'hint' => null];
+            return new Freshness(state: FreshnessState::Never, text: __('never read'), hint: null);
         }
 
         if ($shop->readsAreFailing()) {
-            return [
-                'state' => 'failing',
-                'text' => __('read :ago, failing since', ['ago' => $readAt->diffForHumans()]),
-                'hint' => __('DipCatch has not been able to read this shop since then, so the price is as old as that.'),
-            ];
+            return new Freshness(
+                state: FreshnessState::Failing,
+                text: __('read :ago, failing since', ['ago' => $readAt->diffForHumans()]),
+                hint: __('DipCatch has not been able to read this shop since then, so the price is as old as that.'),
+            );
         }
 
-        return [
-            'state' => 'fresh',
-            'text' => $readAt->diffForHumans(),
-            'hint' => __('Price last read :date.', ['date' => $readAt->setTimezone($viewer->timezone ?? Config::string('app.timezone'))->format('j M Y, H:i')]),
-        ];
+        return new Freshness(
+            state: FreshnessState::Fresh,
+            text: $readAt->diffForHumans(),
+            hint: __('Price last read :date.', ['date' => $readAt->setTimezone($viewer->timezone ?? Config::string('app.timezone'))->format('j M Y, H:i')]),
+        );
     }
 
     /**
-     * @return array{stock: 'in'|'out'|'unknown', stockText: string}
+     * @return array{stock: Stock, stockText: string}
      */
     public static function stock(Shop $shop): array
     {
         if (! $shop->active) {
-            return ['stock' => 'unknown', 'stockText' => __('Not readable')];
+            return ['stock' => Stock::Unknown, 'stockText' => __('Not readable')];
         }
 
         return self::lastReadStock($shop);
@@ -228,14 +231,14 @@ final class ShopPresenter
     /**
      * What was last read, also for a shop DipCatch stopped reading.
      *
-     * @return array{stock: 'in'|'out'|'unknown', stockText: string}
+     * @return array{stock: Stock, stockText: string}
      */
     public static function lastReadStock(Shop $shop): array
     {
         return match ($shop->current_in_stock) {
-            true => ['stock' => 'in', 'stockText' => __('In stock')],
-            false => ['stock' => 'out', 'stockText' => __('Out of stock')],
-            null => ['stock' => 'unknown', 'stockText' => __('Stock unknown')],
+            true => ['stock' => Stock::In, 'stockText' => __('In stock')],
+            false => ['stock' => Stock::Out, 'stockText' => __('Out of stock')],
+            null => ['stock' => Stock::Unknown, 'stockText' => __('Stock unknown')],
         };
     }
 

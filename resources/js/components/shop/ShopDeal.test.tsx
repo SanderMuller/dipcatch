@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import type { ShopDeal as ShopDealData } from '@/types/shop';
+import type { ShopDeal as ShopDealData } from '@/types/generated';
 import { ShopDeal } from './ShopDeal';
 
 const none: ShopDealData = { upcoming: null, bundle: null, deadline: null, source: null, check: null };

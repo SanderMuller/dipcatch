@@ -5,8 +5,7 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/cn';
 import { getJson, isAborted } from '@/lib/http';
 import { route } from '@/lib/routes';
-import type { CardDetails } from '@/types/product';
-import type { Stock } from '@/types/shop';
+import type { CardDetails, Stock } from '@/types/generated';
 import { ProductThumb } from './ProductThumb';
 
 /** Long enough that a pointer passing over the cards loads nothing. */

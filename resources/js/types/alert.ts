@@ -1,4 +1,4 @@
-import type { AiPrompt } from './product';
+import type { AiPrompt } from './generated';
 
 /** The shapes of `App\Http\Web\AlertFormPresenter` and `AlertSuggestionPresenter`. */
 

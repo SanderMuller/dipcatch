@@ -36,7 +36,7 @@ final class ProductListPresenter
 
         foreach ($page->items() as $product) {
             $cards[] = [
-                ...ProductPresenter::card($product, $headlines[$product->id], $verdicts[$product->id] ?? null),
+                ...(array) ProductPresenter::card($product, $headlines[$product->id], $verdicts[$product->id] ?? null),
                 'divider' => $dividers[$position++] ?? null,
             ];
         }

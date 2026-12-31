@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import { handleFailedVisits } from '@/lib/failures';
 import { holdVisits, pageWith, renderOnLivePage, renderOnPage } from '@/test/render';
-import type { ListMenuItem, ShoppingMenu } from '@/types/shell';
+import type { ListMenuItem, ShoppingMenu } from '@/types/generated';
 import { ShoppingListMenu } from './ShoppingListMenu';
 
 const item = (id: string, listedAt: number): ListMenuItem => ({ id, title: `Product ${id}`, image: null, detail: '€1.00 · Jumbo', listedAt });

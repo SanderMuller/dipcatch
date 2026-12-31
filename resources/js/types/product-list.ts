@@ -1,5 +1,4 @@
-import type { ProductCardData } from './product';
-import type { ShopName } from './shop';
+import type { ProductCard as ProductCardData, ShopName } from './generated';
 
 /** The shapes of `App\Http\Web\ProductListPresenter` and `App\Support\ProductList\ProductListFilter`. */
 

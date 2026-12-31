@@ -1,7 +1,6 @@
 import type { AcceptedSuggestion } from '@/components/shop/ShopSuggestions';
 import type { ShopSuggestionsData } from './add-shop';
-import type { AiPrompt } from './product';
-import type { Freshness, PackLine, PriceVerdict, ShopDeal, ShopLink, ShopPrice, Stock, UnitPrice } from './shop';
+import type { AiPrompt, Freshness, PackLine, PriceVerdict, ShopDeal, ShopLink, ShopPrice, Stock, UnitPrice } from './generated';
 
 /** The shapes of `App\Http\Web\ProductPagePresenter`, `ProductShopsPresenter` and `PriceHistoryPresenter`. */
 

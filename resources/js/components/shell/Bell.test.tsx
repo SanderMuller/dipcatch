@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import { handleFailedVisits } from '@/lib/failures';
 import { answerWith, holdVisits, renderOnLivePage, renderOnPage } from '@/test/render';
-import type { AlertItem } from '@/types/shell';
+import type { AlertItem } from '@/types/generated';
 import { Bell } from './Bell';
 
 const alert: AlertItem = {

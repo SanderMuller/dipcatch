@@ -1,5 +1,6 @@
 <?php declare(strict_types=1);
 
+use App\Http\Web\Data\ShoppingMenu;
 use App\Http\Web\ShellPresenter;
 use App\Models\Product;
 use App\Models\Shop;
@@ -114,25 +115,25 @@ it('counts every open item, and lists the first eight', function (): void {
 
     $menu = ShellPresenter::shoppingMenu($user);
 
-    expect($menu['openCount'])->toBe(10)
-        ->and(array_column($menu['items'], 'title'))->toBe(array_map(static fn (int $i): string => "Product {$i}", range(1, 8)));
+    expect($menu->openCount)->toBe(10)
+        ->and(array_column($menu->items, 'title'))->toBe(array_map(static fn (int $i): string => "Product {$i}", range(1, 8)));
 });
 
 it('tells an empty list from one where everything is crossed off', function (): void {
     $user = User::factory()->create();
 
-    expect(ShellPresenter::shoppingMenu($user))->toBe(['listedCount' => 0, 'openCount' => 0, 'crossedIds' => [], 'items' => []]);
+    expect(ShellPresenter::shoppingMenu($user))->toEqual(new ShoppingMenu(listedCount: 0, openCount: 0, crossedIds: [], items: []));
 
     $crossed = Product::factory()->for($user)->listedAndCrossedOff()->create();
 
-    expect(ShellPresenter::shoppingMenu($user))->toBe(['listedCount' => 1, 'openCount' => 0, 'crossedIds' => [$crossed->id], 'items' => []]);
+    expect(ShellPresenter::shoppingMenu($user))->toEqual(new ShoppingMenu(listedCount: 1, openCount: 0, crossedIds: [$crossed->id], items: []));
 });
 
 it('shows no price in the header for a product no shop sells now', function (): void {
     $user = User::factory()->create();
     entryPointProduct($user, 'Sold out', ['listed_at' => now()])->shops()->update(['current_in_stock' => false]);
 
-    expect(ShellPresenter::shoppingMenu($user)['items'][0]['detail'])->toBe('No shop sells this now');
+    expect(ShellPresenter::shoppingMenu($user)->items[0]->detail)->toBe('No shop sells this now');
 });
 
 it('reads the header in the same number of queries however long the list is', function (): void {
@@ -197,12 +198,12 @@ it('crosses an item off from the header and puts it back', function (): void {
     $this->patch(route('app.shopping-list.items.update', $coffee), ['crossed_off' => true])->assertRedirect();
 
     expect($coffee->refresh()->isCrossedOff())->toBeTrue()
-        ->and(ShellPresenter::shoppingMenu($user))->toMatchArray(['openCount' => 0, 'crossedIds' => [$coffee->id]]);
+        ->and(ShellPresenter::shoppingMenu($user))->openCount->toBe(0)->crossedIds->toBe([$coffee->id]);
 
     $this->patch(route('app.shopping-list.items.update', $coffee), ['crossed_off' => false])->assertRedirect();
 
     expect($coffee->refresh()->isCrossedOff())->toBeFalse()
-        ->and(ShellPresenter::shoppingMenu($user)['openCount'])->toBe(1);
+        ->and(ShellPresenter::shoppingMenu($user)->openCount)->toBe(1);
 });
 
 it('removes an item from the header', function (): void {
@@ -255,5 +256,5 @@ it('keeps showing open items after crossing off as many as the header holds', fu
 
     $user->products()->oldest('listed_at')->limit(8)->get()->each->setCrossedOff(true);
 
-    expect(array_column(ShellPresenter::shoppingMenu($user)['items'], 'title'))->toBe(['Product 9', 'Product 10']);
+    expect(array_column(ShellPresenter::shoppingMenu($user)->items, 'title'))->toBe(['Product 9', 'Product 10']);
 });

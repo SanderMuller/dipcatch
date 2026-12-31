@@ -6,6 +6,7 @@ use App\Billing\PlanLimits;
 use App\Enums\AiPromptPlace;
 use App\Enums\TrackingIdea;
 use App\Http\Extension\ExtensionScope;
+use App\Http\Web\Data\AiPrompt;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -41,7 +42,7 @@ final readonly class WizardPresenter
             'idea' => $idea === null ? null : [
                 'label' => $idea->label(),
                 'shops' => array_map(static fn (string $host): array => [
-                    ...ShopPresenter::name($host),
+                    ...(array) ShopPresenter::name($host),
                     'href' => "https://www.{$host}",
                     'rel' => 'noopener noreferrer',
                 ], $idea->group()->shops()),
@@ -78,7 +79,7 @@ final readonly class WizardPresenter
      */
     private function shops(Product $product, User $user): array
     {
-        $prompt = fn (): ?array => $this->reach->coversProduct($product) ? AiPromptPresenter::at(AiPromptPlace::WizardShops, $user) : null;
+        $prompt = fn (): ?AiPrompt => $this->reach->coversProduct($product) ? AiPromptPresenter::at(AiPromptPlace::WizardShops, $user) : null;
         $canAdd = $this->limits->canAddShop($product);
 
         return [

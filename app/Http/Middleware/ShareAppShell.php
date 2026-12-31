@@ -2,6 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Web\Data\Bell;
+use App\Http\Web\Data\ProPitch;
+use App\Http\Web\Data\ShoppingMenu;
 use App\Http\Web\ShellPresenter;
 use App\Models\User;
 use Closure;
@@ -24,10 +27,10 @@ final class ShareAppShell
 
         if ($user instanceof User) {
             Inertia::share([
-                'proPitch' => static fn (): ?array => ShellPresenter::proPitch($user),
+                'proPitch' => static fn (): ?ProPitch => ShellPresenter::proPitch($user),
                 'aiOffer' => static fn (): ?array => ShellPresenter::aiOffer($user),
-                'bell' => static fn (): array => ShellPresenter::bell($user),
-                'shoppingMenu' => static fn (): array => ShellPresenter::shoppingMenu($user),
+                'bell' => static fn (): Bell => ShellPresenter::bell($user),
+                'shoppingMenu' => static fn (): ShoppingMenu => ShellPresenter::shoppingMenu($user),
                 'affiliateShops' => ShellPresenter::affiliateShops(...),
             ]);
         }
