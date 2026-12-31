@@ -3,14 +3,9 @@
 use App\Enums\ProductCategory;
 use App\Enums\TrackingIdea;
 use App\Enums\TrackingIdeaMarkState;
-use App\Livewire\Dashboard\TrackingIdeas;
-use App\Livewire\Products\AddProductWizard;
 use App\Models\Product;
 use App\Models\User;
 use App\Support\TrackingIdeaChecklist;
-use Livewire\Livewire;
-
-use function Pest\Livewire\livewire;
 
 test('a tracked product in an idea category ticks it', function (): void {
     $user = User::factory()->create();
@@ -102,11 +97,11 @@ test('an idea ticked by hand moves out of the open list, and undo puts it back',
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    livewire(TrackingIdeas::class)->call('markDone', TrackingIdea::Hobby->value);
+    $this->put(route('app.tracking-ideas.update', TrackingIdea::Hobby), ['state' => 'done'])->assertRedirect();
 
     expect(TrackingIdeaChecklist::for($user)->done)->toBe([TrackingIdea::Hobby]);
 
-    livewire(TrackingIdeas::class)->call('undo', TrackingIdea::Hobby->value);
+    $this->delete(route('app.tracking-ideas.destroy', TrackingIdea::Hobby))->assertRedirect();
 
     expect(TrackingIdeaChecklist::for($user)->open)->toContain(TrackingIdea::Hobby);
 });
@@ -115,19 +110,22 @@ test('an idea marked not for me leaves the list', function (): void {
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    livewire(TrackingIdeas::class)
-        ->call('skip', TrackingIdea::Nappies->value)
-        ->assertSeeHtml('data-test="tracking-ideas-skipped"');
+    $this->put(route('app.tracking-ideas.update', TrackingIdea::Nappies), ['state' => 'skipped'])->assertRedirect();
 
-    expect(TrackingIdeaChecklist::for($user)->skipped)->toBe([TrackingIdea::Nappies])
+    $ideas = dashboardProp('trackingIdeas');
+
+    expect(data_get($ideas['skipped'], '*.value'))->toBe([TrackingIdea::Nappies->value])
+        ->and(data_get($ideas, 'groups.*.ideas.*.value'))->not->toContain(TrackingIdea::Nappies->value)
+        ->and(TrackingIdeaChecklist::for($user)->skipped)->toBe([TrackingIdea::Nappies])
         ->and($user->trackingIdeaMarks()->sole()->state)->toBe(TrackingIdeaMarkState::Skipped);
 });
 
-test('an unknown idea is ignored', function (): void {
+test('an unknown idea or state changes nothing', function (): void {
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    livewire(TrackingIdeas::class)->call('skip', 'not-an-idea');
+    $this->put('/app/tracking-ideas/not-an-idea', ['state' => 'skipped'])->assertNotFound();
+    $this->putJson(route('app.tracking-ideas.update', TrackingIdea::Hobby), ['state' => 'nonsense'])->assertJsonValidationErrors('state');
 
     expect($user->trackingIdeaMarks()->exists())->toBeFalse();
 });
@@ -153,56 +151,45 @@ test('the card can be hidden, and shows on the dashboard until then', function (
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    $this->get(route('app.dashboard'))->assertOk()->assertSeeHtml('data-test="tracking-ideas"');
+    expect(dashboardProp('trackingIdeas.hidden'))->toBeFalse();
 
-    livewire(TrackingIdeas::class)
-        ->call('hide')
-        ->assertDontSeeHtml('data-test="tracking-ideas"');
+    $this->patch(route('app.tracking-ideas.hide'), ['hidden' => true])->assertRedirect();
 
-    $this->get(route('app.dashboard'))->assertOk()->assertDontSeeHtml('data-test="tracking-ideas"');
+    expect(dashboardProp('trackingIdeas.hidden'))->toBeTrue();
 });
 
 test('a hidden card leaves a link that shows it again', function (): void {
     $user = User::factory()->create(['tracking_ideas_hidden_at' => now()]);
     $this->actingAs($user);
 
-    livewire(TrackingIdeas::class)
-        ->assertSeeHtml('data-test="tracking-ideas-show"')
-        ->call('show')
-        ->assertSeeHtml('data-test="tracking-ideas"')
-        ->assertDontSeeHtml('data-test="tracking-ideas-show"');
+    expect(dashboardProp('trackingIdeas.hidden'))->toBeTrue();
 
-    expect($user->fresh()->tracking_ideas_hidden_at)->toBeNull();
+    $this->patch(route('app.tracking-ideas.hide'), ['hidden' => false])->assertRedirect();
+
+    expect(dashboardProp('trackingIdeas.hidden'))->toBeFalse()
+        ->and($user->fresh()->tracking_ideas_hidden_at)->toBeNull();
 });
 
 test('the show link stays away while the card is visible or everything is covered', function (): void {
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    livewire(TrackingIdeas::class)->assertDontSeeHtml('data-test="tracking-ideas-show"');
+    // The page shows neither the card nor the link once `handled` reaches `total`.
+    expect(dashboardProp('trackingIdeas'))->toMatchArray(['hidden' => false, 'handled' => 0, 'total' => count(TrackingIdea::cases())]);
 
     foreach (TrackingIdea::cases() as $idea) {
         $user->trackingIdeaMarks()->create(['idea' => $idea, 'state' => TrackingIdeaMarkState::Done, 'marked_at' => now()]);
     }
 
-    livewire(TrackingIdeas::class)
-        ->assertDontSeeHtml('data-test="tracking-ideas"')
-        ->assertDontSeeHtml('data-test="tracking-ideas-show"');
-
-    $user->forceFill(['tracking_ideas_hidden_at' => now()])->save();
-
-    livewire(TrackingIdeas::class)->assertDontSeeHtml('data-test="tracking-ideas-show"');
+    expect(dashboardProp('trackingIdeas'))->toMatchArray(['handled' => count(TrackingIdea::cases()), 'total' => count(TrackingIdea::cases())]);
 });
 
 test('the add-product page names shops for the idea the person came from', function (): void {
     $this->actingAs(User::factory()->create());
 
-    Livewire::withQueryParams(['idea' => 'pet_food'])
-        ->test(AddProductWizard::class)
-        ->assertSeeHtml('data-test="tracking-idea-hint"')
-        ->assertSee('zooplus.nl');
+    $page = $this->get(route('app.products.create', ['idea' => 'pet_food']))->assertOk();
 
-    Livewire::withQueryParams(['idea' => 'nonsense'])
-        ->test(AddProductWizard::class)
-        ->assertDontSeeHtml('data-test="tracking-idea-hint"');
+    expect($page->inertiaProps('idea.label'))->toBe(TrackingIdea::PetFood->label())
+        ->and(data_get($page->inertiaProps('idea'), 'shops.*.host'))->toContain('zooplus.nl')
+        ->and($this->get(route('app.products.create', ['idea' => 'nonsense']))->assertOk()->inertiaProps('idea'))->toBeNull();
 });

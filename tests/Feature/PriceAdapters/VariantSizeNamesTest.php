@@ -2,7 +2,6 @@
 
 use App\Actions\Shops\ProbeShopUrl;
 use App\Jobs\CheckShopPrice;
-use App\Livewire\Shops\AddShop;
 use App\Models\Product;
 use App\Models\Shop;
 use App\PriceAdapters\AdapterResolver;
@@ -13,7 +12,6 @@ use App\Services\Checkjebon\CheckjebonSource;
 use App\Services\ShopFetcher\ShopFetcher;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
-use Livewire\Livewire;
 
 function medpetsHillsUrl(): string
 {
@@ -64,13 +62,11 @@ test('the variant chooser names each variant with the size the page states elsew
     $product = Product::factory()->create(['currency' => 'EUR', 'title' => 'Iets zonder maat']);
     $this->actingAs($product->user()->sole());
 
-    $component = Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', $url)
-        ->call('probe')
-        ->assertSet('state', 'variant_chooser');
+    $probe = probeShop($url, $product)->assertJsonPath('state', 'variant_chooser');
+    $labels = $probe->collect('variants')->pluck('label')->implode(PHP_EOL);
 
     foreach ($titles as $title) {
-        $component->assertSee($title);
+        expect($labels)->toContain($title);
     }
 })->with([
     'medpets dataLayer' => [medpetsHillsUrl(), ['Eend - 1,5 kg', 'Eend - 3 kg', 'Eend - 7 kg', 'Eend - 10 kg']],

@@ -23,7 +23,7 @@ enum ChangelogCategory: string
     }
 
     /**
-     * The `flux:badge` color.
+     * The colour of its badge, one of `BadgeColor` in `components/ui/Badge.tsx`.
      */
     public function color(): string
     {

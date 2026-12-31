@@ -3,7 +3,6 @@
 use App\Charts\PriceChangeAction;
 use App\Charts\PriceChangeLog;
 use App\Enums\ScrapeStatus;
-use App\Livewire\Products\PriceChanges;
 use App\Models\LargeDropCheck;
 use App\Models\PriceCheck;
 use App\Models\PriceDropEvent;
@@ -14,8 +13,7 @@ use App\Models\TargetPriceEvent;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 /** A Pro owner's product with one shop, its price history written by `segment()`. */
 function priceLogProduct(bool $pro = true): Shop
@@ -174,18 +172,23 @@ test('a Pro owner opens the list and pages it ten at a time', function (): void 
         segment($shop, (5 + $day) . '.00', 40 - $day * 2, 38 - $day * 2);
     }
 
-    $this->actingAs($shop->product()->sole()->user()->sole());
+    $product = $shop->product()->sole();
+    $this->actingAs($product->user()->sole());
 
-    $component = livewire(PriceChanges::class, ['product' => $shop->product()->sole(), 'range' => '90'])
-        ->assertDontSee('drogist.test')
-        ->toggle('open')
-        ->assertViewHas('rows', fn (array $rows): bool => count($rows) === 10)
-        ->assertViewHas('hasMore', true)
-        ->call('showMore')
-        ->assertViewHas('rows', fn (array $rows): bool => count($rows) === 12)
-        ->assertViewHas('hasMore', false);
+    // Not read before the list opens: the page itself carries none of it.
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('history.changes', 'list')
+        ->missing('history.changes.rows'));
 
-    $component->assertSee('drogist.test');
+    $this->getJson(route('app.products.price-changes', [$product, 'range' => '90', 'limit' => 10]))
+        ->assertOk()
+        ->assertJsonCount(10, 'rows')
+        ->assertJsonPath('hasMore', true)
+        ->assertJsonPath('rows.0.shop', 'drogist.test');
+    $this->getJson(route('app.products.price-changes', [$product, 'range' => '90', 'limit' => 20]))
+        ->assertOk()
+        ->assertJsonCount(12, 'rows')
+        ->assertJsonPath('hasMore', false);
 });
 
 test('a Free owner sees the Pro note and no rows', function (): void {
@@ -193,29 +196,31 @@ test('a Free owner sees the Pro note and no rows', function (): void {
     $shop = priceLogProduct(pro: false);
     segment($shop, '6.49', 10);
 
-    $this->actingAs($shop->product()->sole()->user()->sole());
+    $product = $shop->product()->sole();
+    $this->actingAs($product->user()->sole());
 
-    livewire(PriceChanges::class, ['product' => $shop->product()->sole(), 'range' => '90'])
-        ->toggle('open')
-        ->assertSeeHtml('data-test="price-changes-pro"')
-        ->assertViewHas('rows', []);
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('history.changes', 'offer'));
+    $this->getJson(route('app.products.price-changes', [$product, 'range' => '90', 'limit' => 10]))->assertForbidden();
 });
 
 test('a Free owner sees no list at all while Pro cannot be bought', function (): void {
     $shop = priceLogProduct(pro: false);
 
-    $this->actingAs($shop->product()->sole()->user()->sole());
+    $product = $shop->product()->sole();
+    $this->actingAs($product->user()->sole());
 
-    livewire(PriceChanges::class, ['product' => $shop->product()->sole(), 'range' => '90'])
-        ->assertDontSee('Show price changes');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('history.changes', null));
 });
 
 test('another account cannot open the list', function (): void {
     $shop = priceLogProduct();
 
-    $this->actingAs(User::factory()->create());
+    $user = User::factory()->create();
+    subscribeUser($user);
 
-    livewire(PriceChanges::class, ['product' => $shop->product()->sole(), 'range' => '90'])->assertForbidden();
+    $this->actingAs($user)
+        ->getJson(route('app.products.price-changes', [$shop->product()->sole(), 'range' => '90', 'limit' => 10]))
+        ->assertNotFound();
 });
 
 test('the product page shows the toggle and the public page does not', function (): void {
@@ -223,7 +228,8 @@ test('the product page shows the toggle and the public page does not', function 
     $product = $shop->product()->sole();
     segment($shop, '6.49', 10);
 
-    $this->actingAs($product->user()->sole())->get(route('app.products.show', $product))->assertOk()->assertSeeHtml('data-test="price-changes"');
+    $this->actingAs($product->user()->sole());
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('history.changes', 'list'));
 
     $product->forceFill(['share_slug' => str_repeat('a', 32)])->save();
 
@@ -270,10 +276,12 @@ test('follows the best value per unit on a product compared in a unit, as its al
 
     $this->actingAs($product->user()->sole());
 
-    livewire(PriceChanges::class, ['product' => $product, 'range' => '90'])
-        ->toggle('open')
-        ->assertSeeText('25.96 per litre')
-        ->assertSeeText('13.56 per litre');
+    $this->getJson(route('app.products.price-changes', [$product, 'range' => '90', 'limit' => 10]))
+        ->assertOk()
+        ->assertJsonPath('rows.0.from', '€25.96 per litre')
+        ->assertJsonPath('rows.0.to', '€13.56 per litre')
+        ->assertJsonPath('rows.0.action.caught', true)
+        ->assertJsonPath('rows.1.to', '€25.96 per litre');
 });
 
 test('leaves out a segment measured in another unit than the product compares in now', function (): void {

@@ -1,25 +1,24 @@
 <?php declare(strict_types=1);
 
 use App\Billing\StripeCustomers;
-use App\Livewire\Settings\Profile;
+use App\Http\Controllers\Settings\EmailVerificationController;
 use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
+use Inertia\Support\SessionKey;
+use Inertia\Testing\AssertableInertia;
 
 test('profile information can be updated', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user);
 
-    $response = Livewire::test(Profile::class)
-        ->set('name', 'Test User')
-        ->set('email', 'test@example.com')
-        ->set('current_password', 'password')
-        ->call('updateProfileInformation');
-
-    $response->assertHasNoErrors();
+    $this->from(route('profile.edit'))
+        ->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'test@example.com', 'current_password' => 'password'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('profile.edit'))
+        ->assertInertiaFlash('toast', ['variant' => 'success', 'text' => 'Profile updated.']);
 
     $user->refresh();
 
@@ -33,12 +32,8 @@ test('a new address is refused without the current password', function (?string 
 
     $this->actingAs($user);
 
-    Livewire::test(Profile::class)
-        ->set('email', 'nieuw@example.test')
-        ->set('current_password', $password ?? '')
-        ->call('updateProfileInformation')
-        ->assertHasErrors(['current_password'])
-        ->assertSet('current_password', '');
+    $this->patch(route('profile.update'), ['name' => $user->name, 'email' => 'nieuw@example.test', 'current_password' => $password ?? ''])
+        ->assertSessionHasErrors('current_password');
 
     $user->refresh();
 
@@ -54,12 +49,7 @@ test('email verification status is unchanged when email address is unchanged', f
 
     $this->actingAs($user);
 
-    $response = Livewire::test(Profile::class)
-        ->set('name', 'Test User')
-        ->set('email', $user->email)
-        ->call('updateProfileInformation');
-
-    $response->assertHasNoErrors();
+    $this->patch(route('profile.update'), ['name' => 'Test User', 'email' => $user->email])->assertSessionHasNoErrors();
 
     expect($user->refresh()->email_verified_at)->not->toBeNull();
 });
@@ -69,10 +59,8 @@ test('an address another account holds is refused in any case', function (): voi
 
     $this->actingAs(User::factory()->create());
 
-    Livewire::test(Profile::class)
-        ->set('email', 'Bezet@Example.test')
-        ->call('updateProfileInformation')
-        ->assertHasErrors(['email' => 'unique']);
+    $this->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'Bezet@Example.test', 'current_password' => 'password'])
+        ->assertSessionHasErrors(['email' => __('validation.unique', ['attribute' => 'email'])]);
 });
 
 test('retyping the own address in capitals keeps it verified', function (): void {
@@ -80,10 +68,7 @@ test('retyping the own address in capitals keeps it verified', function (): void
 
     $this->actingAs($user);
 
-    Livewire::test(Profile::class)
-        ->set('email', 'Eigen@Example.test')
-        ->call('updateProfileInformation')
-        ->assertHasNoErrors();
+    $this->patch(route('profile.update'), ['name' => $user->name, 'email' => 'Eigen@Example.test'])->assertSessionHasNoErrors();
 
     $user->refresh();
 
@@ -99,10 +84,7 @@ test('an address the lower-case backfill skipped can still save a new name', fun
 
     $this->actingAs($legacy->fresh() ?? $legacy);
 
-    Livewire::test(Profile::class)
-        ->set('name', 'Nieuwe Naam')
-        ->call('updateProfileInformation')
-        ->assertHasNoErrors();
+    $this->patch(route('profile.update'), ['name' => 'Nieuwe Naam', 'email' => 'Dubbel@Example.test'])->assertSessionHasNoErrors();
 
     expect($legacy->fresh()?->name)->toBe('Nieuwe Naam')
         ->and($legacy->fresh()?->email)->toBe('Dubbel@Example.test');
@@ -113,13 +95,11 @@ test('user can delete their account', function (): void {
 
     $this->actingAs($user);
 
-    $response = Livewire::test('settings.delete-user-form')
-        ->set('password', 'password')
-        ->call('deleteUser');
-
-    $response
-        ->assertHasNoErrors()
-        ->assertRedirect('/');
+    $this->delete(route('profile.destroy'), ['password' => 'password'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/')
+        // The next page React renders makes the browser forget this account's pages.
+        ->assertSessionHas(SessionKey::CLEAR_HISTORY, true);
 
     expect($user->fresh())->toBeNull()
         ->and(auth()->check())->toBeFalse();
@@ -130,11 +110,8 @@ test('correct password must be provided to delete account', function (): void {
 
     $this->actingAs($user);
 
-    $response = Livewire::test('settings.delete-user-form')
-        ->set('password', 'wrong-password')
-        ->call('deleteUser');
-
-    $response->assertHasErrors(['password']);
+    $this->delete(route('profile.destroy'), ['password' => 'wrong-password'])
+        ->assertSessionHasErrors(['password' => __('validation.current_password')]);
 
     expect($user->fresh())->not->toBeNull();
 });
@@ -164,10 +141,8 @@ test('deleting your own account removes the Stripe customer and the rows no fore
 
     $this->actingAs($user);
 
-    Livewire::test('settings.delete-user-form')
-        ->set('password', 'password')
-        ->call('deleteUser')
-        ->assertHasNoErrors()
+    $this->delete(route('profile.destroy'), ['password' => 'password'])
+        ->assertSessionHasNoErrors()
         ->assertRedirect('/');
 
     expect($deleted)->toBe('cus_self')
@@ -187,10 +162,8 @@ test('a Stripe failure leaves your account in place and signed in', function ():
 
     $this->actingAs($user);
 
-    Livewire::test('settings.delete-user-form')
-        ->set('password', 'password')
-        ->call('deleteUser')
-        ->assertHasErrors(['password']);
+    $this->delete(route('profile.destroy'), ['password' => 'password'])
+        ->assertSessionHasErrors(['password' => 'Your account could not be deleted right now. Please try again in a moment.']);
 
     expect($user->fresh())->not->toBeNull()
         ->and(auth()->check())->toBeTrue();
@@ -202,11 +175,66 @@ test('the verification link can be sent again only so often', function (): void 
     $user = User::factory()->unverified()->create();
     $this->actingAs($user);
 
-    $component = Livewire::test(Profile::class);
-
-    for ($attempt = 1; $attempt <= Profile::VERIFICATION_RESENDS_PER_HOUR + 1; $attempt++) {
-        $component->call('resendVerificationNotification');
+    for ($attempt = 1; $attempt <= EmailVerificationController::RESENDS_PER_HOUR; $attempt++) {
+        $this->post(route('profile.verification'))->assertInertiaFlash('toast.variant', 'info');
     }
 
-    Notification::assertSentToTimes($user, VerifyEmail::class, Profile::VERIFICATION_RESENDS_PER_HOUR);
+    $this->post(route('profile.verification'))->assertInertiaFlash('toast.variant', 'danger');
+
+    Notification::assertSentToTimes($user, VerifyEmail::class, EmailVerificationController::RESENDS_PER_HOUR);
 });
+
+test('a verified account gets no new verification link', function (): void {
+    Notification::fake();
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('profile.verification'))
+        ->assertRedirect('/app');
+
+    Notification::assertNothingSent();
+});
+
+test('only a verified account can delete itself', function (): void {
+    $user = User::factory()->unverified()->create();
+    $this->actingAs($user);
+
+    $this->get(route('profile.edit'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('emailVerified', false));
+    $this->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect(route('verification.notice'));
+
+    expect($user->fresh())->not->toBeNull();
+});
+
+test('the settings actions are for signed-in accounts', function (string $method, string $route, array $parameters): void {
+    $this->call($method, route($route, $parameters))->assertRedirect(route('login'));
+})->with([
+    'profile' => ['PATCH', 'profile.update', []],
+    'delete account' => ['DELETE', 'profile.destroy', []],
+    'verification link' => ['POST', 'profile.verification', []],
+    'regional' => ['PATCH', 'profile.regional', []],
+    'usage tracking' => ['PATCH', 'profile.usage-tracking', []],
+    'notifications' => ['PATCH', 'notifications.update', []],
+    'test notification' => ['POST', 'notifications.test', []],
+    'product features' => ['PATCH', 'product-features.update', []],
+    'hidden shop' => ['DELETE', 'app.hidden-shops.destroy', ['host' => 'spar.nl']],
+    'password' => ['PUT', 'security.password', []],
+    'sign out everywhere' => ['POST', 'security.sign-out-everywhere', []],
+]);
+
+test('settings that need a verified address are closed before it is verified', function (string $method, string $route, array $parameters): void {
+    $this->actingAs(User::factory()->unverified()->create())
+        ->call($method, route($route, $parameters))
+        ->assertRedirect(route('verification.notice'));
+})->with([
+    'notifications page' => ['GET', 'notifications.edit', []],
+    'notifications' => ['PATCH', 'notifications.update', []],
+    'test notification' => ['POST', 'notifications.test', []],
+    'product features page' => ['GET', 'product-features.edit', []],
+    'product features' => ['PATCH', 'product-features.update', []],
+    'hidden shop' => ['DELETE', 'app.hidden-shops.destroy', ['host' => 'spar.nl']],
+    'appearance page' => ['GET', 'appearance.edit', []],
+    'security page' => ['GET', 'security.edit', []],
+    'password' => ['PUT', 'security.password', []],
+    'sign out everywhere' => ['POST', 'security.sign-out-everywhere', []],
+]);

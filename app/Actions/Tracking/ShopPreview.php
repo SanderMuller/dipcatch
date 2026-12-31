@@ -29,6 +29,8 @@ final readonly class ShopPreview
         public ?PackSizeMismatch $packSizeMismatch = null,
         public bool $doubtsSameProduct = false,
         public array $trackedElsewhere = [],
+        /** The AI check's chance that the page sells this product; null when nothing was checked. */
+        public ?float $sameProductChance = null,
     ) {}
 
     public function isSuccess(): bool

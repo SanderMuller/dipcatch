@@ -5,7 +5,7 @@ namespace App\Services\ProductSearch;
 /**
  * One product a name search found, in one shape for every source. A pick
  * sends `url` through the normal probe, so nothing here is trusted as a
- * price. Stored as an array in Livewire state.
+ * price. Sent to the page as an array.
  *
  * @phpstan-type NameSearchResultArray array{source: string, title: string, shopLabel: string, host: string, url: string, ean: ?string, price: ?string, packSize: ?string, photoUrl: ?string, snippet: ?string}
  */

@@ -6,10 +6,9 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\PasswordGuesses;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Mobile\LogoutResponse;
+use App\Http\Web\AuthPages;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Contracts\View\Factory;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -55,22 +54,10 @@ final class FortifyServiceProvider extends ServiceProvider
      */
     private function configureViews(): void
     {
-        Fortify::loginView(fn (): Factory|View => view('livewire.auth.login'));
-        Fortify::verifyEmailView(fn (): Factory|View => view('livewire.auth.verify-email'));
-        Fortify::twoFactorChallengeView(function (Request $request): Factory|View {
-            $userId = $request->session()->get('login.id');
-            $email = '';
-
-            if (is_int($userId) || is_string($userId)) {
-                $challengedEmail = User::query()->whereKey($userId)->value('email');
-                $email = is_string($challengedEmail) ? $challengedEmail : '';
-            }
-
-            return view('livewire.auth.two-factor-challenge', [
-                'email' => $email,
-            ]);
-        });
-        Fortify::confirmPasswordView(fn (): Factory|View => view('livewire.auth.confirm-password'));
+        Fortify::loginView(AuthPages::login(...));
+        Fortify::verifyEmailView(AuthPages::verifyEmail(...));
+        Fortify::twoFactorChallengeView(AuthPages::twoFactorChallenge(...));
+        Fortify::confirmPasswordView(AuthPages::confirmPassword(...));
 
         // The confirm page counts wrong guesses with the settings forms.
         Fortify::confirmPasswordsUsing(static function (User $user, ?string $password): bool {
@@ -83,9 +70,9 @@ final class FortifyServiceProvider extends ServiceProvider
 
             return $guesses->check($user, (string) $password);
         });
-        Fortify::registerView(fn (): Factory|View => view('livewire.auth.register'));
-        Fortify::resetPasswordView(fn (): Factory|View => view('livewire.auth.reset-password'));
-        Fortify::requestPasswordResetLinkView(fn (): Factory|View => view('livewire.auth.forgot-password'));
+        Fortify::registerView(AuthPages::register(...));
+        Fortify::resetPasswordView(AuthPages::resetPassword(...));
+        Fortify::requestPasswordResetLinkView(AuthPages::forgotPassword(...));
     }
 
     /**

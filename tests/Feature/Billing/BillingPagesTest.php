@@ -1,11 +1,11 @@
 <?php declare(strict_types=1);
 
 use App\Billing\ChargeOwnerResolver;
+use App\Billing\PlanComparison;
 use App\Billing\ProPrice;
 use App\Filament\Admin\Resources\Disputes\Pages\ListDisputes;
 use App\Filament\Admin\Resources\Subscribers\Pages\ListSubscribers;
 use App\Filament\Admin\Widgets\RevenueOverviewWidget;
-use App\Livewire\Billing\BillingPage;
 use App\Models\Product;
 use App\Models\StripeDispute;
 use App\Models\StripePayment;
@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Inertia\Testing\AssertableInertia;
 use Stripe\StripeClient;
 
 use function Pest\Livewire\livewire;
@@ -26,11 +27,13 @@ it('shows a free account its usage and the upgrade route', function (): void {
 
     $this->actingAs($user);
 
-    livewire(BillingPage::class)
-        ->assertSee('Free')
-        ->assertSee('3')
-        ->assertSee('17 places left')
-        ->assertSee('Start 14-day trial');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.isPro', false)
+        ->where('billing.usage.products.count', 3)
+        ->where('billing.usage.products.max', 20)
+        ->where('billing.usage.products.note', '17 places left')
+        ->where('billing.comparison.trialDays', 14));
 });
 
 it('offers a pro account the stripe portal instead of checkout', function (): void {
@@ -39,9 +42,10 @@ it('offers a pro account the stripe portal instead of checkout', function (): vo
 
     $this->actingAs($user);
 
-    livewire(BillingPage::class)
-        ->assertSee('Manage subscription')
-        ->assertDontSee('Upgrade to Pro');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.portalUrl', route('billing.portal'))
+        ->where('billing.comparison', null));
 });
 
 it('warns a past due account, keeps its Pro, and does not threaten its data', function (): void {
@@ -50,11 +54,12 @@ it('warns a past due account, keeps its Pro, and does not threaten its data', fu
 
     $this->actingAs($user);
 
-    livewire(BillingPage::class)
-        ->assertSee('Your last payment did not go through')
-        ->assertSee('Your tracked products keep working either way.')
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.notice', ['past-due'])
+        ->where('billing.portalUrl', route('billing.portal'))
         // The banner says "keep Pro", so the plan must still read Pro.
-        ->assertSee('Manage subscription');
+        ->where('billing.isPro', true));
 });
 
 it('does not print trial copy beside a Free badge', function (): void {
@@ -71,9 +76,10 @@ it('does not print trial copy beside a Free badge', function (): void {
 
     $this->actingAs($user);
 
-    livewire(BillingPage::class)
-        ->assertSee('Free')
-        ->assertDontSee('Trial ends');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.isPro', false)
+        ->where('billing.status', 'Free for 20 products at up to 4 shops each'));
 });
 
 it('does not print cancelling copy beside a Free badge', function (): void {
@@ -84,9 +90,10 @@ it('does not print cancelling copy beside a Free badge', function (): void {
 
     $this->actingAs($user);
 
-    livewire(BillingPage::class)
-        ->assertSee('Free')
-        ->assertDontSee('Pro runs until');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.isPro', false)
+        ->where('billing.status', 'Free for 20 products at up to 4 shops each'));
 });
 
 it('describes the live subscription, not a newer abandoned checkout above it', function (string $status, ?int $endsInDays, ?int $trialEndsInDays, string $copy): void {
@@ -105,18 +112,17 @@ it('describes the live subscription, not a newer abandoned checkout above it', f
 
     $this->actingAs($user);
 
-    $page = livewire(BillingPage::class)->assertSee($copy);
-
     // The date must come from the live row too, not from the one above it.
     $days = $endsInDays ?? $trialEndsInDays;
+    $date = $days === null ? '' : CarbonImmutable::now()->addDays($days)->timezone($user->timezone ?: 'Europe/Amsterdam')->isoFormat('D MMMM YYYY');
 
-    if ($days !== null) {
-        $page->assertSee(CarbonImmutable::now()->addDays($days)->timezone($user->timezone ?: 'Europe/Amsterdam')->isoFormat('D MMMM YYYY'));
-    }
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('billing.isPro', true)
+        ->where('billing.status', $copy . $date));
 })->with([
-    'past due' => ['past_due', null, null, 'Your last payment did not go through'],
-    'trialing' => ['trialing', null, 10, 'Trial ends'],
-    'cancelling' => ['active', 10, null, 'Pro runs until'],
+    'past due' => ['past_due', null, null, '€4.99 per month'],
+    'trialing' => ['trialing', null, 10, 'Trial ends '],
+    'cancelling' => ['active', 10, null, 'Cancelled. Pro runs until '],
 ]);
 
 it('describes the live subscription even when the abandoned checkout above it carries a trial', function (): void {
@@ -127,9 +133,9 @@ it('describes the live subscription even when the abandoned checkout above it ca
 
     $this->actingAs($user);
 
-    livewire(BillingPage::class)
-        ->assertSee(ProPrice::label() . ' per month')
-        ->assertDontSee('Trial ends');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.status', ProPrice::label() . ' per month'));
 });
 
 it('says why pro is off after a lost chargeback, and offers no way to buy again', function (): void {
@@ -140,10 +146,12 @@ it('says why pro is off after a lost chargeback, and offers no way to buy again'
 
     $this->actingAs($user);
 
-    livewire(BillingPage::class)
-        ->assertSee('Pro is paused after a chargeback')
-        ->assertDontSee('Start 14-day trial')
-        ->assertDontSee('Upgrade to Pro');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.notice', ['blocked'])
+        ->where('billing.isPro', false)
+        ->where('billing.comparison', null)
+        ->where('billing.notOnSale', false));
 });
 
 it('does not promise a trial to a former subscriber', function (): void {
@@ -154,9 +162,10 @@ it('does not promise a trial to a former subscriber', function (): void {
 
     $this->actingAs($user);
 
-    livewire(BillingPage::class)
-        ->assertSee('Upgrade to Pro')
-        ->assertDontSee('Start 14-day trial');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.comparison.checkoutUrl', route('billing.checkout'))
+        ->where('billing.comparison.trialDays', null));
 });
 
 it('serves the public pricing page to a guest', function (): void {
@@ -176,13 +185,17 @@ it('includes the target price per kilo on both plans', function (): void {
         ->assertSeeInOrder(['Target price per kilo', 'Any shop, any pack, at the price you set.', 'Included', 'Included', 'Price history']);
 });
 
-it('lists the target price per kilo on both plans on the billing page too', function (): void {
+it('lists the same rows on the billing page as on the pricing page', function (): void {
     configureStripe();
     $this->actingAs(User::factory()->create());
 
-    livewire(BillingPage::class)
-        ->assertSee('Free and Pro, side by side')
-        ->assertSeeInOrder(['Target price per kilo', 'Included', 'Included', 'Price history']);
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('billing.comparison.sections', PlanComparison::sections()));
+
+    $rows = array_merge(...array_column(PlanComparison::sections(), 'rows'));
+    $labels = array_column($rows, 'label');
+
+    expect(array_find($rows, static fn (array $row): bool => $row['label'] === 'Target price per kilo'))->toMatchArray(['free' => true, 'pro' => true]);
+    $this->get(route('pricing'))->assertOk()->assertSeeInOrder($labels);
 });
 
 it('promises Pro no more price history than the nightly prune keeps', function (): void {
@@ -333,10 +346,10 @@ test('a comped account is not told it is being billed', function (): void {
 
     $this->actingAs($user);
 
-    $content = (string) $this->get('/app/billing')->assertOk()->getContent();
-
-    expect($content)->toContain('Pro is on us')
-        ->and($content)->not->toContain('per month');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.isPro', true)
+        ->where('billing.status', 'Pro is on us, so there is nothing to pay'));
 });
 
 test('a comped account with no Stripe customer is offered no billing portal', function (): void {
@@ -346,7 +359,9 @@ test('a comped account with no Stripe customer is offered no billing portal', fu
 
     $this->actingAs($user);
 
-    $this->get('/app/billing')->assertOk()->assertDontSeeHtml('billing/portal');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.portalUrl', null));
 });
 
 it('reports a billing portal that Stripe could not open', function (): void {
@@ -387,9 +402,11 @@ it('tells a free account at its product limit how far Pro goes', function (): vo
 
     $this->actingAs($user);
 
-    livewire(BillingPage::class)
-        ->assertSee('Full. Pro holds up to 250.')
-        ->assertSeeInOrder(['Free and Pro, side by side', 'Products', '20', '250']);
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.usage.products.note', 'Full. Pro holds up to 250.')
+        ->where('billing.usage.products.usedPercent', 100)
+        ->where('billing.comparison.sections', PlanComparison::sections()));
 });
 
 it('shows a pro account which opt-in AI help it has switched on', function (): void {
@@ -399,10 +416,13 @@ it('shows a pro account which opt-in AI help it has switched on', function (): v
 
     $this->actingAs($user);
 
-    livewire(BillingPage::class)
-        ->assertDontSee('Free and Pro, side by side')
-        ->assertSeeInOrder(['Automatic categories', 'On', 'Same-product check', 'Off'])
-        ->assertSee(route('product-features.edit'));
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.comparison', null)
+        ->where('billing.aiHelp.0.label', 'Automatic categories')
+        ->where('billing.aiHelp.0.on', true)
+        ->where('billing.aiHelp.1.label', 'Same-product check')
+        ->where('billing.aiHelp.1.on', false));
 });
 
 it('shows a blocked account neither what Pro adds nor the AI help it cannot use', function (): void {
@@ -410,9 +430,10 @@ it('shows a blocked account neither what Pro adds nor the AI help it cannot use'
 
     $this->actingAs(User::factory()->create(['billing_blocked_at' => now(), 'auto_categories' => true]));
 
-    livewire(BillingPage::class)
-        ->assertDontSee('Free and Pro, side by side')
-        ->assertDontSee('AI help in your plan');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.comparison', null)
+        ->where('billing.aiHelp', null));
 });
 
 it('says nothing about AI help while the AI provider is not set up', function (): void {
@@ -422,5 +443,8 @@ it('says nothing about AI help while the AI provider is not set up', function ()
 
     $this->actingAs($user);
 
-    livewire(BillingPage::class)->assertDontSee('AI help in your plan');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.isPro', true)
+        ->where('billing.aiHelp', null));
 });

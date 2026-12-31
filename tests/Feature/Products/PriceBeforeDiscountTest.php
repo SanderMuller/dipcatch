@@ -4,8 +4,6 @@ use App\Enums\ConsumerPriceIssue;
 use App\Enums\ProductCategory;
 use App\Enums\ScrapeStatus;
 use App\Enums\ShopKind;
-use App\Livewire\Products\ProductList;
-use App\Livewire\Products\ProductShow;
 use App\Models\PriceCheck;
 use App\Models\Product;
 use App\Models\Shop;
@@ -13,7 +11,7 @@ use App\Support\DiscountCheck;
 use App\Support\PriceBeforeDiscount;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-09-30 12:00:00'));
@@ -362,10 +360,9 @@ test('the product page shows an undated claim in the headline and the shop row; 
     $product->recomputeCheapestShop();
     $this->actingAs($product->user()->sole());
 
-    $html = Livewire::test(ProductShow::class, ['product' => $product->refresh()])->html();
+    openProductPage($product->refresh())->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.headline.deal.check', 'Shop says it was €100.00. Lowest here in the 30 days before: €80.00.')
+        ->where('shops.rows.0.deal.check', 'Shop says it was €100.00. Lowest here in the 30 days before: €80.00.'));
 
-    expect(substr_count($html, 'data-test="discount-check"'))->toBe(2)
-        ->and($html)->toContain('Shop says it was €100.00. Lowest here in the 30 days before: €80.00.');
-
-    Livewire::test(ProductList::class)->assertDontSeeHtml('data-test="discount-check"');
+    expect(propsText(productList()))->toContain($product->title)->not->toContain('Shop says it was');
 });

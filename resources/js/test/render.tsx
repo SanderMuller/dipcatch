@@ -1,0 +1,66 @@
+import { App } from '@inertiajs/react';
+import { render } from '@testing-library/react';
+import type { RenderResult } from '@testing-library/react';
+import { useEffect, useState } from 'react';
+import type { ReactElement } from 'react';
+import { vi } from 'vitest';
+import type { SharedProps } from '@/types/shell';
+
+export const testUser: NonNullable<SharedProps['auth']['user']> = {
+    name: 'Robin Example',
+    email: 'robin@example.com',
+    initials: 'RE',
+    isAdmin: false,
+    isPro: false,
+    canUpgrade: false,
+    needsTimezone: false,
+};
+
+/**
+ * Renders a component as part of an Inertia page, so `usePage()`, `<Link>` and
+ * `<Deferred>` work. `props` are the page's props on top of the shared ones.
+ */
+export function renderOnPage(ui: ReactElement, props: Partial<SharedProps> & Record<string, unknown> = {}, url = '/app'): RenderResult {
+    return render(
+        <App
+            initialPage={{
+                component: 'test',
+                props: { appName: 'DipCatch', csrfToken: 'token', auth: { user: testUser }, errors: {}, ...props },
+                url,
+                version: null,
+                flash: {},
+                rememberedState: {},
+                rescuedProps: [],
+            }}
+            initialComponent={() => ui}
+            resolveComponent={() => () => ui}
+        />,
+    );
+}
+
+/** A page whose props change while it stays open, as after a partial reload: `result.answer()` inside `act()`. */
+export function pageWith<T>(first: T, show: (shown: T) => ReactElement): { result: { answer: (next: T) => void }; Page: () => ReactElement } {
+    const result = { answer: (_next: T): void => undefined };
+
+    function Page(): ReactElement {
+        const [shown, setShown] = useState<{ value: T }>({ value: first });
+
+        useEffect(() => {
+            result.answer = (value): void => {
+                setShown({ value });
+            };
+        }, []);
+
+        return show(shown.value);
+    }
+
+    return { result, Page };
+}
+
+/** Answers `fetch` with one JSON body, and returns the mock to look at what was asked. */
+export function answerWith(body: unknown, status = 200): ReturnType<typeof vi.fn<typeof fetch>> {
+    const answer = vi.fn<typeof fetch>(async () => Promise.resolve(new Response(JSON.stringify(body), { status })));
+    vi.stubGlobal('fetch', answer);
+
+    return answer;
+}

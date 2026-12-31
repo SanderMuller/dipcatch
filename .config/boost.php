@@ -91,7 +91,7 @@ return BoostConfig::configure()
     // catalogue arrives through sandermuller/project-boost-laravel, which
     // ships everything Boost detects, so the unused stacks are dropped here.
     ->withExcludedSkills([
-        'laravel/boost:inertia-react-development',
+        'laravel/boost:fluxui-development',
         'laravel/boost:inertia-svelte-development',
         'laravel/boost:inertia-vue-development',
         'laravel/boost:volt-development',
@@ -109,8 +109,6 @@ return BoostConfig::configure()
     ])
 
     ->withExcludedGuidelines([
-        'laravel/boost:inertia-laravel-core',
-        'laravel/boost:inertia-react-core',
         'laravel/boost:inertia-svelte-core',
         'laravel/boost:inertia-vue-core',
         'laravel/boost:phpunit-core',

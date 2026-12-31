@@ -3,11 +3,11 @@
 use App\Billing\BillingInterval;
 use App\Billing\ProPrice;
 use App\Filament\Admin\Widgets\RevenueOverviewWidget;
-use App\Livewire\Billing\BillingPage;
 use App\Models\User;
 use App\Support\StructuredData;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Cache;
+use Inertia\Testing\AssertableInertia;
 use Stripe\ApiRequestor;
 use Stripe\HttpClient\ClientInterface;
 use Stripe\HttpClient\CurlClient;
@@ -74,10 +74,11 @@ it('offers the yearly price beside the monthly one on the billing page and the p
     config()->set('plans.stripe.pro_yearly_price_id', 'price_year');
     $this->actingAs(User::factory()->create());
 
-    livewire(BillingPage::class)
-        ->assertSee('€4.99 a month')
-        ->assertSee('€39.00 a year')
-        ->assertSee(route('billing.checkout', ['interval' => 'yearly']));
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.comparison.price', '€4.99')
+        ->where('billing.comparison.yearlyPrice', '€39.00')
+        ->where('billing.comparison.yearlyCheckoutUrl', route('billing.checkout', ['interval' => 'yearly'])));
 
     $this->get(route('pricing'))
         ->assertOk()
@@ -90,7 +91,10 @@ it('offers the yearly price beside the monthly one on the billing page and the p
 it('shows no yearly option while there is no yearly Price', function (): void {
     $this->actingAs(User::factory()->create());
 
-    livewire(BillingPage::class)->assertDontSee('a year');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.comparison.yearlyPrice', null)
+        ->where('billing.comparison.yearlyCheckoutUrl', null));
     $this->get(route('pricing'))->assertOk()->assertDontSee('Pay yearly instead');
 
     expect(collect(StructuredData::offers())->pluck('name'))->not->toContain('Pro, yearly');
@@ -103,7 +107,9 @@ it('says per year for a yearly subscriber', function (): void {
 
     $this->actingAs($user);
 
-    livewire(BillingPage::class)->assertSee('€39.00 per year')->assertDontSee('per month');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.status', '€39.00 per year'));
 });
 
 it('counts a yearly subscription at a twelfth of its price in MRR', function (): void {

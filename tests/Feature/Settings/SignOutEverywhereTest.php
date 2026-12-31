@@ -1,12 +1,11 @@
 <?php declare(strict_types=1);
 
 use App\Actions\Users\SignOutEverywhere;
-use App\Livewire\Settings\SignOutEverywhereForm;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia;
 
 function giveOAuthAccess(User $user): void
 {
@@ -28,12 +27,12 @@ function giveOAuthAccess(User $user): void
     ]);
 }
 
-test('the security page offers to sign out everywhere', function (): void {
+test('the page with sign out everywhere opens', function (): void {
     $this->actingAs(User::factory()->create())
         ->withSession(['auth.password_confirmed_at' => now()->getTimestamp()])
         ->get(route('security.edit'))
         ->assertOk()
-        ->assertSeeLivewire(SignOutEverywhereForm::class);
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->component('settings/security'));
 });
 
 test('signing out everywhere ends other sessions and every connected app, and keeps this one', function (): void {
@@ -51,11 +50,9 @@ test('signing out everywhere ends other sessions and every connected app, and ke
 
     $this->actingAs($user);
 
-    Livewire::test(SignOutEverywhereForm::class)
-        ->set('password', 'password')
-        ->call('signOutEverywhere')
-        ->assertHasNoErrors()
-        ->assertSet('showConfirm', false);
+    $this->post(route('security.sign-out-everywhere'), ['password' => 'password'])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast.variant', 'success');
 
     $user->refresh();
 
@@ -72,6 +69,8 @@ test('signing out everywhere ends other sessions and every connected app, and ke
         ->and($user->two_factor_confirmed_at)->not->toBeNull();
 
     $this->assertAuthenticatedAs($user);
+    // Also on the next request, which checks the session against the new hash.
+    $this->get(route('profile.edit'))->assertOk();
 });
 
 test('another browser is signed out on its next request', function (): void {
@@ -95,11 +94,8 @@ test('a wrong password signs out nothing', function (): void {
 
     $this->actingAs($user);
 
-    Livewire::test(SignOutEverywhereForm::class)
-        ->set('password', 'not-my-password')
-        ->call('signOutEverywhere')
-        ->assertHasErrors(['password' => __('validation.current_password')])
-        ->assertSet('password', '');
+    $this->post(route('security.sign-out-everywhere'), ['password' => 'not-my-password'])
+        ->assertSessionHasErrors(['password' => __('validation.current_password')]);
 
     expect(DB::table('oauth_access_tokens')->where('user_id', $user->id)->exists())->toBeTrue();
 });

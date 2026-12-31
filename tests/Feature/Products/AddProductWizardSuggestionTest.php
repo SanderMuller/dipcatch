@@ -3,8 +3,6 @@
 use App\Actions\Drops\DetectUnitPriceTarget;
 use App\Enums\ProductCategory;
 use App\Enums\PromotionDepthBand;
-use App\Livewire\AiFeaturePrompt;
-use App\Livewire\Products\AddProductWizard;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -13,10 +11,9 @@ use App\Services\TypeSafe\TypeSafeClient;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Testing\TestResponse;
 use Laravel\Cashier\Subscription;
-use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use Symfony\Component\HttpFoundation\Response;
 
 beforeEach(function (): void {
     config()->set('services.typesafe.key', 'test-key');
@@ -56,27 +53,52 @@ function wizardProUser(bool $optIn = true): User
     return $user;
 }
 
-function alertStep(Product $product): Testable
+/**
+ * The question the page asks once while the suggestion is `checking`.
+ *
+ * @return TestResponse<Response>
+ */
+function askJev(Product $product): TestResponse
 {
-    return Livewire::withQueryParams(['product' => (string) $product->id, 'step' => 3])
-        ->test(AddProductWizard::class);
+    return test()->postJson(route('app.products.alert-suggestion', $product));
+}
+
+/**
+ * The wizard's last step, saved with the suggestion of the page used.
+ *
+ * @param  array<string, mixed>  $changed  What the person changed after that.
+ */
+function saveSuggestedAlert(Product $product, array $changed = []): void
+{
+    $page = wizardStep($product, 3);
+
+    test()->put(route('app.products.alert.update', $product), alertFields($page, [
+        'unit_price_target' => $page->inertiaProps('alert.suggestion.unitTarget'),
+        'kept_suggestion' => $page->inertiaProps('alert.suggestion.sealed'),
+        ...$changed,
+    ]))->assertSessionHasNoErrors();
 }
 
 it('suggests an alert from the category on a free account, with the Pro teaser and no AI request', function (): void {
     fakeJevAnswer();
     $user = User::factory()->create();
     $this->actingAs($user);
+    $product = suggestionWizardProduct($user);
 
-    alertStep(suggestionWizardProduct($user))
-        ->assertSeeHtml('data-test="unit-target-suggestion"')
-        ->assertSeeHtml('suggestedUnit: 3.2,')
-        ->assertSeeHtml('wire:click="useSuggestion"')
-        ->assertSeeInOrder(['Suggested alert', '20% under normal', 'Pet food often goes about 20% off.', 'The normal price is €4.00 /kg.'])
-        ->assertSeeHtml('data-test="pro-teaser"')
-        ->assertDontSeeHtml('wire:init="askJev"')
-        // Called from the browser anyway: the server refuses it too.
-        ->call('askJev');
+    $page = wizardStep($product, 3);
 
+    expect($page->inertiaProps('alert.suggestion'))->toMatchArray([
+        'checking' => false,
+        'unitTarget' => '3.2',
+        'depth' => 20,
+        'insight' => 'Pet food often goes about 20% off.',
+        'detail' => 'The normal price is €4.00 /kg.',
+    ])
+        ->and($page->inertiaProps('alert.proTeaser'))->toBeTrue()
+        ->and($page->inertiaProps('alert.aiPrompt'))->toBeNull();
+
+    // Asked from the browser anyway: the server refuses it too.
+    askJev($product)->assertForbidden();
     Http::assertNothingSent();
 });
 
@@ -84,41 +106,27 @@ it('asks Jev on Pro with AI help on, and suggests its band', function (): void {
     fakeJevAnswer();
     $user = wizardProUser();
     $this->actingAs($user);
-
     $product = suggestionWizardProduct($user);
 
-    alertStep($product)
-        ->assertSeeHtml('wire:init="askJev"')
-        // Until Jev answers, the row shows no numbers that could still change.
-        ->assertSeeHtml('data-test="unit-target-suggestion-checking"')
-        ->assertSeeHtml('suggestedUnit: null,')
-        ->assertDontSee('under normal')
-        ->call('askJev')
-        ->assertDontSeeHtml('data-test="unit-target-suggestion-checking"')
-        ->assertSeeHtml('suggestedUnit: 2,')
-        ->assertSee('Products like this often go 50% off.')
-        ->assertSee('50% under normal')
-        ->assertDontSeeHtml('data-test="pro-teaser"');
+    $page = wizardStep($product, 3);
+    expect($page->inertiaProps('alert.suggestion.checking'))->toBeTrue()
+        ->and($page->inertiaProps('alert.proTeaser'))->toBeFalse();
+
+    askJev($product)
+        ->assertOk()
+        ->assertJsonPath('checking', false)
+        ->assertJsonPath('unitTarget', '2')
+        ->assertJsonPath('depth', 50)
+        ->assertJsonPath('insight', 'Products like this often go 50% off.')
+        // The page keeps the answer for as long as the product stays this one.
+        ->assertJsonPath('fingerprint', $page->inertiaProps('alert.suggestion.fingerprint'));
 
     // A reload reads the answer back instead of asking again.
-    alertStep($product)
-        ->assertDontSeeHtml('wire:init="askJev"')
-        ->assertSee('50% under normal');
+    $reloaded = wizardStep($product, 3);
+    expect($reloaded->inertiaProps('alert.suggestion.checking'))->toBeFalse()
+        ->and($reloaded->inertiaProps('alert.suggestion.depth'))->toBe(50);
 
-    Http::assertSentCount(1);
-});
-
-it('asks Jev once while the product stays the same', function (): void {
-    fakeJevAnswer();
-    $user = wizardProUser();
-    $this->actingAs($user);
-
-    alertStep(suggestionWizardProduct($user))
-        ->call('askJev')
-        ->call('goToStep', 2)
-        ->call('goToStep', 3)
-        ->call('askJev');
-
+    askJev($product)->assertJsonPath('depth', 50);
     Http::assertSentCount(1);
 });
 
@@ -127,9 +135,10 @@ it('falls back to the category when Jev fails', function (): void {
     $user = wizardProUser();
     $this->actingAs($user);
 
-    alertStep(suggestionWizardProduct($user))
-        ->call('askJev')
-        ->assertSee('Pet food often goes about 20% off.');
+    askJev(suggestionWizardProduct($user))
+        ->assertOk()
+        ->assertJsonPath('checking', false)
+        ->assertJsonPath('insight', 'Pet food often goes about 20% off.');
 
     Http::assertSentCount(1);
 });
@@ -138,13 +147,13 @@ it('points a Pro account without AI help at the switch, and asks nothing', funct
     fakeJevAnswer();
     $user = wizardProUser(optIn: false);
     $this->actingAs($user);
+    $product = suggestionWizardProduct($user);
 
-    alertStep(suggestionWizardProduct($user))
-        ->assertSeeHtml('data-test="switch-on-ai"')
-        ->assertSeeLivewire(AiFeaturePrompt::class)
-        ->assertDontSeeHtml('wire:init="askJev"')
-        ->call('askJev');
+    $page = wizardStep($product, 3);
+    expect($page->inertiaProps('alert.aiPrompt'))->toBeArray()
+        ->and($page->inertiaProps('alert.suggestion.checking'))->toBeFalse();
 
+    askJev($product)->assertForbidden();
     Http::assertNothingSent();
 });
 
@@ -155,9 +164,10 @@ it('shows the free view to an account that lost Pro before step 3', function ():
     Subscription::query()->where('user_id', $user->id)->update(['stripe_status' => 'canceled', 'ends_at' => now()->subDay()]);
     $this->actingAs($user->refresh());
 
-    alertStep($product)
-        ->assertSeeHtml('data-test="pro-teaser"')
-        ->assertDontSeeHtml('wire:init="askJev"');
+    $page = wizardStep($product, 3);
+
+    expect($page->inertiaProps('alert.proTeaser'))->toBeTrue()
+        ->and($page->inertiaProps('alert.suggestion.checking'))->toBeFalse();
 });
 
 it('saves the suggestion as a per-unit target', function (): void {
@@ -166,12 +176,7 @@ it('saves the suggestion as a per-unit target', function (): void {
     $product = suggestionWizardProduct($user);
     $this->actingAs($user);
 
-    alertStep($product)
-        ->call('useSuggestion')
-        ->assertSet('unitPriceTarget', '3.2')
-        ->call('saveAlerts')
-        ->assertHasNoErrors();
-
+    saveSuggestedAlert($product);
     $product->refresh();
 
     expect((string) $product->unit_price_target)->toBe('3.2000')
@@ -188,10 +193,8 @@ it('marks a suggested target the offer on screen already meets as notified, unti
     $product = suggestionWizardProduct($user, now: '3.20');
     $this->actingAs($user);
 
-    alertStep($product)
-        ->assertSee('It is at that price now')
-        ->call('useSuggestion')
-        ->call('saveAlerts');
+    expect(wizardStep($product, 3)->inertiaProps('alert.suggestion.detail'))->toContain('It is at that price now');
+    saveSuggestedAlert($product);
 
     $product->refresh();
     expect((string) $product->unit_price_target)->toBe('3.2000')
@@ -221,13 +224,28 @@ it('latches nothing for a target the person typed', function (): void {
     $product = suggestionWizardProduct($user, now: '3.00');
     $this->actingAs($user);
 
-    alertStep($product)
-        ->call('useSuggestion')
-        ->set('unitPriceTarget', '3.1')
-        ->call('saveAlerts');
+    // Even with the suggestion still sent along: only its own price latches.
+    saveSuggestedAlert($product, ['unit_price_target' => '3.1']);
 
-    expect($product->refresh()->unit_price_notified)->toBeNull();
+    expect((string) $product->refresh()->unit_price_target)->toBe('3.1000')
+        ->and($product->unit_price_notified)->toBeNull();
 });
+
+it('takes a suggestion only when the server made it for this product', function (Closure $kept): void {
+    fakeJevAnswer();
+    $user = User::factory()->create();
+    $product = suggestionWizardProduct($user, now: '3.20');
+    $other = suggestionWizardProduct($user, now: '3.20');
+    $this->actingAs($user);
+
+    saveSuggestedAlert($product, ['kept_suggestion' => $kept($other)]);
+
+    expect((string) $product->refresh()->unit_price_target)->toBe('3.2000')
+        ->and($product->unit_price_notified)->toBeNull();
+})->with([
+    'a bare price' => [fn (Product $other): string => '3.2'],
+    'the suggestion for another product' => [fn (Product $other): mixed => wizardStep($other, 3)->inertiaProps('alert.suggestion.sealed')],
+]);
 
 it('keeps a lower latch a reopened product already has', function (): void {
     fakeJevAnswer();
@@ -237,9 +255,7 @@ it('keeps a lower latch a reopened product already has', function (): void {
     $product->forceFill(['unit_price_notified' => '2.5000', 'unit_price_notified_at' => now()->subWeek()])->save();
     $this->actingAs($user);
 
-    alertStep($product)
-        ->call('useSuggestion')
-        ->call('saveAlerts');
+    saveSuggestedAlert($product);
 
     expect((string) $product->refresh()->unit_price_notified)->toBe('2.5000');
 });
@@ -251,10 +267,10 @@ it('explains a product with no pack size, and offers no target', function (bool 
     Shop::factory()->for($product)->create(['pack_quantity' => null, 'pack_unit' => null, 'current_price' => '4.00']);
     $this->actingAs($user);
 
-    alertStep($product->refresh())
-        ->assertSee('We could not read a pack size')
-        ->assertDontSeeHtml('data-test="unit-target-suggestion"')
-        ->assertDontSeeHtml('wire:init="askJev"');
+    $page = wizardStep($product, 3);
+
+    expect($page->inertiaProps('alert.suggestion'))->toMatchArray(['checking' => false, 'unitTarget' => null, 'sealed' => null])
+        ->and($page->inertiaProps('alert.suggestion.reason'))->toContain('We could not read a pack size');
 
     Http::assertNothingSent();
 })->with(['free' => [false], 'Pro with AI help, which has nothing to ask' => [true]]);
@@ -265,18 +281,16 @@ it('keeps the pre-latch for the suggestion taken, when Jev answers after it', fu
     // 20% off now: the evidence suggests €3.20, which today's €3.20 meets.
     $product = suggestionWizardProduct($user, now: '3.20');
     $this->actingAs($user);
+    $page = wizardStep($product, 3);
 
-    alertStep($product)
-        ->call('useSuggestion')
-        ->assertSet('unitPriceTarget', '3.2')
-        // Jev's half-price band moves the suggestion to €2.00; the fields keep €3.20.
-        ->call('askJev')
-        ->assertSee('50% under normal')
-        ->call('saveAlerts');
+    // Jev's half-price band moves the suggestion to €2.00; the fields keep €3.20.
+    askJev($product)->assertJsonPath('depth', 50);
+    $this->put(route('app.products.alert.update', $product), alertFields($page, [
+        'unit_price_target' => $page->inertiaProps('alert.suggestion.unitTarget'),
+        'kept_suggestion' => $page->inertiaProps('alert.suggestion.sealed'),
+    ]))->assertSessionHasNoErrors();
 
-    $product->refresh();
-
-    expect((string) $product->unit_price_target)->toBe('3.2000')
+    expect((string) $product->refresh()->unit_price_target)->toBe('3.2000')
         ->and((string) $product->unit_price_notified)->toBe('3.2000');
 });
 
@@ -286,40 +300,18 @@ it('asks Jev again once the product changed, and shows no old answer meanwhile',
     $product = suggestionWizardProduct($user);
     $this->actingAs($user);
 
-    $wizard = alertStep($product)
-        ->call('askJev')
-        ->assertSee('Products like this often go 50% off.');
+    $before = askJev($product)->assertJsonPath('depth', 50)->json('fingerprint');
 
     Shop::factory()->for($product)->create(['url' => 'https://medpets.nl/p/1', 'current_price' => '4.20', 'pack_quantity' => '1000.00', 'pack_unit' => 'g']);
 
-    $wizard->call('goToStep', 2)
-        ->call('goToStep', 3)
-        ->assertSeeHtml('data-test="unit-target-suggestion-checking"')
-        ->assertDontSee('Products like this often go 50% off.')
-        ->call('askJev')
-        ->assertSee('Products like this often go 50% off.');
+    $page = wizardStep($product, 3);
+    expect($page->inertiaProps('alert.suggestion.checking'))->toBeTrue()
+        ->and($page->inertiaProps('alert.suggestion.fingerprint'))->not->toBe($before)
+        ->and($page->inertiaProps('alert.suggestion.insight'))->not->toBe('Products like this often go 50% off.');
 
+    askJev($product)->assertJsonPath('insight', 'Products like this often go 50% off.');
     Http::assertSentCount(2);
 });
-
-it('confirms the alert it set, for a screen reader', function (): void {
-    fakeJevAnswer();
-    $user = User::factory()->create();
-    $this->actingAs($user);
-
-    alertStep(suggestionWizardProduct($user))
-        ->call('useSuggestion')
-        ->assertSet('status', 'Alert set to 3.2.')
-        ->assertSeeHtml('role="status"');
-});
-
-it('refuses a chosen target set from the browser', function (): void {
-    fakeJevAnswer();
-    $user = User::factory()->create();
-    $this->actingAs($user);
-
-    alertStep(suggestionWizardProduct($user))->set('chosenTarget', '3.2');
-})->throws(CannotUpdateLockedPropertyException::class);
 
 it('explains each kind of suggestion', function (string $category, string $now, ?string $claim, ?string $label, string $sentence, bool $offersTarget): void {
     fakeJevAnswer();
@@ -332,11 +324,14 @@ it('explains each kind of suggestion', function (string $category, string $now, 
     $product->refresh()->recomputeCheapestShop();
     $this->actingAs($user);
 
-    $wizard = alertStep($product->refresh())->assertSee($sentence);
+    $page = wizardStep($product, 3);
+    // The page shows the reason only without a target to suggest.
+    $shown = $offersTarget
+        ? [$page->inertiaProps('alert.suggestion.promotion'), $page->inertiaProps('alert.suggestion.insight')]
+        : [$page->inertiaProps('alert.suggestion.reason')];
 
-    $offersTarget
-        ? $wizard->assertSeeHtml('data-test="unit-target-suggestion"')
-        : $wizard->assertDontSeeHtml('data-test="unit-target-suggestion"');
+    expect($page->inertiaProps('alert.suggestion.unitTarget') !== null)->toBe($offersTarget)
+        ->and(implode(' ', array_filter($shown, is_string(...))))->toContain($sentence);
 })->with([
     'a promotion on now' => ['food.pantry', '3.00', '4.00', null, 'Albert Heijn has this 25% off now.', true],
     // Pantry usually goes 35% off: halfway to 50% now is the 40% step.
@@ -362,7 +357,8 @@ it('names a shop it leaves out of the normal price for being far cheaper', funct
     $product->refresh()->recomputeCheapestShop();
     $this->actingAs($user);
 
-    alertStep($product->refresh())->assertSee('123schoon.nl is normally far cheaper than the other shops, so its price does not count as the normal one.');
+    expect(wizardStep($product, 3)->inertiaProps('alert.suggestion.detail'))
+        ->toContain('123schoon.nl is normally far cheaper than the other shops, so its price does not count as the normal one.');
 });
 
 it('says a fixed-price product gets the default alert', function (): void {
@@ -370,10 +366,9 @@ it('says a fixed-price product gets the default alert', function (): void {
     $user = wizardProUser();
     $this->actingAs($user);
 
-    alertStep(suggestionWizardProduct($user, now: '3.00'))
-        ->call('askJev')
-        ->assertSee('This product has a fixed price')
-        ->assertDontSeeHtml('data-test="unit-target-suggestion"');
+    $answer = askJev(suggestionWizardProduct($user, now: '3.00'))->assertJsonPath('unitTarget', null);
+
+    expect($answer->json('reason'))->toContain('This product has a fixed price');
 });
 
 it('stops using Jev\'s answer once the owner has no AI help any more', function (): void {
@@ -382,19 +377,13 @@ it('stops using Jev\'s answer once the owner has no AI help any more', function 
     $product = suggestionWizardProduct($user);
     $this->actingAs($user);
 
-    $wizard = alertStep($product)
-        ->call('askJev')
-        ->assertSee('Products like this often go 50% off.');
-
+    askJev($product)->assertJsonPath('insight', 'Products like this often go 50% off.');
     $user->forceFill(['shop_checks' => false])->save();
 
-    $wizard->call('goToStep', 2)
-        ->call('goToStep', 3)
-        ->assertSee('Pet food often goes about 20% off.')
-        ->assertDontSee('Products like this often go 50% off.');
+    expect(wizardStep($product, 3)->inertiaProps('alert.suggestion.insight'))->toBe('Pet food often goes about 20% off.');
 });
 
-it('asks which pack the person buys, also when the shops sell one size', function (string $secondPack): void {
+it('gives the packs a person can buy, also when the shops sell one size', function (string $secondPack): void {
     $user = User::factory()->create();
     $this->actingAs($user);
 
@@ -405,10 +394,7 @@ it('asks which pack the person buys, also when the shops sell one size', functio
     ])->forceFill(['current_price' => '4.20'])->save();
     $product->refresh()->recomputeCheapestShop();
 
-    $wizard = alertStep($product->refresh());
-
-    $wizard->assertSee('Alert me when it costs');
-    $wizard->assertSee('Which pack do you buy?');
+    expect(wizardStep($product, 3)->inertiaProps('alert.packs'))->toHaveCount(2);
 })->with([
     'the same size at both shops' => ['1000.00'],
     'two sizes' => ['2000.00'],

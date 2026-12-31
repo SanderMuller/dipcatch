@@ -8,6 +8,7 @@
        $ogTitle      social-card title when it should differ from $title
        $ogImage      social-card image, defaults to the 1200x630 house card
        $robots       robots meta, e.g. `noindex`
+       $entries      the Vite entries, when they differ from a marketing page's
 
      The canonical link and og:locale below are asserted byte for byte in
      MarketingLocaleTest, so keep the attribute order and the bare `>`. --}}
@@ -58,14 +59,20 @@
 
 @fonts
 
-@vite(['resources/css/app.css', 'resources/js/app.js'])
-@fluxAppearance
+@vite($entries ?? ['resources/css/app.css', 'resources/js/marketing.ts'])
 
-{{-- Flux falls back to `system` when nothing is stored, which handed every
-     OS-dark visitor a dark page. Light is the default here. An explicit
-     choice still writes `flux.appearance` and wins on the next load. --}}
+{{-- Before the first paint, so a dark page never flashes light. Light is the
+     default, also on a device set to dark: only an explicit choice counts. The
+     key dates from when the app ran on Flux and holds the choices people made.
+     `lib/appearance.ts` writes it. A browser can refuse the storage. --}}
 <script>
-    window.Flux.applyAppearance(window.localStorage.getItem('flux.appearance') || 'light');
-    document.querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', document.documentElement.classList.contains('dark') ? '#09090b' : '#fff9e8');
+    (() => {
+        let appearance = 'light';
+        try {
+            appearance = window.localStorage.getItem('flux.appearance') || 'light';
+        } catch {}
+        const dark = appearance === 'dark';
+        document.documentElement.classList.toggle('dark', dark);
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#09090b' : '#fff9e8');
+    })();
 </script>

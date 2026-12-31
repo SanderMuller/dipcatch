@@ -31,7 +31,7 @@ enum PriceVerdict: string
         };
     }
 
-    /** The Flux badge colour. */
+    /** The badge colour. */
     public function color(): string
     {
         return match ($this) {

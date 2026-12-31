@@ -7,9 +7,8 @@ use Carbon\CarbonImmutable;
 /**
  * How far back an account may read its price history.
  *
- * Kept out of the chart widget so the rule can be tested on its own: the
- * filter it receives is a public Livewire property, so its value arrives
- * from the client and the clamp here — not the menu — is what enforces the
+ * Kept out of the chart so the rule can be tested on its own: the range comes
+ * from the client, and the clamp here — not the menu — is what enforces the
  * plan.
  */
 final class HistoryWindow

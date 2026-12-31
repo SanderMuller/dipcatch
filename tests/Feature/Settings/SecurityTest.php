@@ -1,18 +1,17 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Settings\Security;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Fortify\Features;
 use Laravel\Passkeys\Passkey;
 use Livewire\Livewire;
-
-use function Pest\Laravel\mock;
 
 beforeEach(function (): void {
     $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
@@ -37,10 +36,11 @@ test('security settings page can be rendered', function (): void {
         ->withSession(['auth.password_confirmed_at' => Carbon::now()->getTimestamp()])
         ->get(route('security.edit'))
         ->assertOk()
-        ->assertSee('Two-factor authentication')
-        ->assertSee('Enable 2FA')
-        ->assertSee('Passkeys')
-        ->assertSee('No passkeys yet');
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->component('settings/security')
+            ->where('title', 'Security settings')
+            ->where('twoFactor', ['enabled' => false, 'requiresConfirmation' => true])
+            ->where('passkeys', []));
 });
 
 test('security settings page requires password confirmation when enabled', function (): void {
@@ -62,10 +62,10 @@ test('security settings page renders without two factor when feature is disabled
         ->withSession(['auth.password_confirmed_at' => Carbon::now()->getTimestamp()])
         ->get(route('security.edit'))
         ->assertOk()
-        ->assertSee('Update password')
-        ->assertDontSee('Two-factor authentication')
-        ->assertDontSee('Manage your passkeys for passwordless sign-in')
-        ->assertDontSee('Add a passkey to sign in without a password');
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->component('settings/security')
+            ->where('twoFactor', null)
+            ->where('passkeys', null));
 });
 
 test('two factor authentication disabled when confirmation abandoned between requests', function (): void {
@@ -77,11 +77,9 @@ test('two factor authentication disabled when confirmation abandoned between req
         'two_factor_confirmed_at' => null,
     ])->save();
 
-    $this->actingAs($user);
-
-    $component = Livewire::test(Security::class);
-
-    $component->assertSet('twoFactorEnabled', false);
+    $this->actingAs($user)
+        ->get(route('security.edit'))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('twoFactor.enabled', false));
 
     $this->assertDatabaseHas('users', [
         'id' => $user->id,
@@ -90,26 +88,41 @@ test('two factor authentication disabled when confirmation abandoned between req
     ]);
 });
 
-test('manual setup key contains the unencrypted two factor secret', function (): void {
-    $user = User::factory()->create();
+test('the refresh the layout sends every minute leaves a set-up in progress alone', function (): void {
+    $user = User::factory()->create(['two_factor_secret' => encrypt('PENDINGSECRET'), 'two_factor_confirmed_at' => null]);
 
-    mock(TwoFactorAuthenticationProvider::class)
-        ->shouldReceive('generateSecretKey')
-        ->once()
-        ->andReturn('CMN5TSOG355MJ55R')
-        ->shouldReceive('qrCodeUrl')
-        ->once()
-        ->with(config('app.name'), $user->email, 'CMN5TSOG355MJ55R')
-        ->andReturn('otpauth://totp/Dipcatch:test@example.com?secret=CMN5TSOG355MJ55R');
+    $this->actingAs($user)
+        ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Partial-Component' => 'settings/security', 'X-Inertia-Partial-Data' => 'bell,shoppingMenu', 'X-Inertia-Version' => (string) resolve(HandleInertiaRequests::class)->version(request())])
+        ->get(route('security.edit'))
+        ->assertOk();
 
-    $this->actingAs($user);
-
-    Livewire::test(Security::class)
-        ->call('enable')
-        ->assertSet('manualSetupKey', 'CMN5TSOG355MJ55R');
+    expect($user->fresh()?->two_factor_secret)->not->toBeNull();
 });
 
-test('invalid two factor secret type reports a setup error', function (): void {
+test('the setup key and the QR code come from their own requests, never with the page', function (): void {
+    fakeTotpProvider('CMN5TSOG355MJ55R');
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $enable = $this->postJson(route('two-factor.enable'))->assertOk();
+    $page = $this->withHeaders(['X-Inertia-Partial-Component' => 'settings/security', 'X-Inertia' => 'true', 'X-Inertia-Partial-Data' => 'twoFactor', 'X-Inertia-Version' => (string) resolve(HandleInertiaRequests::class)->version(request())])->get(route('security.edit'))->assertOk();
+    $this->flushHeaders();
+
+    expect($enable->getContent() . $page->getContent())->not->toContain('CMN5TSOG355MJ55R')->not->toContain('<svg');
+
+    $this->getJson(route('two-factor.secret-key'))->assertExactJson(['secretKey' => 'CMN5TSOG355MJ55R']);
+    $this->getJson(route('two-factor.qr-code'))->assertOk()->assertJsonPath('svg', fn (string $svg): bool => str_starts_with($svg, '<svg'));
+});
+
+test('the browser encrypts the pages of the app and the settings in its history', function (string $page): void {
+    $this->actingAs(User::factory()->create())
+        ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) resolve(HandleInertiaRequests::class)->version(request())])
+        ->get(route($page))
+        ->assertOk()
+        ->assertJsonPath('encryptHistory', true);
+})->with(['app.dashboard', 'profile.edit']);
+
+test('a two factor secret that is no text reports an error instead of a setup key', function (): void {
     Exceptions::fake();
 
     $user = User::factory()->create();
@@ -119,17 +132,11 @@ test('invalid two factor secret type reports a setup error', function (): void {
         'two_factor_confirmed_at' => now(),
     ])->save();
 
-    mock(TwoFactorAuthenticationProvider::class)
-        ->shouldNotReceive('qrCodeUrl');
-
     $this->actingAs($user);
 
-    Livewire::test(Security::class)
-        ->call('enable')
-        ->assertSet('manualSetupKey', '')
-        ->assertHasErrors('setupData');
+    $this->getJson(route('two-factor.qr-code'))->assertServerError()->assertJsonMissingPath('svg');
 
-    Exceptions::assertReported(UnexpectedValueException::class);
+    Exceptions::assertReported(ErrorException::class);
 });
 
 test('password can be updated', function (): void {
@@ -137,15 +144,12 @@ test('password can be updated', function (): void {
         'password' => Hash::make('password'),
     ]);
 
-    $this->actingAs($user);
-
-    $response = Livewire::test(Security::class)
-        ->set('current_password', 'password')
-        ->set('password', 'new-password')
-        ->set('password_confirmation', 'new-password')
-        ->call('updatePassword');
-
-    $response->assertHasNoErrors();
+    $this->actingAs($user)
+        ->from(route('security.edit'))
+        ->put(route('security.password'), ['current_password' => 'password', 'password' => 'new-password', 'password_confirmation' => 'new-password'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('security.edit'))
+        ->assertInertiaFlash('toast', ['variant' => 'success', 'text' => 'Password updated.']);
 
     expect(Hash::check('new-password', $user->refresh()->password))->toBeTrue();
 });
@@ -155,15 +159,21 @@ test('correct password must be provided to update password', function (): void {
         'password' => Hash::make('password'),
     ]);
 
-    $this->actingAs($user);
+    $this->actingAs($user)
+        ->put(route('security.password'), ['current_password' => 'wrong-password', 'password' => 'new-password', 'password_confirmation' => 'new-password'])
+        ->assertSessionHasErrors(['current_password' => __('validation.current_password')]);
 
-    $response = Livewire::test(Security::class)
-        ->set('current_password', 'wrong-password')
-        ->set('password', 'new-password')
-        ->set('password_confirmation', 'new-password')
-        ->call('updatePassword');
+    expect(Hash::check('password', $user->refresh()->password))->toBeTrue();
+});
 
-    $response->assertHasErrors(['current_password']);
+test('a new password must be typed twice', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->put(route('security.password'), ['current_password' => 'password', 'password' => 'new-password', 'password_confirmation' => 'another-password'])
+        ->assertSessionHasErrors('password');
+
+    expect(Hash::check('password', $user->refresh()->password))->toBeTrue();
 });
 
 test('security settings page lists only the authenticated users passkeys', function (): void {
@@ -175,9 +185,11 @@ test('security settings page lists only the authenticated users passkeys', funct
         ->withSession(['auth.password_confirmed_at' => Carbon::now()->getTimestamp()])
         ->get(route('security.edit'))
         ->assertOk()
-        ->assertSee('MacBook Pro')
-        ->assertDontSee('Other laptop')
-        ->assertDontSee('No passkeys yet');
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->has('passkeys', 1)
+            ->where('passkeys.0.name', 'MacBook Pro')
+            // What a page needs to show it, and not the credential.
+            ->where('passkeys.0', fn (Collection $passkey): bool => $passkey->keys()->all() === ['id', 'name', 'authenticator', 'added', 'lastUsed']));
 });
 
 test('security settings page escapes passkey names', function (): void {
@@ -186,7 +198,7 @@ test('security settings page escapes passkey names', function (): void {
 
     $this->actingAs($user)
         ->withSession(['auth.password_confirmed_at' => Carbon::now()->getTimestamp()])
-        ->get(route('security.edit'))->assertOk()->assertDontSeeHtml("<script>alert('xss')</script>")->assertSeeHtml('&lt;script&gt;');
+        ->get(route('security.edit'))->assertOk()->assertDontSeeHtml("<script>alert('xss')</script>");
 });
 
 test('passkeys are loaded newest first for the security page', function (): void {
@@ -195,14 +207,13 @@ test('passkeys are loaded newest first for the security page', function (): void
     $older->forceFill(['created_at' => now()->subDay()])->save();
     $newer = createUserPasskey($user, 'New key');
 
-    $this->actingAs($user);
-
-    $passkeys = Livewire::test(Security::class)->get('passkeys');
-
-    expect($passkeys)->toHaveCount(2)
-        ->and($passkeys[0]['id'])->toBe($newer->id)
-        ->and($passkeys[0]['name'])->toBe('New key')
-        ->and($passkeys[1]['id'])->toBe($older->id);
+    $this->actingAs($user)
+        ->get(route('security.edit'))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->has('passkeys', 2)
+            ->where('passkeys.0.id', $newer->id)
+            ->where('passkeys.0.name', 'New key')
+            ->where('passkeys.1.id', $older->id));
 });
 
 test('removing a passkey leaves the users other passkeys in place', function (): void {
@@ -212,58 +223,18 @@ test('removing a passkey leaves the users other passkeys in place', function ():
 
     $this->actingAs($user);
 
-    Livewire::test(Security::class)
-        ->call('confirmDelete', $remove->id)
-        ->assertSet('showDeleteModal', true)
-        ->assertSet('deletingPasskeyName', 'MacBook Pro')
-        ->call('deletePasskey')
-        ->assertSet('showDeleteModal', false);
+    $this->delete(route('passkey.destroy', $remove));
 
     $this->assertModelMissing($remove);
     $this->assertModelExists($keep);
-
-    $passkeys = Livewire::test(Security::class)->get('passkeys');
-    expect($passkeys)->toHaveCount(1)
-        ->and($passkeys[0]['id'])->toBe($keep->id);
 });
 
-test('deleting a passkey does nothing when no passkey is selected', function (): void {
-    $user = User::factory()->create();
-    $passkey = createUserPasskey($user, 'MacBook Pro');
-
-    $this->actingAs($user);
-
-    Livewire::test(Security::class)
-        ->call('deletePasskey')
-        ->assertSet('passkeys.0.id', $passkey->id);
-
-    $this->assertModelExists($passkey);
-});
-
-test('closing the delete modal does not remove the passkey', function (): void {
-    $user = User::factory()->create();
-    $passkey = createUserPasskey($user, 'MacBook Pro');
-
-    $this->actingAs($user);
-
-    Livewire::test(Security::class)
-        ->call('confirmDelete', $passkey->id)
-        ->call('closeDeleteModal')
-        ->call('deletePasskey')
-        ->assertSet('showDeleteModal', false);
-
-    $this->assertModelExists($passkey);
-});
-
-test('a user cannot open the delete modal for another users passkey', function (): void {
-    $user = User::factory()->create();
+test('a user cannot remove another users passkey', function (): void {
     $otherPasskey = createUserPasskey(User::factory()->create(), 'Other key');
 
-    $this->actingAs($user);
-
-    Livewire::test(Security::class)
-        ->call('confirmDelete', $otherPasskey->id)
-        ->assertNotFound();
+    $this->actingAs(User::factory()->create())
+        ->delete(route('passkey.destroy', $otherPasskey))
+        ->assertForbidden();
 
     $this->assertModelExists($otherPasskey);
 });
@@ -286,65 +257,36 @@ function createUserPasskey(User $user, string $name): Passkey
     ]);
 }
 
-/**
- * Drives the whole enable flow without a real authenticator app.
- */
-function fakeTotpProvider(string $secret = 'CMN5TSOG355MJ55R', bool $codeIsValid = true): void
-{
-    mock(TwoFactorAuthenticationProvider::class)
-        ->shouldReceive('generateSecretKey')->andReturn($secret)
-        ->shouldReceive('qrCodeUrl')->andReturn('otpauth://totp/Dipcatch?secret=' . $secret)
-        ->shouldReceive('verify')->andReturn($codeIsValid);
-}
-
-test('confirming a valid code turns two factor on and closes the modal', function (): void {
+test('confirming a valid code turns two factor on', function (): void {
     fakeTotpProvider();
-    $this->actingAs(User::factory()->create());
+    $user = User::factory()->create();
+    $this->actingAs($user);
 
-    Livewire::test(Security::class)
-        ->call('enable')
-        ->assertSet('showModal', true)
-        // The QR step comes first; the code field only renders after this.
-        ->call('showVerificationIfNecessary')
-        ->assertSet('showVerificationStep', true)
-        ->set('code', '123456')
-        ->call('confirmTwoFactor')
-        ->assertHasNoErrors()
-        ->assertSet('twoFactorEnabled', true)
-        ->assertSet('showModal', false)
-        // The rendered branch, not just the value behind it. `assertSet`
-        // resolves the computed without ever looking at the markup, so an
-        // inverted `@if` on that line would pass every other assertion here.
-        ->assertSee('Disable 2FA')
-        ->assertDontSee('Enable 2FA')
-        // The recovery-codes child renders inside that branch, which is what
-        // covers dropping the prop it never declared.
-        ->assertSee('Backup codes');
+    $this->postJson(route('two-factor.enable'))->assertOk();
+    // Not on yet: the person has to show a code first.
+    expect($user->fresh()?->hasEnabledTwoFactorAuthentication())->toBeFalse();
+
+    $this->postJson(route('two-factor.confirm'), ['code' => '123456'])->assertOk();
+
+    $this->get(route('security.edit'))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('twoFactor.enabled', true));
 });
 
-test('a wrong code leaves two factor off and says so on the page', function (): void {
-    // The audit carried a claim that this message is swallowed because
-    // Fortify throws into a named bag. It is not: Livewire flattens the bag
-    // into `default` and the field renders it. Nothing asserted that.
+test('a wrong code leaves two factor off, keeps the set-up and says so', function (): void {
     fakeTotpProvider(codeIsValid: false);
-    $this->actingAs(User::factory()->create());
+    $user = User::factory()->create();
+    $this->actingAs($user);
 
-    Livewire::test(Security::class)
-        ->call('enable')
-        ->call('showVerificationIfNecessary')
-        ->set('code', '000000')
-        ->call('confirmTwoFactor')
-        ->assertSet('twoFactorEnabled', false)
-        // Still on the verification step, so the field that carries the
-        // error is on the page to carry it.
-        ->assertSet('showVerificationStep', true)
-        ->assertSee('The provided two factor authentication code was invalid.');
+    $this->postJson(route('two-factor.enable'))->assertOk();
+    $this->postJson(route('two-factor.confirm'), ['code' => '000000'])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.code.0', 'The provided two factor authentication code was invalid.');
+
+    expect($user->fresh()?->hasEnabledTwoFactorAuthentication())->toBeFalse()
+        ->and($user->fresh()?->two_factor_secret)->not->toBeNull();
 });
 
 test('disabling two factor turns the flag off and clears the secret', function (): void {
-    // Arranged straight on the columns, the way the abandoned-confirmation
-    // test above does it: this is about `disable()`, not about the enable
-    // flow that precedes it.
     $user = User::factory()->create()->forceFill([
         'two_factor_secret' => encrypt('CMN5TSOG355MJ55R'),
         'two_factor_recovery_codes' => encrypt(json_encode(['aaaa-bbbb'])),
@@ -354,11 +296,9 @@ test('disabling two factor turns the flag off and clears the secret', function (
 
     $this->actingAs($user);
 
-    Livewire::test(Security::class)
-        ->assertSet('twoFactorEnabled', true)
-        ->call('disable')
-        ->assertSet('twoFactorEnabled', false)
-        ->assertSee('Enable 2FA');
+    $this->get(route('security.edit'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('twoFactor.enabled', true));
+    $this->delete(route('two-factor.disable'));
+    $this->get(route('security.edit'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('twoFactor.enabled', false));
 
     $this->assertDatabaseHas('users', [
         'id' => $user->id,
@@ -367,23 +307,9 @@ test('disabling two factor turns the flag off and clears the secret', function (
     ]);
 });
 
-test('closing the modal without confirming leaves two factor off', function (): void {
-    fakeTotpProvider();
-    $this->actingAs(User::factory()->create());
-
-    Livewire::test(Security::class)
-        ->call('enable')
-        ->assertSet('showModal', true)
-        ->call('closeModal')
-        ->assertSet('showModal', false)
-        ->assertSet('code', '')
-        ->assertSet('manualSetupKey', '');
-});
-
 test('without confirmation mode enabling turns two factor on immediately', function (): void {
     // The path `beforeEach` hides. Fortify counts a secret as enabled here
-    // without waiting for a confirmation, so this is the only mode where
-    // enabling and closing the modal change the answer at all.
+    // without waiting for a confirmation.
     Features::twoFactorAuthentication([
         'confirm' => false,
         'confirmPassword' => true,
@@ -392,12 +318,10 @@ test('without confirmation mode enabling turns two factor on immediately', funct
     fakeTotpProvider();
     $this->actingAs(User::factory()->create());
 
-    Livewire::test(Security::class)
-        ->assertSet('requiresConfirmation', false)
-        ->call('enable')
-        ->assertSet('twoFactorEnabled', true)
-        ->call('closeModal')
-        ->assertSet('twoFactorEnabled', true);
+    $this->postJson(route('two-factor.enable'))->assertOk();
+
+    $this->get(route('security.edit'))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('twoFactor', ['enabled' => true, 'requiresConfirmation' => false]));
 });
 
 test('an unverified account cannot add a passkey or two factor', function (string $method, string $route): void {

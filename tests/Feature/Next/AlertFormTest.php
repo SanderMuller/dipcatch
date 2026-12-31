@@ -1,14 +1,12 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Products\AddProductWizard;
-use App\Livewire\Products\EditProduct;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use App\Support\UnitTargetGuide;
-use Livewire\Livewire;
-
-use function Pest\Livewire\livewire;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The 12-pack at €21.00 for 660 g wins at €31.8181… a kilo; one 55 g bar sells
@@ -33,15 +31,29 @@ function alertFormProduct(bool $sized = true): array
     return [$user, $product->refresh(), $big, $bar];
 }
 
+/**
+ * The size the owner states for the pack they buy at a shop; empty removes it.
+ *
+ * @return TestResponse<Response>
+ */
+function statePackSize(Product $product, Shop $shop, string $amount, string $unit = 'g'): TestResponse
+{
+    return test()->patch(route('app.products.shops.pack-size', [$product, $shop]), ['amount' => $amount, 'unit' => $unit]);
+}
+
+/** @param  Closure(AssertableInertia): AssertableInertia  $expect */
+function expectAlertForm(Product $product, Closure $expect): void
+{
+    test()->get(route('app.products.edit', $product))->assertOk()
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->has('alert', $expect));
+}
+
 it('saves the price for my pack as a price per kilo', function (): void {
     [$user, $product] = alertFormProduct();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSet('unitPriceTargetUnit', 'g')
-        ->set('unitPriceTarget', '34.5454')
-        ->call('save')
-        ->assertHasNoErrors();
+    expectAlertForm($product, fn (AssertableInertia $alert): AssertableInertia => $alert->where('unit', 'g')->etc());
+    saveProductForm($product, ['unit_price_target' => '34.5454'])->assertSessionHasNoErrors();
 
     expect($product->refresh()->unit_price_target)->toBe('34.5454')
         ->and($product->unit_price_target_unit)->toBe('g')
@@ -52,13 +64,7 @@ it('works a percentage under today\'s best out on the server', function (): void
     [$user, $product, $big] = alertFormProduct();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('chosenPackShopId', $big->id)
-        ->set('alertHelper', 'percent')
-        ->set('alertHelperValue', '10')
-        ->set('unitPriceTarget', '99')
-        ->call('save')
-        ->assertHasNoErrors();
+    saveProductForm($product, ['pack_shop_id' => $big->id, 'alert_helper' => 'percent', 'alert_helper_value' => '10', 'unit_price_target' => '99'])->assertSessionHasNoErrors();
 
     // 10% under €31.8181… a kilo, cut to four decimals.
     expect($product->refresh()->unit_price_target)->toBe('28.6363');
@@ -68,12 +74,7 @@ it('works an amount under my pack\'s price out on the server', function (): void
     [$user, $product, $big] = alertFormProduct();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('chosenPackShopId', $big->id)
-        ->set('alertHelper', 'amount')
-        ->set('alertHelperValue', '2.00')
-        ->call('save')
-        ->assertHasNoErrors();
+    saveProductForm($product, ['pack_shop_id' => $big->id, 'alert_helper' => 'amount', 'alert_helper_value' => '2.00'])->assertSessionHasNoErrors();
 
     // €19.00 for 660 g.
     expect($product->refresh()->unit_price_target)->toBe('28.7878');
@@ -83,39 +84,26 @@ it('refuses an amount that takes the whole price of my pack', function (): void 
     [$user, $product, $big] = alertFormProduct();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('chosenPackShopId', $big->id)
-        ->set('alertHelper', 'amount')
-        ->set('alertHelperValue', '21.00')
-        ->call('save')
-        ->assertHasErrors('alertHelperValue');
+    saveProductForm($product, ['pack_shop_id' => $big->id, 'alert_helper' => 'amount', 'alert_helper_value' => '21.00'])
+        ->assertSessionHasErrors(['alert_helper_value' => 'Enter less than today’s price for your 660 g.']);
 
     expect($product->refresh()->unit_price_target)->toBeNull();
 });
 
-it('shows the pack chip even when every pack has the same size', function (): void {
+it('gives every pack to choose from, also when they have the same size', function (): void {
     [$user, $product] = alertFormProduct();
     $product->shops()->update(['pack_quantity' => '660.00', 'pack_unit' => 'g']);
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product->refresh()])
-        ->assertSee('Which pack do you buy?')
-        ->assertSeeHtml('data-test="unit-target-helpers"')
-        ->assertSee('No target: we tell you when the price drops well under its usual price.');
+    expectAlertForm($product, fn (AssertableInertia $alert): AssertableInertia => $alert->has('packs', 2)->where('target', null)->etc());
 });
 
 it('saves a price for one shop\'s pack while no shop has a size', function (): void {
     [$user, $product, $big] = alertFormProduct(sized: false);
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSet('unitPriceTargetUnit', 'pack')
-        ->assertSeeHtml('data-test="pack-target"')
-        ->assertSee('Price for this pack')
-        ->set('chosenPackShopId', $big->id)
-        ->set('unitPriceTarget', '22.80')
-        ->call('save')
-        ->assertHasNoErrors();
+    expectAlertForm($product, fn (AssertableInertia $alert): AssertableInertia => $alert->where('unit', 'pack')->where('packs', [])->has('pinnablePacks', 2)->etc());
+    saveProductForm($product, ['pack_shop_id' => $big->id, 'unit_price_target' => '22.80'])->assertSessionHasNoErrors();
 
     expect($product->refresh()->unit_price_target)->toBe('22.8000')
         ->and($product->unit_price_target_unit)->toBe('pack')
@@ -131,12 +119,8 @@ it('moves a pack target to another shop as a new target', function (): void {
     ])->save();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product->refresh()])
-        ->assertSet('chosenPackShopId', $big->id)
-        ->assertSet('unitPriceTarget', '22.8')
-        ->set('chosenPackShopId', $bar->id)
-        ->call('save')
-        ->assertHasNoErrors();
+    expectAlertForm($product, fn (AssertableInertia $alert): AssertableInertia => $alert->where('packShopId', $big->id)->where('target', '22.8')->etc());
+    saveProductForm($product, ['pack_shop_id' => $bar->id])->assertSessionHasNoErrors();
 
     expect($product->refresh()->unit_price_target_shop_id)->toBe($bar->id)
         ->and($product->unit_price_notified)->toBeNull();
@@ -147,11 +131,8 @@ it('refuses a pack of another product', function (): void {
     $elsewhere = Shop::factory()->for(Product::factory()->for($user))->create();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('chosenPackShopId', $elsewhere->id)
-        ->set('unitPriceTarget', '22.80')
-        ->call('save')
-        ->assertHasErrors('chosenPackShopId');
+    saveProductForm($product, ['pack_shop_id' => $elsewhere->id, 'unit_price_target' => '22.80'])
+        ->assertSessionHasErrors(['pack_shop_id' => 'Pick the pack you buy.']);
 
     expect($product->refresh()->unit_price_target)->toBeNull();
 });
@@ -163,14 +144,13 @@ it('names a pack target that waits for its shop\'s size on a product that compar
     $product->refresh()->recomputeCheapestShop();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product->refresh()])
-        ->assertSet('unitPriceTargetUnit', 'g')
-        ->assertSet('unitPriceTarget', null)
-        ->assertSeeHtml('data-test="suspended-unit-target"')
-        ->assertSee('stays until that shop says how much is in its pack')
-        // Saving something else leaves it alone.
-        ->set('title', 'Renamed')
-        ->call('save');
+    expectAlertForm($product, fn (AssertableInertia $alert): AssertableInertia => $alert
+        ->where('unit', 'g')
+        ->where('target', null)
+        ->where('suspended.notice', fn (string $notice): bool => str_contains($notice, 'stays until that shop says how much is in its pack'))
+        ->etc());
+    // Saving something else leaves it alone.
+    saveProductForm($product, ['title' => 'Renamed'])->assertSessionHasNoErrors();
 
     expect($product->refresh()->unit_price_target_unit)->toBe('pack');
 });
@@ -179,14 +159,8 @@ it('lets the wizard save a price for one shop\'s pack', function (): void {
     [$user, $product, $big] = alertFormProduct(sized: false);
     $this->actingAs($user);
 
-    Livewire::withQueryParams(['product' => (string) $product->id, 'step' => 3])
-        ->test(AddProductWizard::class)
-        ->assertSeeHtml('data-test="pack-target"')
-        ->assertDontSeeHtml('data-test="other-alerts"')
-        ->set('chosenPackShopId', $big->id)
-        ->set('unitPriceTarget', '22.80')
-        ->call('saveAlerts')
-        ->assertHasNoErrors();
+    $this->put(route('app.products.alert.update', $product), alertFields(wizardStep($product, 3), ['pack_shop_id' => $big->id, 'unit_price_target' => '22.80']))
+        ->assertSessionHasNoErrors();
 
     expect($product->refresh()->unit_price_target_unit)->toBe('pack')
         ->and($product->unit_price_target_shop_id)->toBe($big->id);
@@ -196,16 +170,14 @@ it('gives the product a price per kilo when the owner states the size of the pac
     [$user, $product, $big] = alertFormProduct(sized: false);
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSee('How much is in this pack?')
-        ->set('packSizeAmount', '660')->set('packSizeUnit', 'g')
-        ->call('saveOwnerPackSize', $big->id)
-        ->assertHasNoErrors()
-        ->assertSet('unitPriceTargetUnit', 'g')
-        ->assertSeeHtml('data-test="unit-target"')
+    statePackSize($product, $big, '660')->assertSessionHasNoErrors();
+    expectAlertForm($product, fn (AssertableInertia $alert): AssertableInertia => $alert
+        ->where('unit', 'g')
         // The size stays changeable and removable once the product compares per kilo.
-        ->assertSeeHtml('data-test="owner-pack-size-change"')
-        ->assertSeeHtml('data-test="owner-pack-size-remove"');
+        ->where('packs.0.shopId', $big->id)
+        ->where('packs.0.ownerAmount', '660')
+        ->where('packs.0.ownerUnit', 'g')
+        ->etc());
 
     expect($big->refresh()->owner_pack_quantity)->toBe('660.00')
         ->and($product->refresh()->best_value_shop_id)->toBe($big->id);
@@ -215,10 +187,7 @@ it('refuses an amount that is not a number', function (string $input): void {
     [$user, $product, $big] = alertFormProduct(sized: false);
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('packSizeAmount', $input)
-        ->call('saveOwnerPackSize', $big->id)
-        ->assertHasErrors('packSizeAmount');
+    statePackSize($product, $big, $input)->assertSessionHasErrors('amount');
 
     expect($big->refresh()->owner_pack_quantity)->toBeNull();
 })->with(['a box', '1 pack', '0']);
@@ -227,12 +196,9 @@ it('removes the size the owner stated and goes back to a price for the pack', fu
     [$user, $product, $big] = alertFormProduct(sized: false);
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('packSizeAmount', '660')->set('packSizeUnit', 'g')
-        ->call('saveOwnerPackSize', $big->id)
-        ->call('removeOwnerPackSize', $big->id)
-        ->assertSet('unitPriceTargetUnit', 'pack')
-        ->assertSeeHtml('data-test="pack-target"');
+    statePackSize($product, $big, '660')->assertSessionHasNoErrors();
+    statePackSize($product, $big, '')->assertSessionHasNoErrors();
+    expectAlertForm($product, fn (AssertableInertia $alert): AssertableInertia => $alert->where('unit', 'pack')->where('packs', [])->etc());
 
     expect($big->refresh()->owner_pack_quantity)->toBeNull();
 });
@@ -252,13 +218,8 @@ it('drops the size error once a size saves', function (): void {
     [$user, $product, $big] = alertFormProduct(sized: false);
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('packSizeAmount', 'a box')
-        ->call('saveOwnerPackSize', $big->id)
-        ->assertHasErrors('packSizeAmount')
-        ->set('packSizeAmount', '660')->set('packSizeUnit', 'g')
-        ->call('saveOwnerPackSize', $big->id)
-        ->assertHasNoErrors();
+    statePackSize($product, $big, 'a box')->assertSessionHasErrors('amount');
+    statePackSize($product, $big, '660')->assertSessionHasNoErrors();
 });
 
 it('loads the target again when a size turns a pack target into a price per kilo', function (): void {
@@ -269,13 +230,10 @@ it('loads the target again when a size turns a pack target into a price per kilo
     $product->refresh()->recomputeCheapestShop();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product->refresh()])
-        ->assertSet('unitPriceTarget', null)
-        ->set('packSizeAmount', '660')->set('packSizeUnit', 'g')
-        ->call('saveOwnerPackSize', $big->id)
-        // €22.80 for 660 g.
-        ->assertSet('unitPriceTarget', '34.5454')
-        ->assertDontSeeHtml('data-test="suspended-unit-target"');
+    expectAlertForm($product, fn (AssertableInertia $alert): AssertableInertia => $alert->where('target', null)->etc());
+    statePackSize($product, $big, '660')->assertSessionHasNoErrors();
+    // €22.80 for 660 g.
+    expectAlertForm($product, fn (AssertableInertia $alert): AssertableInertia => $alert->where('target', '34.5454')->where('suspended', null)->etc());
 });
 
 it('saves a title while the pinned shop of an untouched pack target has sold out', function (): void {
@@ -283,10 +241,10 @@ it('saves a title while the pinned shop of an untouched pack target has sold out
     $product->forceFill(['unit_price_target' => '22.80', 'unit_price_target_unit' => 'pack', 'unit_price_target_shop_id' => $big->id])->save();
     $this->actingAs($user);
 
-    $form = livewire(EditProduct::class, ['product' => $product->refresh()]);
+    $form = $this->get(route('app.products.edit', $product))->assertOk();
     $big->forceFill(['current_in_stock' => false])->save();
 
-    $form->set('title', 'Renamed')->call('save')->assertHasNoErrors();
+    saveProductForm($product, ['title' => 'Renamed'], $form)->assertSessionHasNoErrors();
 
     expect($product->refresh()->title)->toBe('Renamed')
         ->and($product->unit_price_target_shop_id)->toBe($big->id);
@@ -296,22 +254,12 @@ it('takes an amount off the chosen pack, and a percentage off today\'s best', fu
     [$user, $product, , $bar] = alertFormProduct();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('chosenPackShopId', $bar->id)
-        ->set('alertHelper', 'amount')
-        ->set('alertHelperValue', '0.50')
-        ->call('save')
-        ->assertHasNoErrors();
+    saveProductForm($product, ['pack_shop_id' => $bar->id, 'alert_helper' => 'amount', 'alert_helper_value' => '0.50'])->assertSessionHasNoErrors();
 
     // €2.49 for the chosen 55 g.
     expect($product->refresh()->unit_price_target)->toBe('45.2727');
 
-    livewire(EditProduct::class, ['product' => $product->refresh()])
-        ->set('chosenPackShopId', $bar->id)
-        ->set('alertHelper', 'percent')
-        ->set('alertHelperValue', '10')
-        ->call('save')
-        ->assertHasNoErrors();
+    saveProductForm($product, ['pack_shop_id' => $bar->id, 'alert_helper' => 'percent', 'alert_helper_value' => '10'])->assertSessionHasNoErrors();
 
     // 10% under the best value, the 660 g at €21.00, whichever pack is chosen.
     expect($product->refresh()->unit_price_target)->toBe('28.6363');
@@ -321,11 +269,8 @@ it('refuses a percentage of a hundred or more', function (): void {
     [$user, $product] = alertFormProduct();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('alertHelper', 'percent')
-        ->set('alertHelperValue', '100')
-        ->call('save')
-        ->assertHasErrors('alertHelperValue');
+    saveProductForm($product, ['alert_helper' => 'percent', 'alert_helper_value' => '100'])
+        ->assertSessionHasErrors(['alert_helper_value' => 'Enter a percentage between 0 and 100.']);
 });
 
 it('still offers to remove a size the owner stated in another unit than the product compares in', function (): void {
@@ -334,11 +279,11 @@ it('still offers to remove a size the owner stated in another unit than the prod
     $product->refresh()->recomputeCheapestShop();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product->refresh()])
-        ->assertSeeHtml('data-test="owner-pack-size-stranded"')
-        ->assertSee('Your size at SPAR, 100 ml, is not in the unit this product compares in.')
-        ->call('removeOwnerPackSize', $odd->id)
-        ->assertDontSeeHtml('data-test="owner-pack-size-stranded"');
+    expectAlertForm($product, fn (AssertableInertia $alert): AssertableInertia => $alert
+        ->where('strandedSizes', [['shopId' => $odd->id, 'shop' => 'SPAR', 'size' => '100 ml']])
+        ->etc());
+    statePackSize($product, $odd, '')->assertSessionHasNoErrors();
+    expectAlertForm($product, fn (AssertableInertia $alert): AssertableInertia => $alert->where('strandedSizes', [])->etc());
 
     expect($odd->refresh()->owner_pack_quantity)->toBeNull();
 });
@@ -348,8 +293,7 @@ it('does not call a size in the comparison unit stranded when its shop is only s
     Shop::factory()->for($product)->create(['url' => 'https://spar.nl/p/1', 'currency' => 'EUR', 'current_price' => '3.00', 'current_in_stock' => false, 'owner_pack_quantity' => '100.00', 'owner_pack_unit' => 'g']);
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product->refresh()])
-        ->assertDontSeeHtml('data-test="owner-pack-size-stranded"');
+    expectAlertForm($product, fn (AssertableInertia $alert): AssertableInertia => $alert->where('strandedSizes', [])->etc());
 });
 
 it('saves a helper target after a stranded size is removed', function (): void {
@@ -358,13 +302,8 @@ it('saves a helper target after a stranded size is removed', function (): void {
     $product->refresh()->recomputeCheapestShop();
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product->refresh()])
-        ->call('removeOwnerPackSize', $odd->id)
-        ->assertSet('chosenPackShopId', null)
-        ->set('alertHelper', 'percent')
-        ->set('alertHelperValue', '10')
-        ->call('save')
-        ->assertHasNoErrors();
+    statePackSize($product, $odd, '')->assertSessionHasNoErrors();
+    saveProductForm($product, ['alert_helper' => 'percent', 'alert_helper_value' => '10'])->assertSessionHasNoErrors();
 
     expect($product->refresh()->unit_price_target)->toBe('28.6363');
 });

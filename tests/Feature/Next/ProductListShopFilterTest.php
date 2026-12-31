@@ -1,12 +1,9 @@
 <?php declare(strict_types=1);
 
 use App\Enums\ProductCategory;
-use App\Livewire\Products\ProductList;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
-
-use function Pest\Livewire\livewire;
 
 /**
  * Coffee at ah.nl and jumbo.com, dish soap at ah.nl and action.com.
@@ -27,15 +24,23 @@ function shopFilterAccount(): array
     return [$user, $coffee, $soap];
 }
 
+/**
+ * The hosts in the shop filter.
+ *
+ * @param  array<string, string>  $filters
+ * @return list<mixed>
+ */
+function offeredShops(array $filters = []): array
+{
+    return array_column(rowsOf(productList($filters)->inertiaProps('shops')), 'host');
+}
+
 it('filters the products to the ones tracked at a shop', function (): void {
     [$user] = shopFilterAccount();
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('shop', 'jumbo.com')
-        ->assertSee('Aroma Rood')
-        ->assertDontSee('Dish soap');
+    expect(listedTitles(['shop' => 'jumbo.com']))->toBe(['Aroma Rood']);
 });
 
 it('lists every shop the account tracks at, alphabetically', function (): void {
@@ -44,12 +49,7 @@ it('lists every shop the account tracks at, alphabetically', function (): void {
 
     $this->actingAs($user);
 
-    $component = livewire(ProductList::class);
-
-    expect($component->viewData('shopHosts'))->toBe(['action.com', 'ah.nl', 'jumbo.com'])
-        // What a click sends: a Blade directive inside a component tag is not
-        // compiled, so a literal one here would set nothing.
-        ->and($component->html())->toContain('wire:click="$set(\'shop\', \'ah.nl\')"');
+    expect(offeredShops())->toBe(['action.com', 'ah.nl', 'jumbo.com']);
 });
 
 it('lists only the shops with a product in the category filter', function (): void {
@@ -57,8 +57,8 @@ it('lists only the shops with a product in the category filter', function (): vo
 
     $this->actingAs($user);
 
-    expect(livewire(ProductList::class)->set('category', 'food')->viewData('shopHosts'))->toBe(['ah.nl', 'jumbo.com'])
-        ->and(livewire(ProductList::class)->set('category', ProductCategory::Cleaning->value)->viewData('shopHosts'))->toBe(['action.com', 'ah.nl']);
+    expect(offeredShops(['category' => 'food']))->toBe(['ah.nl', 'jumbo.com'])
+        ->and(offeredShops(['category' => ProductCategory::Cleaning->value]))->toBe(['action.com', 'ah.nl']);
 });
 
 it('leaves out a paused shop', function (): void {
@@ -67,7 +67,7 @@ it('leaves out a paused shop', function (): void {
 
     $this->actingAs($user);
 
-    expect(livewire(ProductList::class)->viewData('shopHosts'))->not->toContain('lidl.nl');
+    expect(offeredShops())->not->toContain('lidl.nl');
 });
 
 it('keeps the selected shop offered when the category leaves it out', function (): void {
@@ -75,22 +75,8 @@ it('keeps the selected shop offered when the category leaves it out', function (
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('shop', 'action.com')
-        ->set('category', 'food')
-        ->assertViewHas('shopHosts', ['ah.nl', 'jumbo.com', 'action.com'])
-        ->assertSee('No product matches this filter.');
-});
-
-it('writes a shop host into the shop list as a script string, so a quote in it stays text', function (): void {
-    $user = User::factory()->create();
-    $shop = Shop::factory()->for(Product::factory()->for($user)->create())->create(['url' => 'https://www.jumbo.com/p/1']);
-    $shop->forceFill(['host' => "jumbo.com')+alert(1)+('"])->saveQuietly();
-    $this->actingAs($user);
-
-    livewire(ProductList::class)
-        ->assertSeeHtml("\$set('shop', 'jumbo.com\\u0027)+alert(1)+(\\u0027')")
-        ->assertDontSeeHtml("\$set('shop', 'jumbo.com')+alert(1)");
+    expect(offeredShops(['shop' => 'action.com', 'category' => 'food']))->toBe(['ah.nl', 'jumbo.com', 'action.com'])
+        ->and(productList(['shop' => 'action.com', 'category' => 'food'])->inertiaProps('products.emptyMessage'))->toBe('No product matches this filter.');
 });
 
 it('groups by the alert price only where the chosen shop has the price', function (): void {
@@ -107,11 +93,9 @@ it('groups by the alert price only where the chosen shop has the price', functio
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        // Both at their alert price, so no other group and no line.
-        ->assertDontSeeHtml('data-test="drop-divider"')
-        ->set('shop', 'jumbo.com')
-        ->assertSeeHtmlInOrder(['data-test="at-alert-divider"', 'At the alert here', 'data-test="drop-divider"', 'At the alert elsewhere']);
+    // Both at their alert price, so no other group and no line.
+    expect(listedTitles())->toEqualCanonicalizing(['At the alert here', 'At the alert elsewhere'])
+        ->and(listedTitles(['shop' => 'jumbo.com']))->toBe(['[at-alert]', 'At the alert here', '[drop]', 'At the alert elsewhere']);
 });
 
 it('counts a pack target at the shop it is pinned to, not at a cheaper pack elsewhere', function (): void {
@@ -129,20 +113,10 @@ it('counts a pack target at the shop it is pinned to, not at a cheaper pack else
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('shop', 'musclehouse.nl')
-        ->assertSeeHtmlInOrder(['data-test="at-alert-divider"', 'Barebells 12-pack']);
-
-    livewire(ProductList::class)
-        ->set('shop', 'jumbo.com')
-        ->assertDontSeeHtml('data-test="at-alert-divider"')
-        ->set('discounted', true)
-        ->assertDontSee('Barebells 12-pack');
-
-    livewire(ProductList::class)
-        ->set('shop', 'musclehouse.nl')
-        ->set('discounted', true)
-        ->assertSee('Barebells 12-pack');
+    expect(array_slice(listedTitles(['shop' => 'musclehouse.nl']), 0, 2))->toBe(['[at-alert]', 'Barebells 12-pack'])
+        ->and(listedTitles(['shop' => 'jumbo.com']))->not->toContain('[at-alert]')
+        ->and(listedTitles(['shop' => 'jumbo.com', 'discounted' => 1]))->not->toContain('Barebells 12-pack')
+        ->and(listedTitles(['shop' => 'musclehouse.nl', 'discounted' => 1]))->toContain('Barebells 12-pack');
 });
 
 it('groups a target per kilo under the shop with the best value only', function (): void {
@@ -160,11 +134,6 @@ it('groups a target per kilo under the shop with the best value only', function 
     $this->actingAs($user);
 
     // €1.99 for 370 g is €5.38 a kilo at Lidl, the best value.
-    livewire(ProductList::class)
-        ->set('shop', 'lidl.nl')
-        ->assertSeeHtmlInOrder(['data-test="at-alert-divider"', 'Per kilo']);
-
-    livewire(ProductList::class)
-        ->set('shop', 'ah.nl')
-        ->assertDontSeeHtml('data-test="at-alert-divider"');
+    expect(array_slice(listedTitles(['shop' => 'lidl.nl']), 0, 2))->toBe(['[at-alert]', 'Per kilo'])
+        ->and(listedTitles(['shop' => 'ah.nl']))->not->toContain('[at-alert]');
 });

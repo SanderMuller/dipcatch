@@ -21,7 +21,7 @@ final readonly class ConfirmNewProduct
     /**
      * @throws PlanLimitReached
      */
-    public function __invoke(User $user, string $draftToken, ?string $title = null, ?ProductCategory $category = null): Product|DraftFailure
+    public function __invoke(User $user, string $draftToken, ?string $title = null, ?ProductCategory $category = null, ?string $imageUrl = null): Product|DraftFailure
     {
         $draft = DraftToken::open($user, $draftToken);
 
@@ -33,6 +33,7 @@ final readonly class ConfirmNewProduct
             $user,
             new ProductDraft(
                 title: $title ?? $draft->titleOverride ?? $draft->title ?? 'Untitled product',
+                imageUrl: $imageUrl,
                 category: $category,
             ),
             $draft,

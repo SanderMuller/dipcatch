@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Dashboard;
+use App\Http\Controllers\App\DashboardController;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\File;
@@ -18,20 +18,20 @@ it('names only classes and views of this app that still exist', function (): voi
 
     // Take these out of the list, or write it again with tools/worker-files/collect.php.
     expect($gone)->toBeEmpty()
-        ->and($classes)->toContain(Dashboard::class)
-        ->and($views)->toContain('resources/views/livewire/dashboard.blade.php');
+        ->and($classes)->toContain(DashboardController::class)
+        ->and($views)->toContain('resources/views/app.blade.php');
 });
 
 it('has the page code loaded and its views compiled once a worker has started', function (): void {
-    $view = resource_path('views/livewire/dashboard.blade.php');
+    $view = resource_path('views/app.blade.php');
     Blade::getFacadeRoot()->compile($view);
 
     $script = <<<'PHP'
         require 'vendor/autoload.php';
         $app = require 'bootstrap/app.php';
         $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-        $view = Illuminate\Support\Facades\Blade::getCompiledPath(resource_path('views/livewire/dashboard.blade.php'));
-        $ready = static fn (): array => [class_exists(App\Livewire\Dashboard::class, false), opcache_is_script_cached($view)];
+        $view = Illuminate\Support\Facades\Blade::getCompiledPath(resource_path('views/app.blade.php'));
+        $ready = static fn (): array => [class_exists(App\Http\Web\DashboardPresenter::class, false), opcache_is_script_cached($view)];
         $before = $ready();
         foreach (config('octane.listeners')[Laravel\Octane\Events\WorkerStarting::class] as $listener) {
             $app->make($listener)->handle(new Laravel\Octane\Events\WorkerStarting($app));

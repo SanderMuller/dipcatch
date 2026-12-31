@@ -1,13 +1,12 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\ShoppingList\ShoppingListPage;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 /**
  * A listed product with one shop, sold at `$price`.
@@ -21,77 +20,126 @@ function shoppingPageProduct(User $user, string $title, string $host = 'ah.nl', 
     return $product->refresh();
 }
 
+/**
+ * What the page lists: each shop's host, `null` where there is none, with the titles under it.
+ *
+ * @param  list<string>  $skip
+ * @return array<mixed>
+ */
+function shoppingGroups(User $user, array $skip = []): array
+{
+    $groups = test()->actingAs($user)->get(route('app.shopping-list', ['skip' => $skip]))->assertOk()->inertiaProps('list.groups');
+
+    return array_map(static fn (mixed $group): array => [data_get($group, 'shop.host'), data_get($group, 'items.*.title')], Arr::wrap($groups));
+}
+
 it('redirects a guest to the login page', function (): void {
     $this->get(route('app.shopping-list'))->assertRedirect(route('login'));
+    $this->delete(route('app.shopping-list.clear-crossed-off'))->assertRedirect(route('login'));
 });
 
 it('shows the list grouped by shop, with the open count and the price', function (): void {
+    $this->travelTo('2026-12-30 12:00:00');
     $user = User::factory()->create();
     shoppingPageProduct($user, 'Coffee', 'ah.nl', '3.49');
     shoppingPageProduct($user, 'Milk', 'jumbo.com', '1.19');
 
     $this->actingAs($user)
         ->get(route('app.shopping-list'))
-        ->assertOk()
-        ->assertSeeText('2 to buy')
-        ->assertSeeInOrder(['ah.nl', 'Coffee', '€3.49'])
-        ->assertSeeInOrder(['jumbo.com', 'Milk', '€1.19']);
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->component('shopping-list')
+            ->where('list.openCount', 2)
+            ->where('list.shopCount', 2)
+            ->where('list.groups.0.shop.host', 'ah.nl')
+            ->where('list.groups.0.open', 1)
+            ->where('list.groups.0.items.0.title', 'Coffee')
+            ->where('list.groups.0.items.0.price', '€3.49')
+            ->where('list.groups.1.shop.host', 'jumbo.com')
+            ->where('list.groups.1.items.0.title', 'Milk')
+            ->where('list.groups.1.items.0.price', '€1.19')
+            // The date a printed list carries.
+            ->where('today', 'Wednesday 30 December 2026'));
 });
 
-it('says so when the list is empty', function (): void {
-    $this->actingAs(User::factory()->create());
-
-    livewire(ShoppingListPage::class)
-        ->assertSeeHtml('data-test="shopping-list-empty"')
-        ->assertSee('Your shopping list is empty.')
-        ->assertDontSeeHtml('data-test="shopping-list-print"');
+it('sends no groups when the list is empty', function (): void {
+    $this->actingAs(User::factory()->create())
+        ->get(route('app.shopping-list'))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('list.openCount', 0)
+            ->where('list.crossedOffCount', 0)
+            ->where('list.groups', []));
 });
 
 it('shows no price for a product no shop sells now', function (): void {
     $user = User::factory()->create();
     shoppingPageProduct($user, 'Sold out', 'ah.nl', '7.77')->shops()->update(['current_in_stock' => false]);
 
-    $this->actingAs($user);
-
-    livewire(ShoppingListPage::class)
-        ->assertSee('No shop sells this now')
-        ->assertSee('Sold out')
-        ->assertDontSee('€7.77');
+    $this->actingAs($user)
+        ->get(route('app.shopping-list'))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('list.groups.0.shop', null)
+            ->where('list.groups.0.skipped', false)
+            ->where('list.groups.0.items.0.title', 'Sold out')
+            ->where('list.groups.0.items.0.price', null));
 });
 
-it('crosses an item off and back, and says the list changed', function (): void {
+it('shows the deal and the price per unit of what is still to buy, not of what is crossed off', function (): void {
     $user = User::factory()->create();
     $product = shoppingPageProduct($user, 'Coffee');
+    $product->shops()->update(['current_price' => '2.00', 'single_item_price' => '2.85', 'bundle_quantity' => 2, 'bundle_total_price' => '4.00', 'pack_quantity' => '500', 'pack_unit' => 'g']);
+    $product->refresh()->recomputeCheapestShop();
 
+    $this->actingAs($user)
+        ->get(route('app.shopping-list'))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('list.groups.0.items.0.pack', fn (mixed $pack): bool => is_string($pack) && str_contains($pack, '/kg'))
+            ->where('list.groups.0.items.0.deal', '2 for €4.00 · or €2.85 each'));
+
+    $product->setCrossedOff(crossedOff: true);
+
+    $this->get(route('app.shopping-list'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('list.groups.0.items.0.pack', null)
+        ->where('list.groups.0.items.0.deal', null));
+});
+
+it('crosses an item off and back', function (): void {
+    $user = User::factory()->create();
+    $product = shoppingPageProduct($user, 'Coffee');
     $this->actingAs($user);
 
-    $page = livewire(ShoppingListPage::class)
-        ->call('toggleCrossedOff', $product->id)
-        ->assertDispatched('shopping-list-changed')
-        ->assertSee('Clear crossed off (1)')
-        ->assertSeeHtml('aria-label="Put Coffee back on the list"');
+    $this->patch(route('app.shopping-list.items.update', $product), ['crossed_off' => true])->assertRedirect();
 
     expect($product->refresh()->isCrossedOff())->toBeTrue();
+    $this->get(route('app.shopping-list'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('list.crossedOffCount', 1)
+        ->where('list.groups.0.items.0.crossedOff', true));
 
-    $page->call('toggleCrossedOff', $product->id)->assertDontSeeHtml('data-test="shopping-list-clear"');
+    $this->patch(route('app.shopping-list.items.update', $product), ['crossed_off' => false])->assertRedirect();
 
     expect($product->refresh()->isCrossedOff())->toBeFalse()
         ->and($product->isOnShoppingList())->toBeTrue();
+    $this->get(route('app.shopping-list'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('list.crossedOffCount', 0));
+});
+
+it('keeps an item crossed off when two tabs cross it off', function (): void {
+    $user = User::factory()->create();
+    $product = shoppingPageProduct($user, 'Coffee');
+    $this->actingAs($user);
+
+    $this->patch(route('app.shopping-list.items.update', $product), ['crossed_off' => true])->assertRedirect();
+    $this->patch(route('app.shopping-list.items.update', $product), ['crossed_off' => true])->assertRedirect();
+
+    expect($product->refresh()->isCrossedOff())->toBeTrue();
 });
 
 it('removes an item from the list, and the product stays tracked', function (): void {
     $user = User::factory()->create();
     $product = shoppingPageProduct($user, 'Coffee');
 
-    $this->actingAs($user);
+    $this->actingAs($user)->delete(route('app.shopping-list.items.destroy', $product))->assertRedirect();
 
-    livewire(ShoppingListPage::class)
-        ->assertSeeHtml('aria-label="Remove Coffee from shopping list"')
-        ->call('remove', $product->id)
-        ->assertDispatched('shopping-list-changed')
-        ->assertSee('Your shopping list is empty.');
-
-    expect($product->refresh()->isOnShoppingList())->toBeFalse();
+    expect($product->refresh()->isOnShoppingList())->toBeFalse()
+        ->and(shoppingGroups($user))->toBeEmpty();
 });
 
 it('clears only the crossed-off items', function (): void {
@@ -99,49 +147,46 @@ it('clears only the crossed-off items', function (): void {
     $crossed = shoppingPageProduct($user, 'Bread');
     $crossed->setCrossedOff(crossedOff: true);
     $open = shoppingPageProduct($user, 'Butter');
+    $theirs = shoppingPageProduct(User::factory()->create(), 'Theirs');
+    $theirs->setCrossedOff(crossedOff: true);
 
-    $this->actingAs($user);
-
-    livewire(ShoppingListPage::class)
-        ->call('clearCrossedOff')
-        ->assertDispatched('shopping-list-changed')
-        ->assertDontSee('Bread')
-        ->assertSee('Butter');
+    $this->actingAs($user)
+        ->from(route('app.shopping-list', ['skip' => ['lidl.nl']]))
+        ->delete(route('app.shopping-list.clear-crossed-off'))
+        ->assertRedirect(route('app.shopping-list', ['skip' => ['lidl.nl']]))
+        ->assertInertiaFlash('toast', ['variant' => 'info', 'text' => 'Cleared 1 item.']);
 
     expect($crossed->refresh()->isOnShoppingList())->toBeFalse()
-        ->and($open->refresh()->isOnShoppingList())->toBeTrue();
+        ->and($open->refresh()->isOnShoppingList())->toBeTrue()
+        ->and($theirs->refresh()->isOnShoppingList())->toBeTrue()
+        ->and(shoppingGroups($user))->toBe([['ah.nl', ['Butter']]]);
 });
 
 it('does nothing when clear is called with nothing crossed off', function (): void {
     $user = User::factory()->create();
     $open = shoppingPageProduct($user, 'Open');
 
-    $this->actingAs($user);
-
-    livewire(ShoppingListPage::class)
-        ->assertDontSeeHtml('data-test="shopping-list-clear"')
-        ->call('clearCrossedOff');
+    $this->actingAs($user)->delete(route('app.shopping-list.clear-crossed-off'))->assertRedirect();
 
     expect($open->refresh()->isOnShoppingList())->toBeTrue();
 });
 
-it('answers 404 for another account\'s product and changes nothing', function (string $action): void {
-    $user = User::factory()->create();
+it('answers 404 for another account\'s product and changes nothing', function (string $method): void {
     $theirs = shoppingPageProduct(User::factory()->create(), 'Theirs');
 
-    $this->actingAs($user);
-
-    livewire(ShoppingListPage::class)->call($action, $theirs->id)->assertNotFound();
+    $this->actingAs(User::factory()->create())
+        ->json($method, "/app/shopping-list/{$theirs->id}", ['crossed_off' => true])
+        ->assertNotFound();
 
     expect($theirs->refresh()->isOnShoppingList())->toBeTrue()
         ->and($theirs->isCrossedOff())->toBeFalse();
-})->with(['toggleCrossedOff', 'remove']);
+})->with(['PATCH', 'DELETE']);
 
-it('answers 404 for an id that is not a UUID', function (string $action): void {
-    $this->actingAs(User::factory()->create());
-
-    livewire(ShoppingListPage::class)->call($action, "1' OR 1=1")->assertNotFound();
-})->with(['toggleCrossedOff', 'remove']);
+it('answers 404 for an id that is not a UUID', function (string $method): void {
+    $this->actingAs(User::factory()->create())
+        ->json($method, '/app/shopping-list/' . rawurlencode("1' OR 1=1"), ['crossed_off' => true])
+        ->assertNotFound();
+})->with(['PATCH', 'DELETE']);
 
 it('renders the page in the same number of queries however long the list is', function (): void {
     $user = User::factory()->create();
@@ -151,11 +196,12 @@ it('renders the page in the same number of queries however long the list is', fu
     $count = function (): int {
         DB::flushQueryLog();
         DB::enableQueryLog();
-        livewire(ShoppingListPage::class);
+        $this->get(route('app.shopping-list'))->assertOk();
 
         return count(DB::getQueryLog());
     };
 
+    $count();
     $one = $count();
 
     foreach (range(1, 12) as $i) {
@@ -165,55 +211,39 @@ it('renders the page in the same number of queries however long the list is', fu
     expect($count())->toBe($one);
 });
 
-it('regroups the list when a shop is skipped, and back when it is picked again', function (): void {
+it('regroups the list when a shop is skipped', function (): void {
     $user = User::factory()->create();
     $coffee = shoppingPageProduct($user, 'Coffee', 'ah.nl', '1.00');
     Shop::factory()->for($coffee)->create(['url' => 'https://jumbo.com/p/coffee', 'current_price' => '1.50', 'currency' => 'EUR']);
     shoppingPageProduct($user, 'Milk', 'jumbo.com', '0.99');
 
-    $this->actingAs($user);
+    expect(shoppingGroups($user))->toBe([['ah.nl', ['Coffee']], ['jumbo.com', ['Milk']]])
+        ->and(shoppingGroups($user, ['ah.nl']))->toBe([['jumbo.com', ['Coffee', 'Milk']]]);
 
-    livewire(ShoppingListPage::class)
-        ->assertSeeHtml('data-test="shopping-list-shops"')
-        ->assertSeeInOrder(['ah.nl', 'Coffee', 'jumbo.com', 'Milk'])
-        ->call('toggleShop', 'ah.nl')
-        ->assertSet('skip', ['ah.nl'])
-        ->assertSeeHtml('aria-pressed="false"')
-        ->assertSeeInOrder(['Shops you are going to', 'jumbo.com', 'Coffee', 'Milk'])
-        ->assertSee('€1.50')
-        ->call('toggleShop', 'ah.nl')
-        ->assertSet('skip', []);
+    $this->get(route('app.shopping-list', ['skip' => ['ah.nl']]))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('skip', ['ah.nl'])
+        ->where('list.shops.0.host', 'jumbo.com')
+        ->where('list.shops.0.going', true)
+        ->where('list.shops.1.host', 'ah.nl')
+        ->where('list.shops.1.going', false)
+        ->where('list.groups.0.items.0.price', '€1.50'));
 });
 
-it('ignores a shop value that is not a host', function (mixed $host): void {
-    $this->actingAs(User::factory()->create());
-
-    livewire(ShoppingListPage::class)->call('toggleShop', $host)->assertSet('skip', []);
-})->with([[''], [['ah.nl']], [str_repeat('a', 300)]]);
-
-it('reads skipped shops from the URL', function (): void {
+it('names the skipped shop for a product no other shop sells', function (): void {
     $user = User::factory()->create();
     shoppingPageProduct($user, 'Tea', 'lidl.nl');
 
     $this->actingAs($user)
         ->get(route('app.shopping-list', ['skip' => ['lidl.nl']]))
-        ->assertOk()
-        ->assertSeeText('Only at shops you skip')
-        ->assertSeeText('Sold at Lidl')
-        ->assertSeeText('Go to Lidl too');
-});
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('list.groups.0.skipped', true)
+            ->where('list.groups.0.shop', null)
+            ->where('list.groups.0.items.0.soldAt.host', 'lidl.nl')
+            ->where('list.groups.0.items.0.soldAt.name', 'Lidl'));
 
-it('brings a skipped shop back from the item that needs it', function (): void {
-    $user = User::factory()->create();
-    shoppingPageProduct($user, 'Tea', 'lidl.nl');
-
-    $this->actingAs($user);
-
-    livewire(ShoppingListPage::class, ['skip' => ['lidl.nl']])
-        ->assertSee('Only at shops you skip')
-        ->call('toggleShop', 'lidl.nl')
-        ->assertSet('skip', [])
-        ->assertDontSee('Only at shops you skip');
+    $this->get(route('app.shopping-list'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('list.groups.0.skipped', false)
+        ->where('list.groups.0.items.0.soldAt', null));
 });
 
 it('counts on each shop button what is listed under that shop, not every item it sells', function (): void {
@@ -222,20 +252,26 @@ it('counts on each shop button what is listed under that shop, not every item it
     Shop::factory()->for($coffee)->create(['url' => 'https://jumbo.com/p/coffee', 'current_price' => '1.50', 'currency' => 'EUR']);
     shoppingPageProduct($user, 'Milk', 'jumbo.com', '0.99');
 
-    $this->actingAs($user);
-
     // jumbo.com sells both, but only Milk is listed under it.
-    livewire(ShoppingListPage::class)->assertSeeHtml('title="1 to buy here"')->assertDontSeeHtml('title="2 to buy here"');
+    $this->actingAs($user)
+        ->get(route('app.shopping-list'))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('list.shops.0.host', 'jumbo.com')
+            ->where('list.shops.0.toBuy', 1)
+            ->where('list.shops.1.toBuy', 1));
 });
 
-it('survives a hand-edited skip value in the URL', function (): void {
+it('keeps only hosts from a hand-edited address', function (mixed $skip, array $kept): void {
     $user = User::factory()->create();
     shoppingPageProduct($user, 'Tea', 'lidl.nl');
 
-    $this->actingAs($user);
-
-    livewire(ShoppingListPage::class, ['skip' => [['nested'], 'lidl.nl', 5]])
-        ->assertSee('Only at shops you skip')
-        ->call('toggleShop', 'ah.nl')
-        ->assertSet('skip', ['lidl.nl', 'ah.nl']);
-});
+    $this->actingAs($user)
+        ->get(route('app.shopping-list', ['skip' => $skip]))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('skip', $kept));
+})->with([
+    'nested' => [[['nested'], 'lidl.nl'], ['lidl.nl']],
+    'twice' => [['lidl.nl', 'lidl.nl'], ['lidl.nl']],
+    'empty' => [[''], []],
+    'one value' => ['lidl.nl', ['lidl.nl']],
+    'too long' => [[str_repeat('a', 300)], []],
+]);

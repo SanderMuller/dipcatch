@@ -134,7 +134,7 @@ Run a filtered blast-radius pass while writing backend PHP. `/richter-review` st
 
 ## When
 
-Once after: (1) the first vertical slice that adds or changes an entry surface (controller, Livewire, job, command, route, `AppServiceProvider` binding); (2) each `implement-spec` phase that writes `app/`; (3) evaluate / closeout.
+Once after: (1) the first vertical slice that adds or changes an entry surface (controller, job, command, route, `AppServiceProvider` binding); (2) each `implement-spec` phase that writes `app/`; (3) evaluate / closeout.
 
 Skip if this already ran in the conversation and no `app/` PHP changed since. Skip comments, Pint, assertion-only, and frontend-only diffs. If JS calls a new backend route, still run the slice (`affectedTests` in the output).
 
@@ -279,6 +279,37 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 - The application is served by Laravel Herd at `https?://[kebab-case-project-dir].test`. Use the `get-absolute-url` tool to generate valid URLs. Never run commands to serve the site. It is always available.
 - Use the `herd` CLI to manage services, PHP versions, and sites (e.g. `herd sites`, `herd services:start <service>`, `herd php:list`). Run `herd list` to discover all available commands.
+
+---
+
+
+# Inertia
+
+- Inertia creates fully client-side rendered SPAs without modern SPA complexity, leveraging existing server-side patterns.
+- Components live in `resources/js/pages` (unless specified in `vite.config.js`). Use `Inertia::render()` for server-side routing instead of Blade views.
+- Use `search-docs` for version-specific Inertia documentation and code examples before changes that depend on Inertia APIs or behavior.
+- IMPORTANT: Activate `inertia-react-development` when working with Inertia client-side patterns.
+
+# Inertia v3
+
+- Use all Inertia features from v1, v2, and v3. Check the documentation before changes that use these features.
+- New v3 features: standalone HTTP requests (`useHttp` hook), optimistic updates with automatic rollback, layout props (`useLayoutProps` hook), instant visits, simplified SSR via `@inertiajs/vite` plugin, custom exception handling for error pages.
+- Carried over from v2: deferred props, infinite scroll, merging props, polling, prefetching, once props, flash data.
+- When using deferred props, add an empty state with a pulsing or animated skeleton.
+- Axios has been removed. Use the built-in XHR client with interceptors, or install Axios separately if needed.
+- `Inertia::lazy()` / `LazyProp` has been removed. Use `Inertia::optional()` instead.
+- Prop types (`Inertia::optional()`, `Inertia::defer()`, `Inertia::merge()`) work inside nested arrays with dot-notation paths.
+- SSR works automatically in Vite dev mode with `@inertiajs/vite` - no separate Node.js server needed during development.
+- Event renames: `invalid` is now `httpException`, `exception` is now `networkError`.
+- `router.cancel()` replaced by `router.cancelAll()`.
+- The `future` configuration namespace has been removed - all v2 future options are now always enabled.
+
+---
+
+
+# Inertia + React
+
+- IMPORTANT: Activate `inertia-react-development` when working with Inertia React client-side patterns.
 
 ---
 

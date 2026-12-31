@@ -2,7 +2,6 @@
 
 use App\Actions\Mobile\RegisterDevice;
 use App\Actions\Users\RevokeOAuthAccess;
-use App\Livewire\Connections\ConnectionsPage;
 use App\Models\MobileDevice;
 use App\Models\User;
 use Illuminate\Database\DeadlockException;
@@ -13,8 +12,6 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Token;
-
-use function Pest\Livewire\livewire;
 
 /** Which phones get push alerts through the DipCatch app. */
 beforeEach(function (): void {
@@ -172,7 +169,7 @@ test('disconnecting the app on the connections page takes its phones, disconnect
     Token::query()->forceCreate(['id' => $id, 'user_id' => $me->id, 'client_id' => $client->id, 'scopes' => [], 'revoked' => false, 'expires_at' => now()->addDay()]);
 
     $this->actingAs($me);
-    livewire(ConnectionsPage::class)->call('revoke', $id);
+    $this->delete(route('app.connections.destroy', ['token' => $id]))->assertRedirect();
 
     expect($me->mobileDevices()->count())->toBe($left)
         ->and(DB::table('oauth_access_tokens')->where('id', $id)->value('revoked'))->toBeTrue();

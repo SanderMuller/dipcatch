@@ -1,17 +1,9 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\AiFeaturePrompt;
-use App\Livewire\DashboardSuggestedShops;
-use App\Livewire\Products\AddProductWizard;
-use App\Livewire\Products\EditProduct;
-use App\Livewire\Products\ProductShow;
-use App\Livewire\Suggestions\ShopSuggestions;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
-use Livewire\Livewire;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function (): void {
     config()->set('services.typesafe.key', 'test-key');
@@ -54,14 +46,12 @@ test('the shop suggestions offer the web search where it could run', function ()
     $user = placesProUser();
     $this->actingAs($user);
 
-    livewire(ShopSuggestions::class, ['product' => placesProduct($user)])->assertSeeHtml('data-place="shop_suggestions"');
+    expect(shopSuggestions(placesProduct($user))['aiPrompt'])->toMatchArray(['place' => 'shop_suggestions'])
+        ->and(shopSuggestions(placesProduct($user, currency: 'SEK'))['aiPrompt'])
+        ->toBeNull();
 
-    app()->forgetScopedInstances();
-    livewire(ShopSuggestions::class, ['product' => placesProduct($user, currency: 'SEK')])->assertDontSeeLivewire(AiFeaturePrompt::class);
-
-    app()->forgetScopedInstances();
     $user->forceFill(['shop_checks' => true])->save();
-    livewire(ShopSuggestions::class, ['product' => placesProduct($user)])->assertDontSeeLivewire(AiFeaturePrompt::class);
+    expect(shopSuggestions(placesProduct($user))['aiPrompt'])->toBeNull();
 });
 
 test('the wizard\'s shops step offers the web search to a Pro account with shop checks off', function (): void {
@@ -69,15 +59,13 @@ test('the wizard\'s shops step offers the web search to a Pro account with shop 
     $this->actingAs($user);
     $product = placesProduct($user);
 
-    Livewire::withQueryParams(['product' => (string) $product->id, 'step' => 2])
-        ->test(AddProductWizard::class)
-        ->assertSeeHtml('data-place="wizard_shops"');
+    wizardStep($product, 2)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('aiPrompt.place', 'wizard_shops')
+        // The suggestions below offer the same feature: once on a page is enough.
+        ->loadDeferredProps(fn (AssertableInertia $loaded): AssertableInertia => $loaded->where('shopSuggestions.aiPrompt', null)));
 
     app()->forgetScopedInstances();
-    $abroad = placesProduct($user, currency: 'SEK');
-    Livewire::withQueryParams(['product' => (string) $abroad->id, 'step' => 2])
-        ->test(AddProductWizard::class)
-        ->assertDontSeeHtml('data-place="wizard_shops"');
+    expect(wizardStep(placesProduct($user, currency: 'SEK'), 2)->inertiaProps('aiPrompt'))->toBeNull();
 });
 
 test('the dashboard suggestions offer the web search to an account with a product it could search for', function (): void {
@@ -85,12 +73,11 @@ test('the dashboard suggestions offer the web search to an account with a produc
     $this->actingAs($user);
     placesProduct($user, currency: 'SEK');
 
-    Livewire::withoutLazyLoading()->test(DashboardSuggestedShops::class)->assertDontSeeLivewire(AiFeaturePrompt::class);
+    expect(dashboardSuggestedShops()['aiPrompt'])->toBeNull();
 
     placesProduct($user);
-    app()->forgetScopedInstances();
 
-    Livewire::withoutLazyLoading()->test(DashboardSuggestedShops::class)->assertSeeHtml('data-place="dashboard_suggestions"');
+    expect(dashboardSuggestedShops()['aiPrompt'])->toMatchArray(['place' => 'dashboard_suggestions']);
 });
 
 test('the product page offers the check where a shop leaves its pack size in doubt', function (): void {
@@ -98,31 +85,31 @@ test('the product page offers the check where a shop leaves its pack size in dou
     $user = placesProUser(['ai_prompt_dismissals' => ['shop_suggestions' => now()->toIso8601String()]]);
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => placesProduct($user, more: [['pack_quantity' => null, 'pack_unit' => null]])])
-        ->assertSeeHtml('data-place="pack_size"');
+    openProductPage(placesProduct($user, more: [['pack_quantity' => null, 'pack_unit' => null]]))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.sizeInDoubt', true)
+        ->loadDeferredProps(fn (AssertableInertia $page): AssertableInertia => $page->where('packSizePrompt.place', 'pack_size')));
 
-    app()->forgetScopedInstances();
-    livewire(ProductShow::class, ['product' => placesProduct($user, more: [['pack_quantity' => '500.00', 'pack_unit' => 'g']])])
-        ->assertDontSeeHtml('data-place="pack_size"');
+    // The page shows the offer only beside a size in doubt.
+    openProductPage(placesProduct($user, more: [['pack_quantity' => '500.00', 'pack_unit' => 'g']]))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.sizeInDoubt', false));
 });
 
 test('editing a product without a category offers automatic categories to Pro only', function (): void {
     $pro = placesProUser();
     $this->actingAs($pro);
-    livewire(EditProduct::class, ['product' => placesProduct($pro)])->assertSeeHtml('data-place="product_category"');
+    expect($this->get(route('app.products.edit', placesProduct($pro)))->assertOk()->inertiaProps('categoryHelp.aiPrompt'))->toMatchArray(['place' => 'product_category']);
 
     app()->forgetScopedInstances();
     $free = User::factory()->create();
     $this->actingAs($free);
-    livewire(EditProduct::class, ['product' => placesProduct($free)])->assertDontSeeLivewire(AiFeaturePrompt::class);
+    expect($this->get(route('app.products.edit', placesProduct($free)))->assertOk()->inertiaProps('categoryHelp'))->toMatchArray(['canAsk' => false, 'aiPrompt' => null]);
 });
 
 test('an owner abroad is offered the web search for a product in the currency of their country', function (): void {
     $user = placesProUser(['country' => 'se']);
     $this->actingAs($user);
 
-    livewire(ShopSuggestions::class, ['product' => placesProduct($user, currency: 'SEK')])->assertSeeHtml('data-place="shop_suggestions"');
-
-    app()->forgetScopedInstances();
-    livewire(ShopSuggestions::class, ['product' => placesProduct($user)])->assertDontSeeLivewire(AiFeaturePrompt::class);
+    expect(shopSuggestions(placesProduct($user, currency: 'SEK'))['aiPrompt'])->toMatchArray(['place' => 'shop_suggestions'])
+        ->and(shopSuggestions(placesProduct($user))['aiPrompt'])
+        ->toBeNull();
 });

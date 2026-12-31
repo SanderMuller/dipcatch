@@ -3,17 +3,11 @@
 use App\Enums\CategorySource;
 use App\Enums\PriceDisplay;
 use App\Enums\ProductCategory;
-use App\Livewire\Dashboard;
-use App\Livewire\Products\ProductList;
 use App\Models\PriceDropEvent;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
-use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
-use Livewire\Livewire;
-
-use function Pest\Livewire\livewire;
 
 it('lists only the signed-in users products', function (): void {
     $mine = User::factory()->create();
@@ -22,9 +16,7 @@ it('lists only the signed-in users products', function (): void {
 
     $this->actingAs($mine);
 
-    livewire(ProductList::class)
-        ->assertSee('My coffee')
-        ->assertDontSee('Somebody elses coffee');
+    expect(listedTitles())->toBe(['My coffee']);
 });
 
 it('searches by title whether or not the accents are typed', function (string $search): void {
@@ -34,10 +26,7 @@ it('searches by title whether or not the accents are typed', function (string $s
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('search', $search)
-        ->assertSee('Andrélon droogshampoo')
-        ->assertDontSee('Dish soap');
+    expect(listedTitles(['q' => $search]))->toBe(['Andrélon droogshampoo Verrassend Volume / Volume boost 250 ml']);
 })->with(['without the accent' => ['andrelon'], 'with the accent' => ['ANDRÉLON']]);
 
 it('sorts by name, and ignores a sort key it does not offer', function (): void {
@@ -49,17 +38,13 @@ it('sorts by name, and ignores a sort key it does not offer', function (): void 
 
     // Lowercase first: Postgres orders capitals ahead of lowercase, so a bare
     // ORDER BY title would put "Beta" in front of "alpha".
-    livewire(ProductList::class)
-        ->set('sort', 'title')
-        ->assertSeeInOrder(['alpha', 'Beta']);
+    expect(listedTitles(['sort' => 'title']))->toBe(['alpha', 'Beta']);
 
     // `sort` arrives from the URL, so a key the dropdown does not offer must
     // not reach the query. It falls back to the default: neither dropped, so
     // the newest comes first.
-    livewire(ProductList::class)
-        ->set('sort', 'user_id')
-        ->assertOk()
-        ->assertSeeInOrder(['alpha', 'Beta']);
+    expect(productList(['sort' => 'user_id'])->inertiaProps('filters.sort'))->toBe('biggest_drop')
+        ->and(listedTitles(['sort' => 'user_id']))->toBe(['alpha', 'Beta']);
 });
 
 it('draws the first page in the sort this browser last chose', function (): void {
@@ -71,34 +56,25 @@ it('draws the first page in the sort this browser last chose', function (): void
 
     // Restoring the sort in the browser re-sorted the list after it drew.
     // The server reads it, so the first response is already in that order.
-    $this->withCookie('products_sort', 'title')->get(route('app.products.index'))
-        ->assertOk()
-        ->assertSeeInOrder(['alpha', 'Beta']);
-
-    // A sort in the URL wins over the remembered one.
-    $this->withCookie('products_sort', 'title')->get(route('app.products.index', ['sort' => 'created_at']))
-        ->assertOk()
-        ->assertSeeInOrder(['Beta', 'alpha']);
+    $this->withCookie('products_sort', 'title');
+    expect(listedTitles())->toBe(['alpha', 'Beta'])
+        // A sort in the URL wins over the remembered one.
+        ->and(listedTitles(['sort' => 'created_at']))->toBe(['Beta', 'alpha']);
 
     // A cookie holding a key the list does not offer is ignored.
-    $this->withCookie('products_sort', 'user_id')->get(route('app.products.index'))
-        ->assertOk()
-        ->assertSeeInOrder(['Beta', 'alpha']);
+    $this->withCookie('products_sort', 'user_id');
+    expect(listedTitles())->toBe(['Beta', 'alpha']);
 });
 
 it('remembers a chosen sort for the next visit, and only a sort it offers', function (): void {
     $this->actingAs(User::factory()->create());
 
-    livewire(ProductList::class)->set('sort', 'title');
+    // Only a sort the person picks: a link that carries one changes nothing.
+    productList(['sort' => 'title'])->assertCookieMissing('products_sort');
 
-    expect(Cookie::hasQueued('products_sort'))->toBeTrue()
-        ->and(Cookie::queued('products_sort')?->getValue())->toBe('title');
-
-    Cookie::unqueue('products_sort');
-
-    livewire(ProductList::class)->set('sort', 'user_id');
-
-    expect(Cookie::hasQueued('products_sort'))->toBeFalse();
+    $this->withHeader('X-Remember-Sort', '1');
+    productList(['sort' => 'user_id'])->assertCookieMissing('products_sort');
+    productList(['sort' => 'title'])->assertCookie('products_sort', 'title');
 });
 
 it('sorts by the biggest drop by default, with products not in a drop last', function (): void {
@@ -112,9 +88,8 @@ it('sorts by the biggest drop by default, with products not in a drop last', fun
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSet('sort', 'biggest_drop')
-        ->assertSeeInOrder(['Big drop', 'Small drop', 'Never dropped']);
+    expect(productList()->inertiaProps('filters.sort'))->toBe('biggest_drop')
+        ->and(listedTitles())->toBe(['Big drop', 'Small drop', '[drop]', 'Never dropped']);
 });
 
 it('draws a line between the products in a drop and the rest, only when sorted by drop', function (): void {
@@ -125,10 +100,9 @@ it('draws a line between the products in a drop and the rest, only when sorted b
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSeeHtmlInOrder(['Big drop', 'data-test="drop-divider"', 'Never dropped'])
-        ->set('sort', 'title')
-        ->assertDontSeeHtml('data-test="drop-divider"');
+    expect(productList()->inertiaProps('products.cards.1.divider'))->toBe(['key' => 'drop', 'label' => 'No discount right now'])
+        ->and(listedTitles())->toBe(['Big drop', '[drop]', 'Never dropped'])
+        ->and(listedTitles(['sort' => 'title']))->toBe(['Big drop', 'Never dropped']);
 });
 
 it('draws the line at the top of the next page when the drops fill the page before it', function (): void {
@@ -143,10 +117,9 @@ it('draws the line at the top of the next page when the drops fill the page befo
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertDontSeeHtml('data-test="drop-divider"')
-        ->call('gotoPage', 2)
-        ->assertSeeHtmlInOrder(['data-test="drop-divider"', 'Never dropped']);
+    expect(listedTitles())->toHaveCount(24)->not->toContain('[drop]')
+        ->and(listedTitles(['page' => 2]))->toBe(['[drop]', 'Never dropped'])
+        ->and(productList(['page' => 2])->inertiaProps('products.pagination'))->toBe(['page' => 2, 'lastPage' => 2, 'from' => 25, 'to' => 25, 'total' => 25]);
 });
 
 it('puts the products at their alert price first, then the ones on discount, then the rest, each under its line', function (): void {
@@ -160,13 +133,12 @@ it('puts the products at their alert price first, then the ones on discount, the
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSeeHtmlInOrder([
-            'data-test="at-alert-divider"', 'Under the alert',
-            'data-test="discount-divider"', 'Deal only',
-            'data-test="drop-divider"', 'Plain product',
-        ])
-        ->assertSeeHtmlInOrder(['data-test="drop-divider"', 'Above the alert']);
+    $titles = listedTitles();
+
+    expect(array_slice($titles, 0, 5))->toBe(['[at-alert]', 'Under the alert', '[discount]', 'Deal only', '[drop]'])
+        ->and(array_slice($titles, 5))->toEqualCanonicalizing(['Plain product', 'Above the alert'])
+        ->and(array_filter(array_column(array_column(rowsOf(productList()->inertiaProps('products.cards')), 'divider'), 'label')))
+        ->toBe(['At your alert price', 'On discount now', 'No discount right now']);
 });
 
 it('draws no discount line when nothing is on discount', function (): void {
@@ -176,9 +148,7 @@ it('draws no discount line when nothing is on discount', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertDontSeeHtml('data-test="discount-divider"')
-        ->assertSeeHtmlInOrder(['data-test="at-alert-divider"', 'Under the alert', 'data-test="drop-divider"', 'Plain product']);
+    expect(listedTitles())->toBe(['[at-alert]', 'Under the alert', '[drop]', 'Plain product']);
 });
 
 it('counts a deal at the best-value shop as a discount', function (): void {
@@ -190,7 +160,7 @@ it('counts a deal at the best-value shop as a discount', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)->assertSeeHtmlInOrder(['Deal at the best value', 'data-test="drop-divider"', 'Plain product']);
+    expect(listedTitles())->toBe(['Deal at the best value', '[drop]', 'Plain product']);
 });
 
 it('groups only when sorted by drop', function (): void {
@@ -200,10 +170,7 @@ it('groups only when sorted by drop', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('sort', 'title')
-        ->assertSeeInOrder(['Apple', 'Zest'])
-        ->assertDontSeeHtml('-divider"');
+    expect(listedTitles(['sort' => 'title']))->toBe(['Apple', 'Zest']);
 });
 
 it('counts a per-kilo alert, and leaves a paused product out of the alert group', function (): void {
@@ -215,9 +182,10 @@ it('counts a per-kilo alert, and leaves a paused product out of the alert group'
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSeeHtmlInOrder(['data-test="at-alert-divider"', 'Under the kilo alert', 'data-test="drop-divider"'])
-        ->assertSeeInOrder(['No discount right now', 'Paused under the alert']);
+    $titles = listedTitles();
+
+    expect(array_slice($titles, 0, 3))->toBe(['[at-alert]', 'Under the kilo alert', '[drop]'])
+        ->and(array_slice($titles, 3))->toContain('Paused under the alert');
 });
 
 it('counts a deal at the chosen shop as a discount, also when another shop is cheaper', function (): void {
@@ -228,9 +196,7 @@ it('counts a deal at the chosen shop as a discount, also when another shop is ch
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('shop', 'ah.nl')
-        ->assertSeeHtmlInOrder(['Deal at AH', 'data-test="drop-divider"', 'Plain at AH']);
+    expect(listedTitles(['shop' => 'ah.nl']))->toBe(['Deal at AH', '[drop]', 'Plain at AH']);
 });
 
 it('draws no line above a single group of products at their alert price', function (): void {
@@ -239,7 +205,7 @@ it('draws no line above a single group of products at their alert price', functi
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)->assertDontSeeHtml('-divider"');
+    expect(listedTitles())->toBe(['Under the alert']);
 });
 
 it('draws no line when no product is in a drop', function (): void {
@@ -248,7 +214,7 @@ it('draws no line when no product is in a drop', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)->assertDontSeeHtml('data-test="drop-divider"');
+    expect(listedTitles())->toHaveCount(2)->not->toContain('[drop]');
 });
 
 it('drops a product out of the drop sort once it is no longer in a drop', function (): void {
@@ -263,7 +229,7 @@ it('drops a product out of the drop sort once it is no longer in a drop', functi
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)->assertSeeInOrder(['Still down 10', 'Recovered 60']);
+    expect(listedTitles())->toBe(['Still down 10', '[drop]', 'Recovered 60']);
 });
 
 it('ranks a product by its latest drop, not the biggest it ever had', function (): void {
@@ -277,7 +243,7 @@ it('ranks a product by its latest drop, not the biggest it ever had', function (
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)->assertSeeInOrder(['Down 20 now', 'Down 8 now']);
+    expect(listedTitles())->toBe(['Down 20 now', 'Down 8 now']);
 });
 
 it('sorts by the lowest price, with products that have none last', function (): void {
@@ -288,29 +254,13 @@ it('sorts by the lowest price, with products that have none last', function (): 
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('sort', 'cheapest_price')
-        ->assertSeeInOrder(['Cheaper', 'Dearer', 'No price yet']);
-});
-
-it('offers the sort as a named choice, not as clickable table headers', function (): void {
-    $user = User::factory()->create();
-    Product::factory()->create(['user_id' => $user->id]);
-
-    $this->actingAs($user);
-
-    // The headers asked a person to know they were clickable, and to guess
-    // what a second click did.
-    livewire(ProductList::class)
-        ->assertSeeHtml('data-test="product-sort"')
-        ->assertSee('Biggest drop first')
-        ->assertDontSeeHtml('wire:click="sortBy');
+    expect(listedTitles(['sort' => 'cheapest_price']))->toBe(['Cheaper', 'Dearer', 'No price yet']);
 });
 
 it('offers the create action below the plan limit', function (): void {
     $this->actingAs(User::factory()->create());
 
-    livewire(ProductList::class)->assertSee('Track a product');
+    expect(productList()->inertiaProps('canAddProduct'))->toBeTrue();
 });
 
 it('states the limit instead of offering creation when the plan is full', function (): void {
@@ -319,7 +269,7 @@ it('states the limit instead of offering creation when the plan is full', functi
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)->assertSee('You are following as many products as the free plan allows.');
+    expect(productList()->inertiaProps('canAddProduct'))->toBeFalse();
 });
 
 it('renders an empty state and a no-match state', function (): void {
@@ -327,13 +277,12 @@ it('renders an empty state and a no-match state', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)->assertSee('Nothing tracked yet.');
+    expect(productList()->inertiaProps('products.emptyMessage'))->toBe('Nothing tracked yet.');
 
     Product::factory()->create(['user_id' => $user->id, 'title' => 'Coffee']);
 
-    livewire(ProductList::class)
-        ->set('search', 'zzzz')
-        ->assertSee('No product matches that search.');
+    expect(productList()->inertiaProps('products.emptyMessage'))->toBeNull()
+        ->and(productList(['q' => 'zzzz'])->inertiaProps('products.emptyMessage'))->toBe('No product matches that search.');
 });
 
 it('shows the cheapest price and each shop that sells it', function (): void {
@@ -349,9 +298,11 @@ it('shows the cheapest price and each shop that sells it', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSee('€12.49')
-        ->assertSeeInOrder(['ah.nl', '€12.49', 'jumbo.com', '€13.99']);
+    $card = listedCard('Coffee');
+
+    expect($card)->toHaveKey('price.text', '€12.49')
+        ->and(data_get($card, 'shops.*.shop.host'))->toBe(['ah.nl', 'jumbo.com'])
+        ->and(data_get($card, 'shops.*.price.text'))->toBe(['€12.49', '€13.99']);
 });
 
 it('discloses bundle quantity beside the effective price', function (): void {
@@ -371,11 +322,9 @@ it('discloses bundle quantity beside the effective price', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSee('2 for €4.00')
-        ->assertSee('or €2.85 each')
-        ->assertSee('title="Regular price"', escape: false)
-        ->assertSeeText('€1.90 /l');
+    expect(listedCard($product->title))
+        ->toHaveKey('deal', '2 for €4.00 · or €2.85 each')
+        ->toHaveKey('regularUnitPrice', '€1.90 /l');
 });
 
 it('links the price and best-value shops out to the page that sells the product', function (): void {
@@ -392,10 +341,10 @@ it('links the price and best-value shops out to the page that sells the product'
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
+    expect(listedCard($product->title)['shops'][0]['shop'])
+        ->toHaveKey('href', $shop->url)
         // The shop's own logo, so the row is recognisable before it is read.
-        ->assertSeeHtml('favicons?domain=' . $shop->host)
-        ->assertSeeHtml('href="' . $shop->url . '"');
+        ->and(listedCard($product->title)['shops'][0]['shop']['favicon'])->toContain('favicons?domain=' . $shop->host);
 });
 
 it('filters by one category', function (): void {
@@ -406,11 +355,7 @@ it('filters by one category', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('category', 'food.coffee_tea')
-        ->assertSee('Aroma Rood')
-        ->assertDontSee('Kitten kibble')
-        ->assertDontSee('Unsorted thing');
+    expect(listedTitles(['category' => 'food.coffee_tea']))->toBe(['Aroma Rood']);
 });
 
 it('filters by a whole department', function (): void {
@@ -421,11 +366,7 @@ it('filters by a whole department', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('category', 'food')
-        ->assertSee('Aroma Rood')
-        ->assertSee('Frozen peas')
-        ->assertDontSee('Kitten kibble');
+    expect(listedTitles(['category' => 'food']))->toEqualCanonicalizing(['Aroma Rood', 'Frozen peas']);
 });
 
 it('reads a category it does not know as all', function (): void {
@@ -435,10 +376,8 @@ it('reads a category it does not know as all', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('category', 'nonsense')
-        ->assertSee('Aroma Rood')
-        ->assertSee('Unsorted thing');
+    expect(listedTitles(['category' => 'nonsense']))->toEqualCanonicalizing(['Aroma Rood', 'Unsorted thing'])
+        ->and(productList(['category' => 'nonsense'])->inertiaProps('filters.category'))->toBe('');
 });
 
 it('shows the empty no-match state when a department holds no products', function (): void {
@@ -447,11 +386,9 @@ it('shows the empty no-match state when a department holds no products', functio
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('category', 'pets')
-        ->assertDontSee('Aroma Rood')
-        ->assertSee('No product in that category.')
-        ->assertDontSee('Nothing tracked yet.');
+    expect(productList(['category' => 'pets'])->inertiaProps('products'))
+        ->toHaveKey('cards', [])
+        ->toHaveKey('emptyMessage', 'No product in that category.');
 });
 
 it('offers only the categories this account uses, grouped with an option for the whole department', function (): void {
@@ -463,16 +400,10 @@ it('offers only the categories this account uses, grouped with an option for the
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSee('All categories')
-        ->assertSee('All food & drinks')
-        ->assertSeeHtml('value="food.coffee_tea"')
-        ->assertSeeHtml('value="pets.pet_food"')
-        ->assertDontSeeHtml('value="food.frozen"')
-        ->assertDontSeeHtml('value="sports.cycling"')
-        ->assertDontSee('All sports & outdoor')
-        ->assertSeeHtml('data-test="product-category-badge"')
-        ->assertSee('Coffee & tea');
+    expect(productList()->inertiaProps('categoryGroups'))->toBe([
+        ['value' => 'food', 'label' => 'Food & drinks', 'allLabel' => 'All food & drinks', 'categories' => [['value' => 'food.coffee_tea', 'label' => 'Coffee & tea']]],
+        ['value' => 'pets', 'label' => 'Pets', 'allLabel' => 'All pets', 'categories' => [['value' => 'pets.pet_food', 'label' => 'Pet food']]],
+    ])->and(listedCard('Aroma Rood'))->toHaveKey('category', 'Coffee & tea');
 });
 
 it('offers a filtered department with only its used categories, or none when it has no products', function (): void {
@@ -481,17 +412,12 @@ it('offers a filtered department with only its used categories, or none when it 
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('category', 'food')
-        ->assertSee('All food & drinks')
-        ->assertSeeHtml('value="food.coffee_tea"')
-        ->assertDontSeeHtml('value="food.frozen"');
+    expect(data_get(productList(['category' => 'food'])->inertiaProps('categoryGroups'), '*.categories.*.value'))->toBe(['food.coffee_tea']);
 
-    livewire(ProductList::class)
-        ->set('category', 'pets')
-        ->assertSee('All pets')
-        ->assertDontSeeHtml('value="pets.pet_food"')
-        ->assertSee('No product in that category.');
+    $pets = productList(['category' => 'pets']);
+
+    expect(array_column(rowsOf($pets->inertiaProps('categoryGroups')), 'categories', 'allLabel'))->toHaveKey('All pets', [])
+        ->and($pets->inertiaProps('products.emptyMessage'))->toBe('No product in that category.');
 });
 
 it('keeps the current filter offered after its last product lost that category', function (): void {
@@ -500,31 +426,14 @@ it('keeps the current filter offered after its last product lost that category',
 
     $this->actingAs($user);
 
-    $list = livewire(ProductList::class)->set('category', 'food.coffee_tea');
+    expect(listedTitles(['category' => 'food.coffee_tea']))->toBe(['Aroma Rood']);
 
     $product->forceFill(['category' => null, 'category_set_by' => CategorySource::User])->save();
 
-    $list->call('$refresh')
-        ->assertSeeHtml('value="food.coffee_tea"')
-        ->assertSee('No product in that category.');
-});
+    $list = productList(['category' => 'food.coffee_tea']);
 
-it('reads the category filter from the URL', function (): void {
-    $user = User::factory()->create();
-    Product::factory()->categorised(ProductCategory::CoffeeTea)->create(['user_id' => $user->id, 'title' => 'Aroma Rood']);
-    Product::factory()->create(['user_id' => $user->id, 'title' => 'Unsorted thing']);
-
-    $this->actingAs($user);
-
-    Livewire::withQueryParams(['category' => 'food.coffee_tea'])
-        ->test(ProductList::class)
-        ->assertSee('Aroma Rood')
-        ->assertDontSee('Unsorted thing');
-
-    Livewire::withQueryParams(['category' => 'nonsense'])
-        ->test(ProductList::class)
-        ->assertSee('Aroma Rood')
-        ->assertSee('Unsorted thing');
+    expect(data_get($list->inertiaProps('categoryGroups'), '*.categories.*.value'))->toBe(['food.coffee_tea'])
+        ->and($list->inertiaProps('products.emptyMessage'))->toBe('No product in that category.');
 });
 
 it('shows how far a product in a drop sits below the price it alerted from', function (): void {
@@ -537,14 +446,10 @@ it('shows how far a product in a drop sits below the price it alerted from', fun
 
     $this->actingAs($user);
 
-    $html = livewire(ProductList::class)
-        ->assertSee('−10%')
-        ->assertDontSee('−20%')
-        ->assertSee('Was €9.99')
-        ->assertDontSee('−35%')
-        ->html();
-
-    expect(substr_count($html, 'data-test="drop-badge"'))->toBe(1);
+    expect(listedCard('Dropped coffee')['price'])
+        ->toHaveKey('drop.percent', 10)
+        ->toHaveKey('was.title', 'Was €9.99')
+        ->and(listedCard('Recovered tea'))->toHaveKey('price.drop', null);
 });
 
 it('marks a paused product as paused, with its price as the last one read', function (): void {
@@ -554,15 +459,12 @@ it('marks a paused product as paused, with its price as the last one read', func
 
     $this->actingAs($user);
 
-    $html = livewire(ProductList::class)
-        ->assertSee('Last price read')
-        ->assertSee('€4.79')
-        // Pausing lives on the product page now, not on the card.
-        ->assertDontSee('Pause tracking')
-        ->assertDontSee('Resume tracking')
-        ->html();
-
-    expect(substr_count($html, 'data-test="paused-label"'))->toBe(1);
+    // "Last price read" stands over the price of an inactive one.
+    expect(listedCard('Paused soap'))
+        ->toHaveKey('active', false)
+        ->toHaveKey('price.active', false)
+        ->toHaveKey('price.text', '€4.79')
+        ->and(listedCard('Active tea'))->toHaveKey('active', true)->toHaveKey('price.active', true);
 });
 
 it('states a per-unit drop in its unit, not beside a pack price it was not measured on', function (): void {
@@ -583,14 +485,13 @@ it('states a per-unit drop in its unit, not beside a pack price it was not measu
 
     $this->actingAs($user);
 
-    $card = livewire(ProductList::class)->html();
-
     // A pack headline now: the per-unit drop states its old figure beside
     // the price per kilo, never as a struck pack price.
-    expect($card)->not->toContain('<del')
-        ->toContain('€1.69')
-        ->toMatch('/200 g · €8\.45 \/kg.*· was €12\.50 \/kg/s')
-        ->not->toContain('€6.25');
+    expect(listedCard('Crisps'))
+        ->toHaveKey('price.text', '€1.69')
+        ->toHaveKey('price.was', null)
+        ->toHaveKey('unitLine', '200 g · €8.45 /kg · was €12.50 /kg')
+        ->and(propsText(productList()))->not->toContain('€6.25');
 });
 
 it('shows no drop for a pack-price alert on a product that now compares per unit', function (): void {
@@ -614,12 +515,11 @@ it('shows no drop for a pack-price alert on a product that now compares per unit
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSee('€8.45 /kg')
-        ->assertDontSeeHtml('data-test="drop-badge"')
-        ->assertDontSee('€2.19')
-        ->set('discounted', true)
-        ->assertDontSee('Crisps');
+    expect(listedCard('Crisps'))
+        ->toHaveKey('price.text', '€8.45 /kg')
+        ->toHaveKey('price.drop', null)
+        ->toHaveKey('price.was', null)
+        ->and(listedTitles(['discounted' => 1]))->toBeEmpty();
 });
 
 it('leads the card with the best value and notes the lowest pack price', function (): void {
@@ -633,15 +533,18 @@ it('leads the card with the best value and notes the lowest pack price', functio
 
     $this->actingAs($user);
 
-    $html = livewire(ProductList::class)->html();
+    $card = listedCard('Tablets');
 
     // The winner is the first shop row even with four shops and a cheaper pack
     // two rows down; the rest follow by price per tablet.
-    expect(preg_replace('/\s+/', ' ', strip_tags($html)))
-        ->toContain('€0.0275 /piece')
-        ->toContain('€21.99 for 800 pieces')
-        ->toContain('Lowest price €12.99 for 400 pieces at Albert Heijn')
-        ->toMatch('/Kruidvat.*€0\.0275 \/piece.*€21\.99.*Albert Heijn.*€0\.0325 \/piece.*bol\.com.*€0\.0337 \/piece/s');
+    expect($card)
+        ->toHaveKey('price.text', '€0.0275 /piece')
+        ->toHaveKey('pack.text', '€21.99 for 800 pieces')
+        ->toHaveKey('lowest.text', 'Lowest price €12.99 for 400 pieces at Albert Heijn')
+        ->toHaveKey('moreShops', 1)
+        ->and(data_get($card, 'shops.*.shop.name'))->toBe(['Kruidvat', 'Albert Heijn', 'bol.com'])
+        ->and(data_get($card, 'shops.*.unitPrice'))->toBe(['€0.0275 /piece', '€0.0325 /piece', '€0.0337 /piece'])
+        ->and(data_get($card, 'shops.*.price.text'))->toBe(['€21.99', '€12.99', '€13.49']);
 });
 
 it('lists the shop behind the card price first, even when an out-of-stock shop is lower', function (): void {
@@ -653,7 +556,10 @@ it('lists the shop behind the card price first, even when an out-of-stock shop i
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)->assertSeeInOrder(['ah.nl', '€12.49', 'lidl.nl', '€9.99']);
+    $shops = listedCard($product->title)['shops'];
+
+    expect(data_get($shops, '*.shop.host'))->toBe(['ah.nl', 'lidl.nl'])
+        ->and(data_get($shops, '*.price.text'))->toBe(['€12.49', '€9.99']);
 });
 
 it('shows only products with a discount when asked', function (): void {
@@ -671,17 +577,8 @@ it('shows only products with a discount when asked', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('discounted', true)
-        ->assertSee('In a drop')
-        ->assertSee('Promotion running')
-        ->assertSee('Bundle read')
-        ->assertDontSee('Promotion ended')
-        ->assertDontSee('Promotion not started')
-        ->assertDontSee('Bundle not read')
-        ->assertDontSee('Full price')
-        ->set('discounted', false)
-        ->assertSee('Full price');
+    expect(listedTitles(['discounted' => 1]))->toEqualCanonicalizing(['In a drop', 'Promotion running', 'Bundle read'])
+        ->and(listedTitles(['discounted' => 0]))->toContain('Full price');
 });
 
 it('counts a shop deal the same way the shop does', function (Closure $make, bool $counts): void {
@@ -695,8 +592,7 @@ it('counts a shop deal the same way the shop does', function (Closure $make, boo
 
     $this->actingAs($user);
 
-    $list = livewire(ProductList::class)->set('discounted', true);
-    $counts ? $list->assertSee('Checked') : $list->assertDontSee('Checked');
+    expect(listedTitles(['discounted' => 1]))->toBe($counts ? ['Checked'] : []);
 })->with([
     'bundle that rounds' => [fn (User $user): Product => productWithCheapestShop($user, 'Checked', ['current_price' => '1.67', 'single_item_price' => '1.99', 'bundle_quantity' => 3, 'bundle_total_price' => '5.00']), true],
     'bundle with no single price stored' => [fn (User $user): Product => productWithCheapestShop($user, 'Checked', ['current_price' => '2.00', 'single_item_price' => null, 'bundle_quantity' => 2, 'bundle_total_price' => '4.00']), false],
@@ -712,7 +608,7 @@ it('ignores a deal at a shop that is not the cheapest', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)->set('discounted', true)->assertDontSee('Deal elsewhere');
+    expect(listedTitles(['discounted' => 1]))->toBeEmpty();
 });
 
 it('with a shop chosen, shows only the products on discount at that shop', function (): void {
@@ -732,18 +628,9 @@ it('with a shop chosen, shows only the products on discount at that shop', funct
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('shop', 'ah.nl')
-        ->set('discounted', true)
-        ->assertSee('Deal at ah')
-        ->assertSee('Drop at ah')
-        ->assertDontSee('Deal at jumbo')
-        ->assertDontSee('Drop at jumbo')
-        ->assertDontSee('Full price at ah')
+    expect(listedTitles(['shop' => 'ah.nl', 'discounted' => 1]))->toEqualCanonicalizing(['Deal at ah', 'Drop at ah'])
         // Without a shop, a deal or drop at any shop the card leads with counts.
-        ->set('shop', '')
-        ->assertSee('Deal at jumbo')
-        ->assertSee('Drop at jumbo');
+        ->and(listedTitles(['discounted' => 1]))->toContain('Deal at jumbo', 'Drop at jumbo');
 });
 
 it('says so when no product has a discount', function (): void {
@@ -752,12 +639,9 @@ it('says so when no product has a discount', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('discounted', true)
-        ->assertSee('No product has a discount right now.')
+    expect(productList(['discounted' => 1])->inertiaProps('products.emptyMessage'))->toBe('No product has a discount right now.')
         // With another filter on, the message names the filter, not the whole list.
-        ->set('status', 'paused')
-        ->assertSee('No product in this filter has a discount right now.');
+        ->and(productList(['discounted' => 1, 'status' => 'paused'])->inertiaProps('products.emptyMessage'))->toBe('No product in this filter has a discount right now.');
 });
 
 it('names the filter, not only the category, when more than one filter finds nothing', function (): void {
@@ -766,11 +650,7 @@ it('names the filter, not only the category, when more than one filter finds not
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('category', 'food')
-        ->set('status', 'paused')
-        ->assertSee('No product matches this filter.')
-        ->assertDontSee('No product in that category.');
+    expect(productList(['category' => 'food', 'status' => 'paused'])->inertiaProps('products.emptyMessage'))->toBe('No product matches this filter.');
 });
 
 /**
@@ -815,10 +695,7 @@ it('shows no drop for a product whose price is back at the alert reference', fun
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSee('Back at reference')
-        ->assertDontSeeHtml('data-test="drop-badge"')
-        ->assertDontSee('−0%');
+    expect(listedCard('Back at reference'))->toHaveKey('price.drop', null);
 });
 
 it('sorts a product back at its alert reference with the ones not in a drop', function (): void {
@@ -831,7 +708,7 @@ it('sorts a product back at its alert reference with the ones not in a drop', fu
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)->assertSeeInOrder(['Down 5 now', 'Back at reference']);
+    expect(listedTitles())->toBe(['Down 5 now', '[drop]', 'Back at reference']);
 });
 
 it('never lists a sold-out shop ahead of one that can be bought from', function (): void {
@@ -844,11 +721,13 @@ it('never lists a sold-out shop ahead of one that can be bought from', function 
 
     $this->actingAs($user);
 
+    $shops = listedCard('Tablets')['shops'];
+
     // Etos is cheapest per tablet but sold out: it follows the live shops, on
     // its pack price, with no figure per tablet.
-    expect(preg_replace('/\s+/', ' ', strip_tags(livewire(ProductList::class)->html())))
-        ->toMatch('/Kruidvat €0\.0275 \/piece.*Albert Heijn €0\.0325 \/piece.*Etos[^€]*€9\.99/s')
-        ->not->toContain('€0.0125');
+    expect(data_get($shops, '*.shop.name'))->toBe(['Kruidvat', 'Albert Heijn', 'Etos'])
+        ->and(data_get($shops, '*.unitPrice'))->toBe(['€0.0275 /piece', '€0.0325 /piece', null])
+        ->and($shops[2]['price']['text'])->toBe('€9.99');
 });
 
 it('leaves a drop the price has climbed back out of off "Only discounts"', function (): void {
@@ -865,11 +744,7 @@ it('leaves a drop the price has climbed back out of off "Only discounts"', funct
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('discounted', true)
-        ->assertSee('Down per kilo')
-        ->assertDontSee('Back at reference')
-        ->assertDontSee('Back per kilo');
+    expect(listedTitles(['discounted' => 1]))->toBe(['Down per kilo']);
 });
 
 it('states a promotion the card is listed under "Only discounts" for', function (): void {
@@ -880,10 +755,7 @@ it('states a promotion the card is listed under "Only discounts" for', function 
 
     $this->actingAs($user);
 
-    $card = preg_replace('/\s+/', ' ', strip_tags(livewire(ProductList::class)->set('discounted', true)->html()));
-
-    expect($card)->toContain('Remia Friteslijn')
-        ->toContain('Deal 25% korting until');
+    expect(listedCard('Remia Friteslijn', ['discounted' => 1])['deal'])->toStartWith('25% korting until');
 });
 
 it('names the deal of the lowest-price shop in its note', function (): void {
@@ -895,10 +767,10 @@ it('names the deal of the lowest-price shop in its note', function (): void {
 
     $this->actingAs($user);
 
-    $card = preg_replace('/\s+/', ' ', strip_tags(livewire(ProductList::class)->set('discounted', true)->html()));
-
-    expect($card)->toContain('Lowest price €1.69 for 200 g at Albert Heijn · Bonus until')
-        ->not->toContain('Deal Bonus');
+    expect(listedCard('Crisps', ['discounted' => 1]))
+        ->toHaveKey('lowest.text', 'Lowest price €1.69 for 200 g at Albert Heijn')
+        ->toHaveKey('deal', null)
+        ->and(listedCard('Crisps', ['discounted' => 1])['lowest']['deal'])->toStartWith('Bonus until');
 });
 
 it('lists the cards without a query per card, and without their hover panels', function (): void {
@@ -913,11 +785,10 @@ it('lists the cards without a query per card, and without their hover panels', f
         }
 
         $this->actingAs($user);
+        app()->forgetScopedInstances();
         DB::flushQueryLog();
         DB::enableQueryLog();
-        livewire(ProductList::class)
-            ->assertSeeHtml('data-test="product-card"')
-            ->assertDontSeeHtml('data-test="product-card-details"');
+        expect(listedTitles())->toHaveCount($count);
         $queries = count(DB::getQueryLog());
         DB::disableQueryLog();
 
@@ -937,10 +808,8 @@ it('lists a drop from half a percent, as the badge rounds it', function (): void
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('discounted', true)
-        ->assertSee('Half a percent')
-        ->assertDontSee('Under half');
+    expect(listedTitles(['discounted' => 1]))->toBe(['Half a percent'])
+        ->and(listedCard('Half a percent'))->toHaveKey('price.drop.percent', 1);
 });
 
 it('lists a deal at the best-value shop, which the card leads with', function (): void {
@@ -952,9 +821,7 @@ it('lists a deal at the best-value shop, which the card leads with', function ()
 
     $this->actingAs($user);
 
-    $card = preg_replace('/\s+/', ' ', strip_tags(livewire(ProductList::class)->set('discounted', true)->html()));
-
-    expect($card)->toContain('Crisps')->toContain('Deal Actie until');
+    expect(listedCard('Crisps', ['discounted' => 1])['deal'])->toStartWith('Actie until');
 });
 
 it('states a bundle as today\'s deal without a promotion window that has ended', function (): void {
@@ -966,9 +833,7 @@ it('states a bundle as today\'s deal without a promotion window that has ended',
 
     $this->actingAs($user);
 
-    $card = preg_replace('/\s+/', ' ', strip_tags(livewire(ProductList::class)->set('discounted', true)->html()));
-
-    expect($card)->toContain('Deal 2 for €4.00 · or €2.85 each')->not->toContain('ended');
+    expect(listedCard('Fanta', ['discounted' => 1]))->toHaveKey('deal', '2 for €4.00 · or €2.85 each');
 });
 
 it('states a running promotion on a dashboard card too', function (): void {
@@ -979,18 +844,11 @@ it('states a running promotion on a dashboard card too', function (): void {
 
     $this->actingAs($user);
 
-    $html = livewire(Dashboard::class)->html();
-    $card = preg_replace('/\s+/', ' ', strip_tags($html));
+    $card = dashboardProp('overview.drops.0');
 
-    expect($card)->toContain('Deal 25% korting until');
-
-    preg_match_all('#<article\b.*?</article>#s', $html, $cards);
-
-    expect($cards[0])->not->toBeEmpty();
-
-    foreach ($cards[0] as $article) {
-        expect(substr_count(strip_tags($article), 'until'))->toBe(1);
-    }
+    expect($card['deal'])->toStartWith('25% korting until')
+        // The deadline shows once: not again in a deal box or beside the shop.
+        ->and($card['bestShop'])->toHaveKey('deal', null)->toHaveKey('deadline', null);
 });
 
 it('keeps an announced deal on a dashboard card', function (): void {
@@ -1001,7 +859,8 @@ it('keeps an announced deal on a dashboard card', function (): void {
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)->assertSee('Upcoming deal');
+    expect(dashboardProp('overview.drops.0.bestShop.deal.upcoming'))
+        ->toHaveKey('terms', '25% korting');
 });
 
 it('with a shop chosen, shows only the products that shop is the best buy for', function (): void {
@@ -1019,17 +878,11 @@ it('with a shop chosen, shows only the products that shop is the best buy for', 
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('shop', 'ah.nl')
-        ->assertSee('Cheapest at ah')
-        ->assertSee('Cheapest at jumbo')
-        ->set('bestBuy', true)
-        ->assertSee('Cheapest at ah')
-        ->assertDontSee('Cheapest at jumbo')
-        // Without a shop the filter has nothing to compare against, so it switches off.
-        ->set('shop', '')
-        ->assertSet('bestBuy', false)
-        ->assertSee('Cheapest at jumbo');
+    expect(listedTitles(['shop' => 'ah.nl']))->toEqualCanonicalizing(['Cheapest at ah', 'Cheapest at jumbo'])
+        ->and(listedTitles(['shop' => 'ah.nl', 'bestBuy' => 1]))->toBe(['Cheapest at ah'])
+        // Without a shop the filter has nothing to compare against, so it is off.
+        ->and(productList(['bestBuy' => 1])->inertiaProps('filters.bestBuy'))->toBeFalse()
+        ->and(listedTitles(['bestBuy' => 1]))->toContain('Cheapest at jumbo');
 });
 
 it('names the best-buy filter when it alone empties the list, and the whole filter otherwise', function (): void {
@@ -1041,22 +894,8 @@ it('names the best-buy filter when it alone empties the list, and the whole filt
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('shop', 'ah.nl')
-        ->set('bestBuy', true)
-        ->assertSee('No product has its best buy at that shop right now.')
-        ->set('search', 'Coffee')
-        ->assertDontSee('No product has its best buy at that shop right now.')
-        ->assertSee('No product matches this filter.');
-});
-
-it('offers the best-buy filter only with a shop chosen', function (): void {
-    $this->actingAs(User::factory()->create());
-
-    livewire(ProductList::class)
-        ->assertDontSeeHtml('data-test="product-best-buy-filter"')
-        ->set('shop', 'ah.nl')
-        ->assertSeeHtml('data-test="product-best-buy-filter"');
+    expect(productList(['shop' => 'ah.nl', 'bestBuy' => 1])->inertiaProps('products.emptyMessage'))->toBe('No product has its best buy at that shop right now.')
+        ->and(productList(['shop' => 'ah.nl', 'bestBuy' => 1, 'q' => 'Coffee'])->inertiaProps('products.emptyMessage'))->toBe('No product matches this filter.');
 });
 
 it('shows only the products on the shopping list, crossed off or not', function (): void {
@@ -1067,11 +906,7 @@ it('shows only the products on the shopping list, crossed off or not', function 
 
     $this->actingAs($user);
 
-    Livewire::withQueryParams(['onList' => '1'])
-        ->test(ProductList::class)
-        ->assertSee('Listed coffee')
-        ->assertSee('Bought tea')
-        ->assertDontSee('Dish soap');
+    expect(listedTitles(['onList' => 1]))->toEqualCanonicalizing(['Listed coffee', 'Bought tea']);
 });
 
 it('drops a product from the on-list filter once it comes off the list', function (): void {
@@ -1080,14 +915,15 @@ it('drops a product from the on-list filter once it comes off the list', functio
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->set('onList', true)
-        ->assertSee('Listed coffee')
-        ->call('toggleShoppingList', (string) $coffee->id)
-        ->assertDontSee('Listed coffee')
-        ->assertSee('Nothing on your shopping list.')
+    expect(listedTitles(['onList' => 1]))->toBe(['Listed coffee']);
+
+    $this->delete(route('app.shopping-list.items.destroy', $coffee));
+
+    $list = productList(['onList' => 1]);
+
+    expect($list->inertiaProps('products'))->toHaveKey('cards', [])->toHaveKey('emptyMessage', 'Nothing on your shopping list.')
         // Still there, so the filter that emptied the list can be turned off.
-        ->assertSeeHtml('data-test="product-on-list-filter"');
+        ->and($list->inertiaProps('offersOnList'))->toBeTrue();
 });
 
 it('offers the on-list filter only to an account with something on its list', function (): void {
@@ -1096,11 +932,11 @@ it('offers the on-list filter only to an account with something on its list', fu
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)->assertDontSeeHtml('data-test="product-on-list-filter"');
+    expect(productList()->inertiaProps('offersOnList'))->toBeFalse();
 
     Product::factory()->listed()->create(['user_id' => $user->id]);
 
-    livewire(ProductList::class)->assertSeeHtml('data-test="product-on-list-filter"');
+    expect(productList()->inertiaProps('offersOnList'))->toBeTrue();
 });
 
 it('marks a product whose price is at or under its target, and only that one', function (): void {
@@ -1116,15 +952,9 @@ it('marks a product whose price is at or under its target, and only that one', f
 
     $this->actingAs($user);
 
-    $html = livewire(ProductList::class)->set('sort', 'title')->html();
-
-    // One chunk per card. €4.99 for 660 g is €7.56 /kg, under the €8 target.
-    $badged = collect(explode('data-test="product-card"', $html))->skip(1)
-        ->filter(fn (string $card): bool => str_contains($card, 'data-test="at-target-badge"'))
-        ->map(fn (string $card): string => collect(['Above', 'Per kilo', 'Reached'])->first(fn (string $title): bool => str_contains($card, $title)) ?? '')
-        ->values()->all();
-
-    expect($badged)->toBe(['Per kilo', 'Reached']);
+    // €4.99 for 660 g is €7.56 /kg, under the €8 target.
+    expect(array_column(rowsOf(productList(['sort' => 'title'])->inertiaProps('products.cards')), 'atTarget', 'title'))
+        ->toBe(['Above' => false, 'Per kilo' => true, 'Reached' => true]);
 });
 
 it('marks a price exactly at the target, but not a price above a per-unit target, nor a paused product', function (): void {
@@ -1140,11 +970,7 @@ it('marks a price exactly at the target, but not a price above a per-unit target
 
     $this->actingAs($user);
 
-    $badged = collect(explode('data-test="product-card"', livewire(ProductList::class)->set('sort', 'title')->html()))->skip(1)
-        ->filter(fn (string $card): bool => str_contains($card, 'data-test="at-target-badge"'))
-        ->map(fn (string $card): string => collect(['Above per kilo', 'Exact', 'Paused'])->first(fn (string $title): bool => str_contains($card, $title)) ?? '')
-        ->values()->all();
-
     // €4.99 for 660 g is €7.56 /kg, above the €7 target.
-    expect($badged)->toBe(['Exact']);
+    expect(array_column(rowsOf(productList(['sort' => 'title'])->inertiaProps('products.cards')), 'atTarget', 'title'))
+        ->toBe(['Above per kilo' => false, 'Exact' => true, 'Paused' => false]);
 });

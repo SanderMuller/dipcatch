@@ -90,9 +90,7 @@ final class RecordPageView
             return false;
         }
 
-        $contentType = strtolower((string) $response->headers->get('Content-Type', ''));
-
-        if (! str_starts_with($contentType, 'text/html')) {
+        if (! $this->isPage($request, $response)) {
             return false;
         }
 
@@ -103,6 +101,21 @@ final class RecordPageView
         }
 
         return ! UserAgent::isBot($request->userAgent());
+    }
+
+    /**
+     * An HTML document, or the page an Inertia visit asks for as JSON. A
+     * partial reload, and the visit back to the same page after a change or a
+     * filter, refresh a page that was counted already.
+     */
+    private function isPage(Request $request, Response $response): bool
+    {
+        if ($response->headers->has('X-Inertia')) {
+            return ! $request->headers->has('X-Inertia-Partial-Component')
+                && Request::create((string) $request->headers->get('Referer', ''))->getPathInfo() !== $request->getPathInfo();
+        }
+
+        return str_starts_with(strtolower((string) $response->headers->get('Content-Type', '')), 'text/html');
     }
 
     /**

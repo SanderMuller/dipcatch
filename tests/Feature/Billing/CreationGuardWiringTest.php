@@ -1,7 +1,5 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Products\AddProductWizard;
-use App\Livewire\Shops\AddShop;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -9,7 +7,6 @@ use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
-use Livewire\Livewire;
 
 /**
  * The limits are only worth anything if every path that creates a product or
@@ -51,17 +48,16 @@ it('refuses the product over the limit on the URL-first flow', function (): void
     Product::factory()->count(20)->create(['user_id' => $user->id]);
     $this->actingAs($user);
 
-    Livewire::test(AddProductWizard::class)
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->assertSet('state', 'preview')
-        ->call('confirm')
-        ->assertSee('You have used all your free products')
-        ->assertSet('productId', '')
-        ->assertSet('step', 1);
+    $probe = probeShop('https://shop.example.com/p/1')->assertJsonPath('state', 'preview');
+    trackProbedProduct($probe)->assertSessionHasErrors('limit');
 
-    expect(Product::query()->where('user_id', $user->id)->count())->toBe(20)
+    expect(session('errors')->first('limit'))->toContain('Your plan tracks up to 20 products.')
+        ->and(Product::query()->where('user_id', $user->id)->count())->toBe(20)
         ->and(Shop::query()->count())->toBe(0);
+
+    // The preview is still good once there is room.
+    $user->products()->firstOrFail()->delete();
+    trackProbedProduct($probe)->assertSessionHasNoErrors();
 });
 
 it('refuses the product over the limit on the manual flow', function (): void {
@@ -69,14 +65,10 @@ it('refuses the product over the limit on the manual flow', function (): void {
     Product::factory()->count(20)->create(['user_id' => $user->id]);
     $this->actingAs($user);
 
-    Livewire::test(AddProductWizard::class, ['mode' => 'manual'])
-        ->set('manualTitle', 'One too many')
-        ->set('currency', 'EUR')
-        ->call('saveManual')
-        ->assertSee('You have used all your free products')
-        ->assertSet('step', 1);
+    $this->post(route('app.products.store-manual'), ['title' => 'One too many', 'currency' => 'EUR'])->assertSessionHasErrors('limit');
 
-    expect(Product::query()->where('user_id', $user->id)->count())->toBe(20);
+    expect(session('errors')->first('limit'))->toContain('Your plan tracks up to 20 products.')
+        ->and(Product::query()->where('user_id', $user->id)->count())->toBe(20);
 });
 
 it('refuses the fifth shop on a product', function (): void {
@@ -87,12 +79,14 @@ it('refuses the fifth shop on a product', function (): void {
     Shop::factory()->count(4)->create(['product_id' => $product->id]);
     $this->actingAs($user);
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->assertSet('state', 'preview')
-        ->call('confirm')
-        ->assertNotified('You have used all your free products');
+    $probe = probeShop('https://shop.example.com/p/1', $product)->assertJsonPath('state', 'preview');
+    addProbedShop($product, $probe)->assertSessionHasErrors('limit');
+
+    expect(Shop::query()->where('product_id', $product->id)->count())->toBe(4);
+
+    // The preview is still good once there is room.
+    $product->shops()->firstOrFail()->delete();
+    addProbedShop($product, $probe)->assertSessionHasNoErrors();
 
     expect(Shop::query()->where('product_id', $product->id)->count())->toBe(4);
 });
@@ -106,10 +100,7 @@ it('lets a pro account past every one of those walls', function (): void {
     Shop::factory()->count(4)->create(['product_id' => $product->id]);
     $this->actingAs($user);
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->call('confirm');
+    addProbedShop($product, probeShop('https://shop.example.com/p/1', $product));
 
     expect(Shop::query()->where('product_id', $product->id)->count())->toBe(5);
 });

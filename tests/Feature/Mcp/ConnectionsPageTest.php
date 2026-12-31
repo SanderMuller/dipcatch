@@ -1,15 +1,11 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Connections\ConnectionsPage;
 use App\Models\User;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Passport\Client;
 use Laravel\Passport\RefreshToken;
 use Laravel\Passport\Token;
-
-use function Pest\Livewire\livewire;
-
-beforeEach(function (): void {});
 
 function connectToken(User $user, string $client = 'Claude'): Token
 {
@@ -54,36 +50,26 @@ test('a user sees only their own connections', function (): void {
 
     $this->actingAs($me);
 
-    livewire(ConnectionsPage::class)
-        ->assertOk()
-        ->assertSee('Mine')
-        ->assertDontSee('Theirs');
+    $this->get(route('app.connections'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('connections')
+        ->has('connections', 1)
+        ->where('connections.0.name', 'Mine'));
 });
 
 test('the endpoint address is shown so a connector can be set up', function (): void {
     $this->actingAs(User::factory()->create());
 
-    livewire(ConnectionsPage::class)->assertOk()->assertSee(url('/mcp'));
-});
-
-test('the page shows the locked connect copy', function (): void {
-    $this->actingAs(User::factory()->create());
-
-    livewire(ConnectionsPage::class)
-        ->assertOk()
-        ->assertSee('Connect Claude or ChatGPT to this account, or disconnect an app you already allowed.')
-        ->assertSee('Opens DipCatch in Claude’s directory. Connect it there, then allow access.')
-        ->assertSee('ChatGPT needs DipCatch in its plugin directory. That listing is not live yet. Use Claude or this website until it is.')
-        ->assertSee('Using a different assistant? Give it this address, then sign in with this account.')
-        ->assertDontSee('Developer Mode');
+    $this->get(route('app.connections'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('connections')
+        ->where('endpoint', url('/mcp')));
 });
 
 test('the page links to DipCatch in the directory of Claude', function (): void {
     $this->actingAs(User::factory()->create());
 
-    livewire(ConnectionsPage::class)
-        ->assertOk()->assertSee('Connect Claude')->assertSeeHtml('href="https://claude.ai/directory/dipcatch"')
-        ->assertDontSee('Developer Mode');
+    $this->get(route('app.connections'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('connections')
+        ->where('claudeUrl', 'https://claude.ai/directory/dipcatch'));
 });
 
 test('the ChatGPT install button stays hidden when no listing url is set', function (): void {
@@ -91,10 +77,9 @@ test('the ChatGPT install button stays hidden when no listing url is set', funct
 
     $this->actingAs(User::factory()->create());
 
-    livewire(ConnectionsPage::class)
-        ->assertOk()
-        ->assertSee('ChatGPT needs DipCatch in its plugin directory.')
-        ->assertDontSee('Install in ChatGPT');
+    $this->get(route('app.connections'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('connections')
+        ->where('chatgptUrl', null));
 });
 
 test('the ChatGPT install button stays hidden for a non-https or non-chatgpt url', function (string $url): void {
@@ -102,14 +87,9 @@ test('the ChatGPT install button stays hidden for a non-https or non-chatgpt url
 
     $this->actingAs(User::factory()->create());
 
-    $page = livewire(ConnectionsPage::class)
-        ->assertOk()
-        ->assertSee('ChatGPT needs DipCatch in its plugin directory.')
-        ->assertDontSee('Install in ChatGPT');
-
-    if ($url !== '') {
-        $page->assertDontSeeHtml($url);
-    }
+    $this->get(route('app.connections'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('connections')
+        ->where('chatgptUrl', null));
 })->with([
     'empty' => [''],
     'http chatgpt' => ['http://chatgpt.com/g/g-dipcatch'],
@@ -123,10 +103,9 @@ test('the ChatGPT install button uses a valid chatgpt.com listing url', function
 
     $this->actingAs(User::factory()->create());
 
-    livewire(ConnectionsPage::class)
-        ->assertOk()
-        ->assertSee('Install in ChatGPT')->assertSee('Opens the DipCatch plugin in ChatGPT. Connect it there, then allow access.')->assertSeeHtml($listing)
-        ->assertDontSee('ChatGPT needs DipCatch in its plugin directory.');
+    $this->get(route('app.connections'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('connections')
+        ->where('chatgptUrl', $listing));
 })->with([
     'apex' => ['https://chatgpt.com/g/g-dipcatch'],
     'subdomain' => ['https://chat.chatgpt.com/g/g-dipcatch'],
@@ -140,7 +119,8 @@ test('disconnecting revokes the access token and its refresh token', function ()
 
     $this->actingAs($me);
 
-    livewire(ConnectionsPage::class)->call('revoke', tokenId($token));
+    $this->from(route('app.connections'))->delete(route('app.connections.destroy', ['token' => tokenId($token)]))->assertRedirect(route('app.connections'));
+    $this->get(route('app.connections'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->has('connections', 0));
 
     expect($token->fresh()?->revoked)->toBeTrue()
         ->and(RefreshToken::query()->where('access_token_id', $token->getKey())->first()?->revoked)->toBeTrue();
@@ -151,7 +131,23 @@ test('a user cannot revoke someone elses connection', function (): void {
 
     $this->actingAs(User::factory()->create());
 
-    livewire(ConnectionsPage::class)->call('revoke', tokenId($theirs));
+    $this->delete(route('app.connections.destroy', ['token' => tokenId($theirs)]))->assertRedirect();
 
     expect($theirs->fresh()?->revoked)->toBeFalse();
 });
+
+test('a guest can neither see nor revoke connections', function (): void {
+    $token = connectToken(User::factory()->create());
+
+    $this->get(route('app.connections'))->assertRedirect(route('login'));
+    $this->delete(route('app.connections.destroy', ['token' => tokenId($token)]))->assertRedirect(route('login'));
+
+    expect($token->fresh()?->revoked)->toBeFalse();
+});
+
+test('disconnecting what is gone already changes nothing', function (string $id): void {
+    $this->actingAs(User::factory()->create())
+        ->delete(route('app.connections.destroy', ['token' => $id]))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+})->with(['unknown' => ['0f8fad5b-d9cb-469f-a165-70867728950e'], 'not an id' => ['1 OR 1=1']]);

@@ -10,8 +10,8 @@
 //   php tools/changelog-media/seed.php video --teardown
 //
 // It opens each page as those throwaway accounts in an Octane worker of its
-// own, answers the pages' Livewire requests too, and lists every file they
-// loaded on the way. Run it again after larger changes to these pages or a
+// own, asks for the props a page loads after itself too, and lists every file
+// they loaded on the way. Run it again after larger changes to these pages or a
 // framework upgrade. An old list does no harm: what it misses loads on the
 // first visit, and what no longer exists is skipped.
 
@@ -28,7 +28,6 @@ use Laravel\Octane\Events\WorkerStarting;
 use Laravel\Octane\OctaneResponse;
 use Laravel\Octane\RequestContext;
 use Laravel\Octane\Worker;
-use Livewire\Livewire;
 
 $root = dirname(__DIR__, 2);
 chdir($root);
@@ -138,7 +137,6 @@ if ($readers->isEmpty()) {
     exit(1);
 }
 
-$updateUrl = url(Livewire::getUpdateUri());
 $compiledViews = (string) realpath(config('view.compiled'));
 
 // Every address first: between two requests a worker has no application to ask.
@@ -155,24 +153,23 @@ $visits = $readers->map(static function (User $user): array {
 })->all();
 
 foreach ($visits as ['user' => $reader, 'pages' => $pages]) {
-    foreach ($pages as $page) {
-        $html = $send(Request::create($page));
-        preg_match_all('/<[a-z-]+\s[^>]*wire:snapshot="([^"]+)"[^>]*>/', $html, $components, PREG_SET_ORDER);
+    foreach ($pages as $url) {
+        // A first visit, then one from inside the app, which answers JSON.
+        $html = $send(Request::create($url));
+        $deferred = [];
 
-        foreach ($components as [$tag, $snapshot]) {
-            // A lazy component loads; any other one refreshes, as a poll does.
-            $call = preg_match('/__lazyLoad\(&#039;([^&]+)&#039;\)/', $tag, $lazy) === 1
-                ? ['method' => '__lazyLoad', 'params' => [$lazy[1]]]
-                : ['method' => '$refresh', 'params' => []];
-            $body = json_encode(['components' => [[
-                'snapshot' => html_entity_decode($snapshot, ENT_QUOTES | ENT_HTML5),
-                'updates' => (object) [],
-                'calls' => [[...$call, 'path' => '', 'metadata' => (object) []]],
-            ]]], JSON_THROW_ON_ERROR);
-            $send(Request::create($updateUrl, 'POST', server: ['CONTENT_TYPE' => 'application/json', 'HTTP_X_LIVEWIRE' => '1', 'HTTP_REFERER' => $page], content: $body));
+        if (preg_match('/<script data-page="app" type="application\/json">(.+?)<\/script>/s', $html, $embedded) === 1) {
+            /** @var array{component: string, version: string, deferredProps?: array<string, list<string>>} $page */
+            $page = json_decode($embedded[1], true, flags: JSON_THROW_ON_ERROR);
+            $visit = ['HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_VERSION' => $page['version'], 'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'];
+            $send(Request::create($url, server: $visit));
+
+            foreach ($deferred = $page['deferredProps'] ?? [] as $props) {
+                $send(Request::create($url, server: [...$visit, 'HTTP_X_INERTIA_PARTIAL_COMPONENT' => $page['component'], 'HTTP_X_INERTIA_PARTIAL_DATA' => implode(',', $props)]));
+            }
         }
 
-        echo $reader->email, ' ', parse_url($page, PHP_URL_PATH), ' ', count($components), ' components', PHP_EOL;
+        echo $reader->email, ' ', parse_url($url, PHP_URL_PATH), ' ', count($deferred), ' deferred groups', PHP_EOL;
     }
 }
 

@@ -3,10 +3,11 @@
 use App\Billing\CheckoutSession;
 use App\Billing\CheckoutSessions;
 use App\Billing\Plan;
+use App\Console\Commands\MobileClientCommand;
 use App\Enums\ProductDepartment;
 use App\Enums\ScrapeStatus;
 use App\Http\Mobile\MobileScope;
-use App\Livewire\Products\ProductShow;
+use App\Http\Web\ShopSuggestionsPresenter;
 use App\Models\CheckjebonChain;
 use App\Models\CheckjebonPrice;
 use App\Models\PriceCheck;
@@ -20,19 +21,29 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Translation\PotentiallyTranslatedString;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Cashier\Subscription;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Laravel\Passport\Client;
 use Laravel\Passport\Passport;
-use Livewire\Features\SupportTesting\Testable;
 use Pest\Expectation;
 use PHPUnit\Framework\Assert;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
-use function Pest\Livewire\livewire;
+use function Pest\Laravel\get;
+use function Pest\Laravel\mock;
+use function Pest\Laravel\post;
+use function Pest\Laravel\postJson;
+use function Pest\Laravel\put;
 
 /*
 |--------------------------------------------------------------------------
@@ -109,6 +120,238 @@ function firstPartyConfigFiles(): array
     $files = array_map(basename(...), glob(__DIR__ . '/../config/*.php') ?: []);
 
     return array_values(array_diff($files, $shipped));
+}
+
+/**
+ * Every string a page React renders gets from its controller, in order and one
+ * per line, for `toContain()` on what a person reads. Shared props are left
+ * out. To check one prop, use `$response->inertiaProps('name')`.
+ *
+ * @param  TestResponse<Response>  $response
+ */
+function propsText(TestResponse $response): string
+{
+    $props = $response->inertiaProps();
+    Assert::assertIsArray($props);
+    $props = Arr::except($props, ['appName', 'csrfToken', 'auth', 'errors', 'proPitch', 'aiOffer', 'bell', 'shoppingMenu', 'affiliateShops']);
+    $text = [];
+
+    array_walk_recursive(
+        $props,
+        static function (mixed $value) use (&$text): void {
+            if (is_string($value)) {
+                $text[] = $value;
+            }
+        },
+    );
+
+    return implode(PHP_EOL, $text);
+}
+
+/**
+ * The other shops the product's owner sees on its page, as a new request
+ * reads them.
+ *
+ * @return array{catalogue: list<array<string, mixed>>, web: list<array<string, mixed>>, catalogueUsable: bool, discovery: array{running: bool, queuedAt: ?int, startedSecondsAgo: ?int}, polling: array{fastEvery: int, fastFor: int, every: int, for: int}, aiPrompt: ?array<string, string>}
+ */
+function shopSuggestions(Product $product): array
+{
+    app()->forgetScopedInstances();
+    $product = $product->fresh();
+    Assert::assertInstanceOf(Product::class, $product);
+
+    return ShopSuggestionsPresenter::of($product, $product->user()->sole());
+}
+
+/**
+ * A page's prop that holds rows, such as `products.cards`, as an array of arrays.
+ *
+ * @return array<array<mixed>>
+ */
+function rowsOf(mixed $rows): array
+{
+    Assert::assertIsArray($rows);
+    Assert::assertContainsOnlyArray($rows);
+
+    return $rows;
+}
+
+/**
+ * The product list, narrowed as its address says.
+ *
+ * @param  array<string, string|int>  $filters
+ * @return TestResponse<Response>
+ */
+function productList(array $filters = []): TestResponse
+{
+    return get(route('app.products.index', $filters))->assertOk();
+}
+
+/**
+ * The titles on the product list, in order. The line above a group reads as
+ * its key between brackets, as in `[drop]`.
+ *
+ * @param  array<string, string|int>  $filters
+ * @return list<string>
+ */
+function listedTitles(array $filters = []): array
+{
+    $titles = [];
+
+    foreach (rowsOf(productList($filters)->inertiaProps('products.cards')) as $card) {
+        $divider = data_get($card, 'divider.key');
+
+        if (is_string($divider)) {
+            $titles[] = "[{$divider}]";
+        }
+
+        Assert::assertIsString($card['title']);
+        $titles[] = $card['title'];
+    }
+
+    return $titles;
+}
+
+/**
+ * One product's card on the product list.
+ *
+ * @param  array<string, string|int>  $filters
+ * @return array<mixed>
+ */
+function listedCard(string $title, array $filters = []): array
+{
+    $card = array_find(rowsOf(productList($filters)->inertiaProps('products.cards')), static fn (array $card): bool => $card['title'] === $title);
+    Assert::assertIsArray($card, "No card for {$title}.");
+
+    return $card;
+}
+
+/** One prop of the signed-in person's dashboard, as in `overview.drops`. */
+function dashboardProp(string $key): mixed
+{
+    return get(route('app.dashboard'))->assertOk()->inertiaProps($key);
+}
+
+/**
+ * The suggested shops on the signed-in person's dashboard, which load after
+ * the page.
+ *
+ * @return array<mixed>
+ */
+function dashboardSuggestedShops(): array
+{
+    app()->forgetScopedInstances();
+    $suggested = null;
+
+    get(route('app.dashboard'))->assertInertia(static function (AssertableInertia $page) use (&$suggested): void {
+        $page->loadDeferredProps(static function (AssertableInertia $loaded) use (&$suggested): void {
+            $suggested = $loaded->toArray()['props']['suggestedShops'];
+        });
+    });
+    Assert::assertIsArray($suggested);
+
+    return $suggested;
+}
+
+/**
+ * What a shop's page would be saved as, asked the way the add-shop form and
+ * the add-product form ask it: without a product for a new one.
+ *
+ * @param  array<string, mixed>  $input
+ * @return TestResponse<Response>
+ */
+function probeShop(string $url, ?Product $product = null, array $input = []): TestResponse
+{
+    return postJson(route('app.shop-probe'), ['url' => $url, 'product_id' => $product?->id, ...$input]);
+}
+
+/**
+ * "Next" under the preview of a new product {@see probeShop()} gave.
+ *
+ * @param  TestResponse<Response>  $probe
+ * @param  array<string, mixed>  $changed  What the person changed in the fields.
+ * @return TestResponse<Response>
+ */
+function trackProbedProduct(TestResponse $probe, array $changed = []): TestResponse
+{
+    return post(route('app.products.store'), [
+        'draft' => $probe->json('draft'),
+        'title' => $probe->json('preview.title'),
+        'image_url' => $probe->json('preview.imageUrl'),
+        ...$changed,
+    ]);
+}
+
+/**
+ * A step of the wizard, for a product it saved.
+ *
+ * @return TestResponse<Response>
+ */
+function wizardStep(Product $product, int $step): TestResponse
+{
+    return get(route('app.products.create', ['product' => $product->id, 'step' => $step]))->assertOk();
+}
+
+/**
+ * The price alert fields as a page sends them: as they were loaded, with
+ * what the person changed.
+ *
+ * @param  TestResponse<Response>  $page  The edit page, or the wizard's last step.
+ * @param  array<string, mixed>  $changed
+ * @return array<string, mixed>
+ */
+function alertFields(TestResponse $page, array $changed = []): array
+{
+    $alert = $page->inertiaProps('alert');
+    Assert::assertIsArray($alert);
+    $packs = $alert['packs'] === [] ? $alert['pinnablePacks'] : $alert['packs'];
+
+    return [
+        'alert_state' => $alert['state'],
+        'unit_price_target' => $alert['target'],
+        'pack_shop_id' => $alert['packShopId'] ?? $packs[0]['shopId'] ?? null,
+        'remove_target' => false,
+        'alert_helper' => 'price',
+        'alert_helper_value' => null,
+        'kept_suggestion' => null,
+        ...$changed,
+    ];
+}
+
+/**
+ * "Save changes" on the edit page.
+ *
+ * @param  array<string, mixed>  $changed  What the person changed in the fields.
+ * @param  TestResponse<Response>|null  $page  The page as it was opened, to change the product in between.
+ * @return TestResponse<Response>
+ */
+function saveProductForm(Product $product, array $changed = [], ?TestResponse $page = null): TestResponse
+{
+    $page ??= get(route('app.products.edit', $product))->assertOk();
+    $form = $page->inertiaProps('product');
+    Assert::assertIsArray($form);
+
+    return put(route('app.products.update', $product), [
+        'title' => $form['title'],
+        'image_url' => $form['imageUrl'],
+        'currency' => $form['currency'],
+        'active' => $form['active'],
+        'price_display' => $form['priceDisplay'],
+        'category' => $form['category'],
+        'loaded_category' => $form['category'],
+        ...alertFields($page, $changed),
+    ]);
+}
+
+/**
+ * "Confirm: same product" under the preview {@see probeShop()} gave.
+ *
+ * @param  TestResponse<Response>  $probe
+ * @return TestResponse<Response>
+ */
+function addProbedShop(Product $product, TestResponse $probe): TestResponse
+{
+    return post(route('app.products.shops.store', $product), ['draft' => $probe->json('draft')]);
 }
 
 /**
@@ -463,17 +706,30 @@ function lidlPage(
 }
 
 /**
- * Mount the per-product Shops relation manager scoped to a given product.
- * Centralises the (ownerRecord + pageClass) wiring so tests don't repeat it.
+ * A product's page, as the signed-in account opens it.
+ *
+ * @param  array<string, string|int>  $query
+ * @return TestResponse<Response>
  */
-/**
- * The shops list moved from a Filament relation manager onto the Flux product
- * page; the helper keeps its name so the tests that drive it did not all have
- * to change shape.
- */
-function mountShopsRelationManager(Product $product): Testable
+function openProductPage(Product $product, array $query = []): TestResponse
 {
-    return livewire(ProductShow::class, ['product' => $product]);
+    return get(route('app.products.show', [$product, ...$query]))->assertOk();
+}
+
+/**
+ * One shop's row in the comparison on a product page.
+ *
+ * @param  TestResponse<Response>  $page
+ * @return array<mixed>
+ */
+function shopRowOn(TestResponse $page, string $host): array
+{
+    $rows = $page->inertiaProps('shops.rows');
+    Assert::assertIsArray($rows);
+    $row = Arr::first($rows, static fn (mixed $row): bool => is_array($row) && Arr::get($row, 'shop.host') === $host);
+    Assert::assertIsArray($row, "No row for {$host}.");
+
+    return $row;
 }
 
 /**
@@ -861,7 +1117,7 @@ function dierapothekerPage(
  */
 /**
  * A shop page serving a JSON-LD offer, plus the robots.txt the fetcher reads
- * first. Shared: both the Livewire flow and the MCP tools probe through it.
+ * first. Shared: both the web app and the MCP tools probe through it.
  *
  * @return array<string, mixed>
  */
@@ -999,6 +1255,33 @@ function priceHistory(Shop $shop, string $usualPrice, int $days = 40): void
     $rows[] = ['price' => $shop->current_price, 'checked_at' => now()->subHour()] + $size;
 
     insertPriceChecks($shop, $rows);
+}
+
+/** The client the mobile app signs in with. */
+function mobileClient(): Client
+{
+    test()->artisan('dipcatch:mobile-client')->assertSuccessful();
+    $client = Client::query()->where('name', MobileClientCommand::CLIENT_NAME)->sole();
+    Config::set('dipcatch.mobile.oauth_client_id', $client->getKey());
+
+    return $client;
+}
+
+/**
+ * @param  array<string, string>  $overrides
+ */
+function mobileAuthorizeUrl(Client $client, array $overrides = []): string
+{
+    return '/oauth/authorize?' . http_build_query([
+        'client_id' => $client->getKey(),
+        'redirect_uri' => MobileClientCommand::REDIRECT_URI,
+        'response_type' => 'code',
+        'scope' => MobileScope::NAME,
+        'state' => 'state-1',
+        'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', str_repeat('v', 64), true)), '+/', '-_'), '='),
+        'code_challenge_method' => 'S256',
+        ...$overrides,
+    ]);
 }
 
 /** Acts with a token for the app's scope, on a new account unless one is given. */
@@ -1139,4 +1422,15 @@ function fakeCheckoutSession(?string $status, bool $expireFails = false, ?string
     app()->instance(CheckoutSessions::class, $sessions);
 
     return $sessions;
+}
+
+/**
+ * Drives the whole enable flow without a real authenticator app.
+ */
+function fakeTotpProvider(string $secret = 'CMN5TSOG355MJ55R', bool $codeIsValid = true): void
+{
+    mock(TwoFactorAuthenticationProvider::class)
+        ->shouldReceive('generateSecretKey')->andReturn($secret)
+        ->shouldReceive('qrCodeUrl')->andReturn('otpauth://totp/Dipcatch?secret=' . $secret)
+        ->shouldReceive('verify')->andReturn($codeIsValid);
 }

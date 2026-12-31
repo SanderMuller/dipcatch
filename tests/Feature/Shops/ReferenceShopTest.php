@@ -5,15 +5,12 @@ use App\Billing\PlanLimitReached;
 use App\Console\Commands\RecheckActiveShopsCommand;
 use App\Enums\ShopKind;
 use App\Jobs\CheckShopPrice;
-use App\Livewire\Products\ProductShow;
-use App\Livewire\Shops\AddShop;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-
-use function Pest\Livewire\livewire;
+use Illuminate\Testing\TestResponse;
 
 /**
  * Finding which shops sell a thing is the slow part. When one refused to be
@@ -103,11 +100,8 @@ test('the add form offers to keep a page it could not read', function (): void {
 
     $this->actingAs($user);
 
-    livewire(AddShop::class, ['product' => $product])
-        ->set('url', 'https://shop.test/p/1')
-        ->call('probe')
-        ->assertSee('Keep as a link')
-        ->call('keepAsLink');
+    $token = probeShop('https://shop.test/p/1', $product)->assertJsonPath('error.code', 'blocked')->json('error.linkToken');
+    $this->post(route('app.products.shops.keep-link', $product), ['token' => $token])->assertSessionHasNoErrors();
 
     $shop = $product->refresh()->shops->sole();
 
@@ -124,11 +118,37 @@ test('a wall that clears in seconds is not offered as a link', function (): void
 
     $this->actingAs($user);
 
-    livewire(AddShop::class, ['product' => $product])
-        ->set('url', 'https://shop.test/p/1')
-        ->set('state', 'error')
-        ->set('errorCode', 'host_rate_limited')
-        ->assertDontSee('Keep as a link');
+    Http::fake([
+        'https://shop.test/robots.txt' => Http::response('', 404),
+        'https://shop.test/p/1' => Http::response('slow down', 429),
+    ]);
+
+    probeShop('https://shop.test/p/1', $product)
+        ->assertJsonPath('error.code', 'host_rate_limited')
+        ->assertJsonPath('error.linkToken', null);
+});
+
+test('only the page that was refused can be kept, by the account and for the product it was refused for', function (): void {
+    Http::fake([
+        'https://shop.test/robots.txt' => Http::response('', 404),
+        'https://shop.test/p/1' => Http::response('nope', 403),
+    ]);
+    $user = User::factory()->create();
+    [$product, $other] = Product::factory()->for($user)->count(2)->create(['currency' => 'EUR']);
+    $this->actingAs($user);
+    $token = probeShop('https://shop.test/p/1', $product)->json('error.linkToken');
+    $keep = fn (Product $for, mixed $token): TestResponse => $this->post(route('app.products.shops.keep-link', $for), ['token' => $token]);
+
+    $keep($other, $token)->assertSessionHasErrors('draft');
+    $keep($product, 'made up')->assertSessionHasErrors('draft');
+
+    $this->actingAs(User::factory()->create());
+    $keep($product, $token)->assertNotFound();
+
+    $this->actingAs($user)->travel(61)->minutes();
+    $keep($product, $token)->assertSessionHasErrors('draft');
+
+    expect(Shop::query()->count())->toBe(0);
 });
 
 test('the product page shows a link as a link, not as a missing price', function (): void {
@@ -138,7 +158,9 @@ test('the product page shows a link as a link, not as a missing price', function
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertSee('Link only')
-        ->assertSee('DipCatch cannot read this shop');
+    expect(shopRowOn(openProductPage($product->refresh()), 'bol.com'))
+        // Without a price object the page prints "Link only".
+        ->toHaveKey('price', null)
+        ->toHaveKey('unitPrice.kind', 'note')
+        ->and(data_get(shopRowOn(openProductPage($product), 'bol.com'), 'unitPrice.text'))->toContain('DipCatch cannot read this shop');
 });

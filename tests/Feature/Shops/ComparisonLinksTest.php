@@ -5,7 +5,6 @@ use App\Console\Commands\RetryReferenceShopsCommand;
 use App\Enums\ProbeFailure;
 use App\Enums\ShopKind;
 use App\Jobs\CheckShopPrice;
-use App\Livewire\Products\ProductShow;
 use App\Models\PriceCheck;
 use App\Models\Product;
 use App\Models\Shop;
@@ -18,7 +17,6 @@ use App\Support\UrlNormalizer;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 
 function comparisonKlarnaUrl(): string
 {
@@ -109,9 +107,9 @@ test('a comparison link says what it is, not that the page cannot be read', func
     $this->actingAs($product->user()->sole());
 
     expect($klarna->refresh()->linkNote())->toBe('Comparison site. DipCatch tracks the shops it lists, not this page.');
-    Livewire::test(ProductShow::class, ['product' => $product])
-        ->assertSee('Comparison site. DipCatch tracks the shops it lists, not this page.')
-        ->assertDontSee('DipCatch cannot read this shop');
+    $page = openProductPage($product);
+    expect(shopRowOn($page, $klarna->host))->toHaveKey('unitPrice.text', 'Comparison site. DipCatch tracks the shops it lists, not this page.')
+        ->and(propsText($page))->not->toContain('DipCatch cannot read this shop');
 });
 
 test('a comparison link pointed at a shop becomes a tracked shop again', function (): void {

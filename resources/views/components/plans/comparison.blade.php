@@ -1,8 +1,8 @@
 {{--
     Free and Pro side by side, row by row, with what Pro adds on each row.
-    The numbers come from the plans, so no page can drift from them. The
-    page decides where each button goes: the pricing page sends a visitor
-    to sign up, the app posts an account straight to checkout.
+    The rows come from App\Billing\PlanComparison, which the app's own plan
+    pages read too. The page decides where each button goes: the pricing page
+    sends a visitor to sign up.
 --}}
 @props([
     /** @var array{href: string, label: string}|null */
@@ -19,41 +19,10 @@
 ])
 
 @php
-    $free = \App\Billing\Entitlements::of(\App\Billing\Plan::Free);
-    $pro = \App\Billing\Entitlements::of(\App\Billing\Plan::Pro);
     $price = \App\Billing\ProPrice::label();
     $trialDays = \App\Billing\ProPrice::trialDays();
     $onSale = \App\Billing\BillingGate::isOpen();
-    // Numbers come from the plans, never typed, so the page
-    // cannot drift from what each plan gives.
     $symbol = \App\Support\MoneyFormatter::symbol(\App\Billing\ProPrice::currency());
-    $proHistory = __(':days days', ['days' => $pro->historyKeptDays()]);
-    // [label, what it means, Free, Pro]: true is a tick, false a dash.
-    $sections = [
-        __('Tracking') => [
-            [__('Products'), __('Everything you buy again and again.'), (string) $free->maxProducts(), (string) $pro->maxProducts()],
-            [__('Shops per product'), __('The best buy is only as good as the shops you compare.'), (string) $free->maxShopsPerProduct(), __('Unlimited')],
-            [__('Price checks'), __('How soon a new price reaches you.'), __('Every :hours h', ['hours' => $free->recheckIntervalHours()]), __('Every :hours h', ['hours' => $pro->recheckIntervalHours()])],
-            [__('Price per kilo, litre or piece'), __('Packs of different sizes compared fairly.'), true, true],
-        ],
-        __('Alerts') => [
-            [__('Price drop alerts'), __('Email, in-app and browser push.'), true, true],
-            [__('Alerts per hour'), __('For the days everything is on offer.'), (string) $free->notificationsHourlyLimit(), (string) $pro->notificationsHourlyLimit()],
-            [__('Target price per kilo'), __('Any shop, any pack, at the price you set.'), true, true],
-        ],
-        __('History') => [
-            [__('Price history'), __('Tells a real low from the usual offer.'), __(':days days', ['days' => $free->historyKeptDays()]), $proHistory],
-            [__('Price changes list'), __('Every change of the lowest price, and what DipCatch did about it.'), false, true],
-            [__('Public links'), __('Share a product page with its prices and shops.'), false, true],
-        ],
-        __('AI help, off until you switch it on') => [
-            [__('More shops found'), __('A web search, by name and by barcode, for other shops that sell it. AI checks each one first.'), false, true],
-            [__('Same-product check'), __('A warning when a new shop sells another flavour or pack.'), false, true],
-            [__('Pack-size check'), __('A shop that hides its pack size is checked, so the price per kilo stays right.'), false, true],
-            [__('Alert price from past offers'), __('A suggested alert price, from how deep this product usually goes on sale.'), false, true],
-            [__('Automatic categories'), __('New products filed for you.'), false, true],
-        ],
-    ];
     $tick = '<svg viewBox="0 0 16 16" class="size-5 fill-savings-strong" aria-hidden="true"><path fill-rule="evenodd" d="M12.416 3.376a.75.75 0 0 1 .208 1.04l-5 7.5a.75.75 0 0 1-1.154.114l-3-3a.75.75 0 0 1 1.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 0 1 1.04-.207Z" clip-rule="evenodd" /></svg>';
     $dash = '<svg viewBox="0 0 16 16" class="size-5 fill-zinc-300 dark:fill-zinc-600" aria-hidden="true"><path d="M3.75 7.25a.75.75 0 0 0 0 1.5h8.5a.75.75 0 0 0 0-1.5h-8.5Z" /></svg>';
     $cell = fn (string|bool $value, bool $strong): string => match (true) {
@@ -61,21 +30,6 @@
         $value === false => $dash . '<span class="sr-only">' . e(__('Not included')) . '</span>',
         default => '<span class="tabular-nums ' . ($strong ? 'font-semibold text-ink' : 'font-medium text-zinc-700 dark:text-zinc-300') . '">' . e($value) . '</span>',
     };
-    // What Pro adds on a row, keyed by the row's label.
-    $gains = [
-        __('Products') => __(':times× more', ['times' => (int) floor($pro->maxProducts() / max(1, $free->maxProducts()))]),
-        __('Shops per product') => __('No limit'),
-        __('Price checks') => __(':times× as often', ['times' => (int) round($free->recheckIntervalHours() / max(1, $pro->recheckIntervalHours()))]),
-        __('Alerts per hour') => __(':times× more', ['times' => (int) floor($pro->notificationsHourlyLimit() / max(1, $free->notificationsHourlyLimit()))]),
-        __('Price history') => __(':times× longer', ['times' => (int) floor($pro->historyKeptDays() / max(1, $free->historyKeptDays()))]),
-        __('Automatic categories') => __('Pro only'),
-        __('Same-product check') => __('Pro only'),
-        __('More shops found') => __('Pro only'),
-        __('Pack-size check') => __('Pro only'),
-        __('Alert price from past offers') => __('Pro only'),
-        __('Price changes list') => __('Pro only'),
-        __('Public links') => __('Pro only'),
-    ];
     $freeButton = 'inline-flex w-full items-center justify-center rounded-full bg-paper px-2 py-2 text-sm whitespace-nowrap sm:px-3 font-medium text-ink ring-1 ring-line hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
     $proButton = 'inline-flex w-full items-center justify-center rounded-full bg-ink px-2 py-2 text-sm whitespace-nowrap sm:px-3 font-medium text-paper hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
 @endphp
@@ -123,26 +77,26 @@
                 </th>
             </tr>
         </thead>
-        @foreach ($sections as $section => $rows)
+        @foreach (\App\Billing\PlanComparison::sections() as $section)
             <tbody>
                 <tr>
-                    <th scope="colgroup" class="pt-8 pb-3 text-sm font-medium whitespace-nowrap text-brand">{{ $section }}</th>
+                    <th scope="colgroup" class="pt-8 pb-3 text-sm font-medium whitespace-nowrap text-brand">{{ $section['title'] }}</th>
                     <td></td>
                     <td class="bg-soft-yellow/60 dark:bg-zinc-900"></td>
                 </tr>
-                @foreach ($rows as [$label, $hint, $freeValue, $proValue])
+                @foreach ($section['rows'] as $row)
                     <tr>
                         <th scope="row" class="border-b border-ink/5 py-4 pr-4 text-base font-normal dark:border-white/10">
-                            <span class="font-medium text-ink">{{ $label }}</span>
-                            <span class="mt-0.5 block text-sm text-zinc-500 max-sm:hidden dark:text-zinc-400">{{ $hint }}</span>
+                            <span class="font-medium text-ink">{{ $row['label'] }}</span>
+                            <span class="mt-0.5 block text-sm text-zinc-500 max-sm:hidden dark:text-zinc-400">{{ $row['hint'] }}</span>
                         </th>
-                        <td class="border-b border-ink/5 px-3 py-4 text-base sm:px-6 sm:text-lg dark:border-white/10">{!! $cell($freeValue, false) !!}</td>
+                        <td class="border-b border-ink/5 px-3 py-4 text-base sm:px-6 sm:text-lg dark:border-white/10">{!! $cell($row['free'], false) !!}</td>
                         <td class="border-b border-ink/5 bg-soft-yellow/60 px-3 dark:bg-zinc-900 py-4 text-base sm:px-6 sm:text-lg dark:border-white/10">
                             <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                {!! $cell($proValue, true) !!}
-                                @isset($gains[$label])
-                                    <span class="rounded-full bg-savings/15 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-savings-strong">{{ $gains[$label] }}</span>
-                                @endisset
+                                {!! $cell($row['pro'], true) !!}
+                                @if ($row['gain'] !== null)
+                                    <span class="rounded-full bg-savings/15 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-savings-strong">{{ $row['gain'] }}</span>
+                                @endif
                             </span>
                         </td>
                     </tr>

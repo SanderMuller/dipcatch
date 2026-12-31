@@ -10,8 +10,8 @@ use App\PriceAdapters\VariantCandidate;
 /**
  * Result of `ProbeShopUrl`. Mutually exclusive states: success, duplicate,
  * ambiguous (variant chooser needed), or failed (with a typed code).
- * Failures and ambiguity are non-throwing so the Livewire layer can render
- * the appropriate UI inline.
+ * Failures and ambiguity are non-throwing so the page can show the
+ * right message in the form.
  */
 final readonly class ProbeOutcome
 {

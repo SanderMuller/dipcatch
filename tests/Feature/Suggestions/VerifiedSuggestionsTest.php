@@ -2,7 +2,6 @@
 
 use App\Actions\Suggestions\SuggestionVerdicts;
 use App\Actions\Suggestions\SuggestShops;
-use App\Livewire\Suggestions\ShopSuggestions;
 use App\Models\CheckjebonPrice;
 use App\Models\Product;
 use App\Models\Shop;
@@ -15,7 +14,6 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
-use Livewire\Livewire;
 
 beforeEach(function (): void {
     config()->set('services.typesafe.key', 'test-key');
@@ -167,11 +165,9 @@ test('the suggestions panel marks a row Jev confirmed', function (): void {
     $product = checkedBeemsterProduct();
     Cache::put("shop-suggestions:verify:{$product->id}", true, 600);
     verdict($product, $ah, 0.95);
-    $this->actingAs($product->user()->sole());
 
-    Livewire::test(ShopSuggestions::class, ['product' => $product, 'expanded' => true])
-        ->assertSeeHtml('data-test="suggestion-checked"')
-        ->assertSee('same product, checked by AI');
+    expect(shopSuggestions($product)['catalogue'])->toHaveCount(1)
+        ->and(shopSuggestions($product)['catalogue'][0])->toMatchArray(['chain' => 'ah', 'checked' => true]);
 });
 
 test('a small batch checks each chain\'s best row before any runner-up', function (): void {

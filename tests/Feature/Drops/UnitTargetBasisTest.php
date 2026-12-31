@@ -1,8 +1,6 @@
 <?php declare(strict_types=1);
 
 use App\Actions\Drops\DetectUnitPriceTarget;
-use App\Livewire\Products\AddProductWizard;
-use App\Livewire\Products\EditProduct;
 use App\Mcp\Servers\DipCatchServer;
 use App\Mcp\Support\ProductPresenter;
 use App\Mcp\Tools\SetThresholdTool;
@@ -12,8 +10,8 @@ use App\Models\TargetPriceEvent;
 use App\Models\User;
 use App\Notifications\UnitPriceTargetNotification;
 use Illuminate\Support\Facades\Notification;
-
-use function Pest\Livewire\livewire;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * A product whose two shops both sell by weight: 200 g at €1.69 and 370 g at
@@ -46,6 +44,12 @@ function countInPieces(Product $product): Product
     $product->shops()->update(['pack_quantity' => '20.00', 'pack_unit' => 'piece']);
 
     return $product->refresh();
+}
+
+/** @return TestResponse<Response> */
+function openTargetForm(Product $product): TestResponse
+{
+    return test()->get(route('app.products.edit', $product))->assertOk();
 }
 
 beforeEach(function (): void {
@@ -171,15 +175,14 @@ it('leaves the target and its unit alone when the form is saved with the field u
     $product->recomputeCheapestShop();
     $this->actingAs($product->user()->firstOrFail());
 
-    $component = livewire(EditProduct::class, ['product' => $product])
-        ->assertSet('unitPriceTarget', '5.5')
-        ->set('title', 'Renamed');
+    $form = openTargetForm($product);
+    expect($form->inertiaProps('alert.target'))->toBe('5.5');
 
     // Moved underneath the form: a save that never touched the target must
     // not write it back over this.
     Product::query()->whereKey($product->id)->update(['unit_price_target_unit' => 'piece']);
 
-    $component->call('save')->assertHasNoErrors();
+    saveProductForm($product, ['title' => 'Renamed'], $form)->assertSessionHasNoErrors();
 
     expect($product->refresh())
         ->title->toBe('Renamed')
@@ -192,10 +195,7 @@ it('stores a changed target in the unit the form showed', function (): void {
     $product->recomputeCheapestShop();
     $this->actingAs($product->user()->firstOrFail());
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('unitPriceTarget', '5.00')
-        ->call('save')
-        ->assertHasNoErrors();
+    saveProductForm($product, ['unit_price_target' => '5.00'])->assertSessionHasNoErrors();
 
     expect($product->refresh())
         ->unit_price_target->toBe('5.0000')
@@ -203,24 +203,21 @@ it('stores a changed target in the unit the form showed', function (): void {
         ->unit_price_target_effective->toBe('5.0000');
 });
 
-it('reloads the target field when the product moves to another unit while the form is open', function (): void {
+it('empties the target field once the product moves to another unit', function (): void {
     $product = weighedProduct(['unit_price_target' => '5.50', 'unit_price_target_unit' => 'g']);
     $product->recomputeCheapestShop();
     $this->actingAs($product->user()->firstOrFail());
 
-    $component = livewire(EditProduct::class, ['product' => $product])
-        ->assertSet('unitPriceTargetUnit', 'g')
-        ->set('unitPriceTarget', '4.00');
+    expect(openTargetForm($product)->inertiaProps('alert.unit'))->toBe('g');
 
     countInPieces($product)->recomputeCheapestShop();
 
-    // The next render finds the product per piece, where the target does not
-    // convert: the field reloads empty in the new unit rather than storing
-    // 4.00 per kilo as 4.00 per piece.
-    $component->call('$refresh')
-        ->assertSet('unitPriceTargetUnit', 'piece')
-        ->assertSet('unitPriceTarget', null)
-        ->assertSee('Your target of', escape: false);
+    // The next visit finds the product per piece, where the target does not
+    // convert: the field is empty in the new unit.
+    $form = openTargetForm($product);
+    expect($form->inertiaProps('alert.unit'))->toBe('piece')
+        ->and($form->inertiaProps('alert.target'))->toBeNull()
+        ->and($form->inertiaProps('alert.suspended.notice'))->toContain('Your target of');
 });
 
 it('removes a suspended target', function (): void {
@@ -228,14 +225,8 @@ it('removes a suspended target', function (): void {
     countInPieces($product)->recomputeCheapestShop();
     $this->actingAs($product->user()->firstOrFail());
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSee('Remove target')
-        ->call('removeUnitTarget')
-        // The notice stays, so focus stays on its button, and says what saving does.
-        ->assertSee('will be removed when you save')
-        ->assertSee('Keep target')
-        ->call('save')
-        ->assertHasNoErrors();
+    expect(openTargetForm($product)->inertiaProps('alert.suspended.removal'))->toContain('will be removed when you save');
+    saveProductForm($product, ['remove_target' => true])->assertSessionHasNoErrors();
 
     expect($product->refresh())
         ->unit_price_target->toBeNull()
@@ -248,10 +239,7 @@ it('recomputes when the currency changes, since it decides which shops compare',
     expect($product->best_value_shop_id)->not->toBeNull();
     $this->actingAs($product->user()->firstOrFail());
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('currency', 'SEK')
-        ->call('save')
-        ->assertHasNoErrors();
+    saveProductForm($product, ['currency' => 'SEK'])->assertSessionHasNoErrors();
 
     // No shop compares in SEK, so the per-kilo target has nothing to be read against.
     expect($product->refresh()->best_value_shop_id)->toBeNull()
@@ -285,17 +273,12 @@ it('names a suspended target to an MCP client', function (): void {
         ->comparison_unit->toBe('piece');
 });
 
-it('keeps a suspended target the owner first chose to remove and then kept', function (): void {
+it('keeps a suspended target the owner did not remove', function (): void {
     $product = weighedProduct(['unit_price_target' => '5.50', 'unit_price_target_unit' => 'g']);
     countInPieces($product)->recomputeCheapestShop();
     $this->actingAs($product->user()->firstOrFail());
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->call('removeUnitTarget')
-        ->call('keepUnitTarget')
-        ->assertSee('Remove target')
-        ->call('save')
-        ->assertHasNoErrors();
+    saveProductForm($product)->assertSessionHasNoErrors();
 
     expect($product->refresh()->unit_price_target)->toBe('5.5000');
 });
@@ -305,11 +288,11 @@ it('stores a changed target in the unit the form showed, even when a check moved
     $product->recomputeCheapestShop();
     $this->actingAs($product->user()->firstOrFail());
 
-    $component = livewire(EditProduct::class, ['product' => $product])->set('unitPriceTarget', '5.00');
+    $form = openTargetForm($product);
 
     countInPieces($product)->recomputeCheapestShop();
 
-    $component->call('save')->assertHasNoErrors();
+    saveProductForm($product, ['unit_price_target' => '5.00'], $form)->assertSessionHasNoErrors();
 
     expect($product->refresh())
         ->unit_price_target->toBe('5.0000')
@@ -317,17 +300,31 @@ it('stores a changed target in the unit the form showed, even when a check moved
         ->and($product->isUnitTargetSuspended())->toBeTrue();
 });
 
-it('reloads the wizard\'s target field when shops added in it move the product to another unit', function (): void {
+it('empties the wizard\'s target field when shops added in it move the product to another unit', function (): void {
     $product = weighedProduct(['unit_price_target' => '5.50', 'unit_price_target_unit' => 'g']);
     $product->recomputeCheapestShop();
     $this->actingAs($product->user()->firstOrFail());
 
-    $component = livewire(AddProductWizard::class, ['productId' => (string) $product->id, 'step' => 3])
-        ->assertSet('unitPriceTargetUnit', 'g');
+    expect(wizardStep($product, 3)->inertiaProps('alert.unit'))->toBe('g');
 
     countInPieces($product)->recomputeCheapestShop();
 
-    $component->call('$refresh')
-        ->assertSet('unitPriceTargetUnit', 'piece')
-        ->assertSet('unitPriceTarget', null);
+    $page = wizardStep($product, 3);
+    expect($page->inertiaProps('alert.unit'))->toBe('piece')
+        ->and($page->inertiaProps('alert.target'))->toBeNull();
 });
+
+it('refuses a form that was not loaded for this product by this account', function (Closure $state): void {
+    $product = weighedProduct();
+    $product->recomputeCheapestShop();
+    $user = $product->user()->firstOrFail();
+    $sibling = Product::factory()->for($user)->create();
+    $this->actingAs($user);
+
+    saveProductForm($product, ['unit_price_target' => '5.00', 'alert_state' => $state($sibling)])->assertSessionHasErrors('alert_state');
+
+    expect($product->refresh()->unit_price_target)->toBeNull();
+})->with([
+    'made up' => [fn (Product $sibling): string => json_encode(['unit' => 'piece'], JSON_THROW_ON_ERROR)],
+    'of another product' => [fn (Product $sibling): mixed => openTargetForm($sibling)->inertiaProps('alert.state')],
+]);

@@ -1,10 +1,8 @@
 <?php declare(strict_types=1);
 
 use App\Actions\Fortify\PasswordGuesses;
-use App\Livewire\Settings\Security;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
-use Livewire\Livewire;
 
 /*
  * A stolen session reaches every form that asks for the account's own
@@ -71,14 +69,20 @@ test('wrong guesses on the confirm page also lock the settings forms', function 
 
     guessWrongOnConfirmPage(PasswordGuesses::WRONG_GUESSES);
 
-    Livewire::test(Security::class)
-        ->set('current_password', 'password')
-        ->set('password', 'new-password-123')
-        ->set('password_confirmation', 'new-password-123')
-        ->call('updatePassword')
-        ->assertHasErrors(['current_password' => PasswordGuesses::lockedMessage(PasswordGuesses::DECAY_SECONDS)]);
+    $locked = PasswordGuesses::lockedMessage(PasswordGuesses::DECAY_SECONDS);
 
-    expect(Hash::check('password', $user->fresh()->password ?? ''))->toBeTrue();
+    $this->put(route('security.password'), [
+        'current_password' => 'password',
+        'password' => 'new-password-123',
+        'password_confirmation' => 'new-password-123',
+    ])->assertSessionHasErrors(['current_password' => $locked]);
+    $this->patch(route('profile.update'), ['name' => $user->name, 'email' => 'nieuw@example.test', 'current_password' => 'password'])
+        ->assertSessionHasErrors(['current_password' => $locked]);
+    $this->post(route('security.sign-out-everywhere'), ['password' => 'password'])->assertSessionHasErrors(['password' => $locked]);
+    $this->delete(route('profile.destroy'), ['password' => 'password'])->assertSessionHasErrors(['password' => $locked]);
+
+    expect(Hash::check('password', $user->fresh()->password ?? ''))->toBeTrue()
+        ->and($user->fresh()?->email)->toBe($user->email);
 });
 
 test('one account\'s wrong guesses do not lock another account', function (): void {

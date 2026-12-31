@@ -1,14 +1,13 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Notifications\Bell;
+use App\Http\Web\ShellPresenter;
 use App\Models\Product;
 use App\Models\User;
 use App\Notifications\PriceDropNotification;
 use App\Notifications\TargetPriceNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 /**
  * Writes a notification row in this app's shape — no `format` key, which is
@@ -41,17 +40,32 @@ function storeNotification(User $user, array $data = [], ?string $readAt = null,
     return $id;
 }
 
+/**
+ * @return array<string, mixed>
+ */
+function firstAlertOf(User $user): array
+{
+    return ShellPresenter::bell($user)['items'][0] ?? [];
+}
+
+it('is on every page of the app', function (): void {
+    $user = User::factory()->create();
+    storeNotification($user);
+
+    $this->actingAs($user)
+        ->get(route('app.changelog'))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('bell.unreadCount', 1)
+            ->where('bell.items.0.title', 'Coffee beans 1 kg'));
+});
+
 it('shows a notification that Filaments own bell would have hidden', function (): void {
     $user = User::factory()->create();
     storeNotification($user);
 
-    $this->actingAs($user);
-
     // The row carries no `data->format`, which is the filter Filament's bell
-    // applies. Rendering it is the whole point of this component.
-    livewire(Bell::class)
-        ->assertSee('Coffee beans 1 kg')
-        ->assertSee('Jumbo');
+    // applies. Showing it is the whole point of this bell.
+    expect(firstAlertOf($user))->toMatchArray(['title' => 'Coffee beans 1 kg', 'host' => 'Jumbo']);
 });
 
 it('discloses bundle terms in notification rows', function (): void {
@@ -63,12 +77,9 @@ it('discloses bundle terms in notification rows', function (): void {
         'bundle_total_price' => '4.00',
     ]);
 
-    $this->actingAs($user);
-
-    livewire(Bell::class)
-        ->assertSee('2 for €4.00')
-        ->assertSee('or €2.85 each')
-        ->assertSee('title="Regular price"', escape: false);
+    expect(firstAlertOf($user))
+        ->toMatchArray(['regularPrice' => '€2.85'])
+        ->and(firstAlertOf($user)['bundleLabel'])->toContain('2 for €4.00', 'or €2.85 each');
 });
 
 it('leaves out a bundle line whose row carries no single item price', function (): void {
@@ -79,13 +90,9 @@ it('leaves out a bundle line whose row carries no single item price', function (
         'bundle_total_price' => '4.00',
     ]);
 
-    $this->actingAs($user);
-
     // Without the single-item price there is nothing to compare against, so
     // the row cannot state that the bundle is the cheaper way to buy.
-    livewire(Bell::class)
-        ->assertSee('Coffee beans 1 kg')
-        ->assertDontSee('2 for €4.00');
+    expect(firstAlertOf($user))->toMatchArray(['title' => 'Coffee beans 1 kg', 'bundleLabel' => null, 'regularPrice' => null]);
 });
 
 it('leaves out a bundle line that costs more per item than the shelf price', function (): void {
@@ -97,11 +104,7 @@ it('leaves out a bundle line that costs more per item than the shelf price', fun
         'bundle_total_price' => '6.00',
     ]);
 
-    $this->actingAs($user);
-
-    livewire(Bell::class)
-        ->assertSee('Coffee beans 1 kg')
-        ->assertDontSee('2 for €6.00');
+    expect(firstAlertOf($user))->toMatchArray(['title' => 'Coffee beans 1 kg', 'bundleLabel' => null, 'regularPrice' => null]);
 });
 
 it('counts only unread notifications', function (): void {
@@ -110,33 +113,39 @@ it('counts only unread notifications', function (): void {
     storeNotification($user);
     storeNotification($user, readAt: now()->toDateTimeString());
 
-    $this->actingAs($user);
-
-    livewire(Bell::class)->assertSee('2');
+    expect(ShellPresenter::bell($user))->unreadCount->toBe(2)->items->toHaveCount(3);
 });
 
 it('clears the badge when everything is marked read', function (): void {
     $user = User::factory()->create();
     storeNotification($user);
 
-    $this->actingAs($user);
+    $this->actingAs($user)->from(route('app.changelog'))->post(route('app.alerts.read-all'))->assertRedirect(route('app.changelog'));
 
-    livewire(Bell::class)
-        ->call('markAllAsRead')
-        ->assertDontSee('Mark all read');
-
-    expect($user->fresh()?->unreadNotifications()->count())->toBe(0);
+    expect(ShellPresenter::bell($user)['unreadCount'])->toBe(0);
 });
 
 it('marks a single notification read', function (): void {
     $user = User::factory()->create();
     $id = storeNotification($user);
 
-    $this->actingAs($user);
+    storeNotification($user);
 
-    livewire(Bell::class)->call('markAsRead', $id);
+    $this->actingAs($user)->post(route('app.alerts.read', $id))->assertNoContent();
 
-    expect($user->fresh()?->unreadNotifications()->count())->toBe(0);
+    expect($user->unreadNotifications()->count())->toBe(1)
+        ->and($user->readNotifications()->sole()->id)->toBe($id);
+});
+
+it('marks no notification of another user read', function (): void {
+    $theirs = User::factory()->create();
+    $id = storeNotification($theirs);
+
+    $this->actingAs(User::factory()->create());
+    $this->post(route('app.alerts.read', $id))->assertNoContent();
+    $this->post(route('app.alerts.read-all'))->assertRedirect();
+
+    expect($theirs->unreadNotifications()->count())->toBe(1);
 });
 
 it('never shows another users notifications', function (): void {
@@ -144,15 +153,7 @@ it('never shows another users notifications', function (): void {
     $theirs = User::factory()->create();
     storeNotification($theirs, ['title' => 'Somebody elses product']);
 
-    $this->actingAs($mine);
-
-    livewire(Bell::class)->assertDontSee('Somebody elses product');
-});
-
-it('renders an empty state', function (): void {
-    $this->actingAs(User::factory()->create());
-
-    livewire(Bell::class)->assertSee('Nothing yet.');
+    expect(ShellPresenter::bell($mine))->toBe(['unreadCount' => 0, 'items' => []]);
 });
 
 it('renders a notification type that carries no link or price', function (): void {
@@ -167,11 +168,7 @@ it('renders a notification type that carries no link or price', function (): voi
         'host' => null,
     ]);
 
-    $this->actingAs($user);
-
-    livewire(Bell::class)
-        ->assertSee('Chargeback lost')
-        ->assertSee('Pro was withdrawn.');
+    expect(firstAlertOf($user))->toMatchArray(['title' => 'Chargeback lost', 'body' => 'Pro was withdrawn.', 'url' => null, 'price' => null]);
 });
 
 it('keeps showing rows written before in-app alerts were switched off', function (): void {
@@ -180,11 +177,9 @@ it('keeps showing rows written before in-app alerts were switched off', function
 
     $user->forceFill(['notify_via_filament' => false])->save();
 
-    $this->actingAs($user);
-
     // Turning the preference off stops new rows arriving; it does not delete
     // the history a user already has.
-    livewire(Bell::class)->assertSee('Coffee beans 1 kg');
+    expect(firstAlertOf($user)['title'])->toBe('Coffee beans 1 kg');
 });
 
 it('leads a per-unit drop with its unit price and names the pack', function (): void {
@@ -200,40 +195,28 @@ it('leads a per-unit drop with its unit price and names the pack', function (): 
         'reference_unit_price' => '12.5826',
     ]);
 
-    $this->actingAs($user);
-
-    livewire(Bell::class)->assertSeeInOrder(['€12.11 /kg', 'Dirk', '€2.75 for 227 g', '↓ 3.7% per kilo · was €12.58 /kg']);
+    expect(firstAlertOf($user))->toMatchArray(['leadsWithUnit' => true, 'unitFigure' => '€12.11 /kg', 'host' => 'Dirk', 'pack' => '€2.75 for 227 g', 'change' => '↓ 3.7% per kilo · was €12.58 /kg']);
 });
 
 it('renders a drop written before the pack size was stored from the unit figures it has', function (): void {
     $user = User::factory()->create();
     storeNotification($user, ['new_price' => '2.75', 'new_unit_price' => '12.1145', 'comparison_unit' => 'g']);
 
-    $this->actingAs($user);
-
-    livewire(Bell::class)
-        ->assertSeeInOrder(['€12.11 /kg', '€2.75'])
-        ->assertDontSee('€2.75 for');
+    expect(firstAlertOf($user))->toMatchArray(['leadsWithUnit' => true, 'unitFigure' => '€12.11 /kg', 'pack' => '€2.75']);
 });
 
 it('renders a row with no unit figures as the pack price it stored', function (): void {
     $user = User::factory()->create();
     storeNotification($user);
 
-    $this->actingAs($user);
-
-    livewire(Bell::class)
-        ->assertSeeInOrder(['€12.49', 'Jumbo'])
-        ->assertDontSeeHtml('data-test="bell-unit-figure"');
+    expect(firstAlertOf($user))->toMatchArray(['leadsWithUnit' => false, 'unitFigure' => null, 'pack' => '€12.49', 'host' => 'Jumbo']);
 });
 
 it('renders a unit-target row from the label it stored before the unit code', function (): void {
     $user = User::factory()->create();
     storeNotification($user, ['unit_price' => '0.4500', 'unit_price_label' => '/stuk', 'new_price' => '1.80']);
 
-    $this->actingAs($user);
-
-    livewire(Bell::class)->assertSeeInOrder(['€0.4500 /stuk', 'Jumbo', '€1.80']);
+    expect(firstAlertOf($user))->toMatchArray(['leadsWithUnit' => true, 'unitFigure' => '€0.4500 /stuk', 'host' => 'Jumbo', 'pack' => '€1.80']);
 });
 
 it('renders a row per item when the alert kept the size of one item', function (): void {
@@ -247,12 +230,8 @@ it('renders a row per item when the alert kept the size of one item', function (
         'item_size' => 350,
     ]);
 
-    $this->actingAs($user);
-
-    livewire(Bell::class)
-        ->assertSee('€5.75 each')
-        ->assertSee('per item · was €6.30 each')
-        ->assertDontSee('€16.4214');
+    expect(firstAlertOf($user)['unitFigure'])->toBe('€5.75 each')
+        ->and(firstAlertOf($user)['change'])->toContain('per item · was €6.30 each');
 });
 
 it('leads a target-price row with the pack price and names the better buy', function (): void {
@@ -269,11 +248,14 @@ it('leads a target-price row with the pack price and names the better buy', func
         'better_value_unit_price' => '5.3784',
     ], type: TargetPriceNotification::class);
 
-    $this->actingAs($user);
-
-    livewire(Bell::class)
-        ->assertDontSeeHtml('data-test="bell-unit-figure"')
-        ->assertSeeInOrder(['€1.69 for 200 g', 'Albert Heijn', '€8.45 /kg', 'Your target: €1.75', 'Better value: €5.38 /kg at Lidl']);
+    expect(firstAlertOf($user))->toMatchArray([
+        'leadsWithUnit' => false,
+        'pack' => '€1.69 for 200 g',
+        'host' => 'Albert Heijn',
+        'unitFigure' => '€8.45 /kg',
+        'target' => 'Your target: €1.75',
+        'betterValue' => 'Better value: €5.38 /kg at Lidl',
+    ]);
 });
 
 it('names the unit in the reader\'s language from the stored code', function (): void {
@@ -281,9 +263,8 @@ it('names the unit in the reader\'s language from the stored code', function ():
     storeNotification($user, ['new_price' => '21.99', 'new_unit_price' => '0.0275', 'comparison_unit' => 'piece']);
 
     app()->setLocale('nl');
-    $this->actingAs($user);
 
-    livewire(Bell::class)->assertSee('€0.0275 /stuk');
+    expect(ShellPresenter::bell($user)['items'][0]['unitFigure'])->toBe('€0.0275 /stuk');
 });
 
 it('shows the product picture beside an alert, and only for this account\'s products', function (): void {
@@ -294,16 +275,9 @@ it('shows the product picture beside an alert, and only for this account\'s prod
     storeNotification($user, ['product_id' => $theirs->id, 'title' => 'Not mine']);
     storeNotification($user, ['product_id' => 'not-a-uuid', 'title' => 'Broken id']);
 
-    $this->actingAs($user);
-
-    livewire(Bell::class)
-        ->assertSeeHtml('https://example.test/mine.png')
-        ->assertDontSeeHtml('https://example.test/theirs.png')
-        ->assertSee('Broken id');
-});
-
-it('checks for new notifications once a minute, as the shopping-list menu does', function (): void {
-    $this->actingAs(User::factory()->create());
-
-    livewire(Bell::class)->assertSeeHtml('wire:poll.60s');
+    expect(collect(ShellPresenter::bell($user)['items'])->pluck('image', 'title')->all())->toEqual([
+        'Coffee beans 1 kg' => 'https://example.test/mine.png',
+        'Not mine' => null,
+        'Broken id' => null,
+    ]);
 });

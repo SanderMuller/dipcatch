@@ -3,6 +3,7 @@
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
+use Illuminate\Support\Arr;
 
 /**
  * @param  array<string, mixed>  $attributes
@@ -20,6 +21,12 @@ function seedShopWith(array $attributes): array
     return [$user, $product->refresh()];
 }
 
+/** The deal in the only shop row of the product's page. */
+function dealOnPage(Product $product, ?string $key = null): mixed
+{
+    return Arr::get(shopRowOn(openProductPage($product), $product->shops()->firstOrFail()->host), $key === null ? 'deal' : 'deal.' . $key);
+}
+
 test('a running promotion says until when', function (): void {
     [$user, $product] = seedShopWith([
         'promotion_starts_at' => now()->subDays(2),
@@ -28,19 +35,19 @@ test('a running promotion says until when', function (): void {
     ]);
     $this->actingAs($user);
 
-    mountShopsRelationManager($product)
-        ->assertSeeText('Shop page:')
-        ->assertSeeText('VOOR 1.69')
-        ->assertSeeText('until ' . now()->addDays(4)->setTimezone('Europe/Amsterdam')->format('j M'));
+    expect(dealOnPage($product, 'source'))->toBe([
+        'quote' => 'VOOR 1.69',
+        'deadline' => 'until ' . now()->addDays(4)->setTimezone('Europe/Amsterdam')->format('j M'),
+    ]);
 });
 
 test('a promotion with no label of its own shows its offer period', function (): void {
     [$user, $product] = seedShopWith(['promotion_ends_at' => now()->addDays(3)]);
     $this->actingAs($user);
 
-    mountShopsRelationManager($product)
-        ->assertSeeText('Offer period:')
-        ->assertSeeText('until');
+    // No quote to print, so the page heads it "Offer period:".
+    expect(dealOnPage($product, 'source.quote'))->toBeNull()
+        ->and(dealOnPage($product, 'source.deadline'))->toStartWith('until');
 });
 
 test('a promotion that has not started says what it gives, where and when, never ended', function (): void {
@@ -55,23 +62,29 @@ test('a promotion that has not started says what it gives, where and when, never
     ]);
     $this->actingAs($user);
 
-    mountShopsRelationManager($product)
-        ->assertSeeText('Upcoming deal')
-        ->assertSeeText('2 for €4.00')
-        ->assertSeeText('Until then: €2.69 each')
-        ->assertDontSeeHtml('<del')
-        ->assertSeeText('at ' . $product->shops()->firstOrFail()->host)
-        ->assertSeeText(now()->addDays(3)->setTimezone('Europe/Amsterdam')->format('j M') . ' – ' . now()->addDays(9)->setTimezone('Europe/Amsterdam')->format('j M'))
-        ->assertDontSeeText('ended');
+    $page = openProductPage($product);
+
+    expect(dealOnPage($product, 'upcoming'))->toMatchArray([
+        'terms' => '2 for €4.00',
+        'untilThen' => 'Until then: €2.69 each',
+        'at' => 'at ' . $product->shops()->firstOrFail()->host,
+        'period' => now()->addDays(3)->setTimezone('Europe/Amsterdam')->format('j M') . ' – ' . now()->addDays(9)->setTimezone('Europe/Amsterdam')->format('j M'),
+    ])
+        ->and(dealOnPage($product, 'bundle'))->toBeNull()
+        // No regular price, so nothing is struck through.
+        ->and($page->inertiaProps('shops.rows.0.price.regular'))->toBeNull()
+        ->and($page->inertiaProps('product.headline.price.regular'))->toBeNull()
+        ->and(propsText($page))->not->toContain('ended');
 });
 
 test('a promotion that has passed says so, so the price reads as suspect', function (): void {
     [$user, $product] = seedShopWith(['promotion_ends_at' => now()->subDays(2)]);
     $this->actingAs($user);
 
-    mountShopsRelationManager($product)
-        ->assertSeeText('Offer period:')
-        ->assertSeeText('ended ' . now()->subDays(2)->setTimezone('Europe/Amsterdam')->format('j M'));
+    expect(dealOnPage($product, 'source'))->toBe([
+        'quote' => null,
+        'deadline' => 'ended ' . now()->subDays(2)->setTimezone('Europe/Amsterdam')->format('j M'),
+    ]);
 });
 
 test('a date-only window renders its own day, not the day before', function (): void {
@@ -86,19 +99,15 @@ test('a date-only window renders its own day, not the day before', function (): 
     ]);
     $this->actingAs($user);
 
-    mountShopsRelationManager($product)
-        ->assertSeeText('8 Sep – 13 Sep')
-        ->assertDontSeeText('7 Sep');
+    expect(dealOnPage($product, 'upcoming.period'))->toBe('8 Sep – 13 Sep')
+        ->and(propsText(openProductPage($product)))->not->toContain('7 Sep');
 });
 
 test('a shop with no promotion shows none', function (): void {
     [$user, $product] = seedShopWith([]);
     $this->actingAs($user);
 
-    mountShopsRelationManager($product)
-        ->assertDontSeeText('Offer period:')
-        ->assertDontSeeText('until')
-        ->assertDontSeeText('ended');
+    expect(dealOnPage($product))->toBeNull();
 });
 
 test('a promotion window and a conditional offer are both shown', function (): void {
@@ -110,8 +119,6 @@ test('a promotion window and a conditional offer are both shown', function (): v
     ]);
     $this->actingAs($user);
 
-    mountShopsRelationManager($product)
-        ->assertSeeText('Offer period:')
-        ->assertSeeText('until')
-        ->assertSeeText('Bonus Box 15% korting');
+    expect(dealOnPage($product, 'source.deadline'))->toStartWith('until')
+        ->and(openProductPage($product)->inertiaProps('shops.rows.0.conditional'))->toBe('Bonus Box 15% korting · €1.49');
 });

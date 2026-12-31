@@ -7,16 +7,22 @@
         "build": "vite build",
         "dev": "vite",
         "typecheck": "tsc --noEmit",
-        "lint": "files=$(git diff --name-only HEAD -- 'resources/js/*.js' 'resources/js/*.ts'); [ -z \"$files\" ] || oxlint --type-aware $files",
+        "lint": "files=$(git diff --name-only HEAD -- 'resources/js/*.js' 'resources/js/*.ts' 'resources/js/*.tsx'); [ -z \"$files\" ] || oxlint --type-aware $files",
         "lint-all": "oxlint --type-aware resources/js",
-        "qa": "yarn lint-all && yarn typecheck"
+        "test:js": "vitest run",
+        "qa": "yarn lint-all && yarn typecheck && yarn test:js"
     },
     "dependencies": {
+        "@headlessui/react": "^2",
+        "@heroicons/react": "^2",
+        "@inertiajs/react": "^3",
         "@laravel/passkeys": "^0.4.2",
         "@tailwindcss/vite": "^4.3.5",
-        "chart.js": "^4.6.4",
+        "@vitejs/plugin-react": "^6",
         "concurrently": "^10.1.0",
         "laravel-vite-plugin": "^3.2.2",
+        "react": "^19",
+        "react-dom": "^19",
         "tailwindcss": "^4.3.5",
         "vite": "^8.4.6"
     },
@@ -27,10 +33,17 @@
     },
     "devDependencies": {
         "@stylistic/eslint-plugin": "^6.1.1",
+        "@testing-library/dom": "^10",
+        "@testing-library/react": "^16.3.3",
+        "@testing-library/user-event": "^14",
         "@types/node": "^26.6.12",
+        "@types/react": "^19",
+        "@types/react-dom": "^19",
+        "happy-dom": "^21",
         "oxlint": "^1.100.0",
         "oxlint-tsgolint": "^7.1.2000",
         "playwright": "^1.66.1",
-        "typescript": "^7.1.2"
+        "typescript": "^7.1.2",
+        "vitest": "^5"
     }
 }

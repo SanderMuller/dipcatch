@@ -43,7 +43,7 @@ Most needless complexity is a value carried in the wrong type. Walk this ladder 
 | Signal in the diff | Shape it wants |
 |---|---|
 | A fixed set of string or int values compared with `===` or `in_array`, or a set of related constants | **Backed enum** in `app/Enums`, with the behaviour that switches on it moved onto the enum |
-| A controller or Livewire component that validates inline, or plucks and casts request input by hand | **FormRequest** with `HasFluentRules`, or `HasFluentValidation` on the component |
+| A controller that validates inline, or plucks and casts request input by hand | **FormRequest** with `HasFluentRules` |
 | An array shape passed across two or more boundaries, or a docblock `array{…}` | **Readonly DTO** — `spatie/laravel-data` is installed, and `app/PriceAdapters` already models results this way |
 | Three or more arguments that always travel together | **DTO** or a value object |
 | A primitive with invariants — a currency code, a pack size, a promotion window, a URL | **Value object** (see `Support\Iso4217`, `UnitPriceSize`, `PromotionWindow`, `EntityUrl`) or an Eloquent cast |
@@ -56,7 +56,7 @@ Most needless complexity is a value carried in the wrong type. Walk this ladder 
 
 ## Architectural-placement axis
 
-- **Right layer**: business logic in `app/Actions`, extraction in `app/PriceAdapters`, outbound HTTP in `app/Services/ShopFetcher`, pure helpers in `app/Support`, async work in `app/Jobs`, cross-cutting reactions in listeners, authorization in `app/Policies`. Logic in a Blade view, a Livewire component, or a Filament resource that belongs a layer down is a finding.
+- **Right layer**: business logic in `app/Actions`, extraction in `app/PriceAdapters`, outbound HTTP in `app/Services/ShopFetcher`, pure helpers in `app/Support`, async work in `app/Jobs`, cross-cutting reactions in listeners, authorization in `app/Policies`. Logic in a Blade view, a React component, a presenter, or a Filament resource that belongs a layer down is a finding.
 - **Consistency with the existing architecture**: does it follow how sibling features are built? A divergence is a finding only when *unjustified* — find out why the existing pattern is the way it is before calling either side wrong.
 - **Blast radius honesty**: does the change touch shared contracts (the adapter interface, the MCP tool surface in `app/Mcp`, the Passport OAuth surface, public marketing routes) when a local change would do — or patch locally what is really a shared-contract problem? Confirm with `mcp__richter__impact` rather than guessing.
 

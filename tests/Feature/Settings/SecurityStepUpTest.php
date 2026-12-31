@@ -1,19 +1,16 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Settings\Security;
-use App\Livewire\Settings\TwoFactor\RecoveryCodes;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Features;
-use Livewire\Livewire;
-use Livewire\Mechanisms\HandleRequests\EndpointResolver;
+use Laravel\Passkeys\Passkey;
+use Symfony\Component\HttpFoundation\Response;
 
 /*
- * `password.confirm` guards the settings/security page
- * request only. These tests send the component actions as real Livewire update
- * requests, because `Livewire::test()` skips the route's persistent middleware
- * and would pass whichever way the step-up is enforced.
+ * The security page changes two-factor and passkeys through the routes of
+ * Fortify and the passkeys package. Each asks for the password itself: a
+ * session that did not confirm it lately gets nothing done and sees no secret.
  */
 
 beforeEach(function (): void {
@@ -29,210 +26,112 @@ beforeEach(function (): void {
     ]);
 });
 
-/**
- * With the password just confirmed. Returns the Security component's snapshot.
- */
-function securityPageSnapshot(User $user): string
+function ownerKey(User $owner): Passkey
 {
-    $html = test()->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => Carbon::now()->getTimestamp()])
-        ->get(route('security.edit'))
-        ->assertOk()
-        ->getContent();
-
-    preg_match_all('/wire:snapshot="([^"]+)"/', (string) $html, $matches);
-
-    $snapshot = array_find(
-        array_map(fn (string $raw): string => html_entity_decode($raw, ENT_QUOTES), $matches[1]),
-        fn (string $json): bool => (json_decode($json, associative: true)['memo']['name'] ?? null) === 'settings.security',
-    );
-
-    expect($snapshot)->toBeString();
-
-    return (string) $snapshot;
-}
-
-/**
- * Sends the calls to the Livewire update endpoint as the current session.
- *
- * @param  list<array{method: string, params: list<mixed>}>  $calls
- */
-function callSecurityActions(string $snapshot, array $calls): TestResponse
-{
-    return test()->withHeaders(['X-Livewire' => 'true'])
-        ->postJson(EndpointResolver::updatePath(), [
-            '_token' => csrf_token(),
-            'components' => [
-                ['snapshot' => $snapshot, 'updates' => [], 'calls' => $calls],
-            ],
-        ]);
-}
-
-test('a confirmed session turns off two factor through the update endpoint', function (): void {
-    // The control for the tests below: without it, a request the endpoint
-    // rejected for an unrelated reason would make them pass.
-    $owner = User::factory()->withTwoFactor()->create();
-
-    $snapshot = securityPageSnapshot($owner);
-
-    callSecurityActions($snapshot, [['method' => 'disable', 'params' => []]])->assertOk();
-
-    expect($owner->fresh()?->two_factor_confirmed_at)->toBeNull();
-});
-
-test('another account\'s confirmed snapshot cannot turn off two factor in an unconfirmed session', function (): void {
-    $intruder = User::factory()->create();
-    $owner = User::factory()->withTwoFactor()->create();
-
-    $snapshot = securityPageSnapshot($intruder);
-
-    $this->actingAs($owner);
-    session()->forget('auth.password_confirmed_at');
-
-    callSecurityActions($snapshot, [['method' => 'disable', 'params' => []]]);
-
-    expect($owner->fresh()?->two_factor_confirmed_at)->not->toBeNull()
-        ->and($owner->fresh()?->two_factor_secret)->not->toBeNull();
-});
-
-test('an unconfirmed session cannot read the existing two factor secret', function (): void {
-    $intruder = User::factory()->create();
-    // A distinctive value: the factory's 'secret' would match unrelated text.
-    $secret = 'OWNERSECRETJ55R';
-    $owner = User::factory()->withTwoFactor()->create(['two_factor_secret' => encrypt($secret)]);
-
-    $snapshot = securityPageSnapshot($intruder);
-
-    $this->actingAs($owner);
-    session()->forget('auth.password_confirmed_at');
-
-    $response = callSecurityActions($snapshot, [['method' => 'enable', 'params' => []]]);
-
-    expect((string) $response->getContent())->not->toContain($secret);
-});
-
-test('another account\'s confirmed snapshot cannot delete a passkey in an unconfirmed session', function (): void {
-    $intruder = User::factory()->create();
-    $owner = User::factory()->create();
-    $passkey = $owner->passkeys()->create([
+    return $owner->passkeys()->create([
         'name' => 'Owner key',
         'credential_id' => 'owner-credential',
         'credential' => ['publicKey' => 'placeholder'],
     ]);
+}
 
-    $snapshot = securityPageSnapshot($intruder);
+/** The version of the pages, which an Inertia visit sends along. */
+function pageVersion(): string
+{
+    return (string) resolve(HandleInertiaRequests::class)->version(request());
+}
 
-    $this->actingAs($owner);
-    session()->forget('auth.password_confirmed_at');
+/**
+ * As the page sends it: an Inertia visit, or a script that asks for JSON.
+ *
+ * @return TestResponse<Response>
+ */
+function securityRequest(string $method, string $url, bool $json): TestResponse
+{
+    return $json
+        ? test()->json($method, $url)
+        : test()->call($method, $url, server: ['HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_VERSION' => pageVersion()]);
+}
 
-    callSecurityActions($snapshot, [
-        ['method' => 'confirmDelete', 'params' => [$passkey->id]],
-        ['method' => 'deletePasskey', 'params' => []],
+dataset('step-up routes', [
+    'enable two-factor' => ['POST', 'two-factor.enable'],
+    'confirm two-factor' => ['POST', 'two-factor.confirm'],
+    'disable two-factor' => ['DELETE', 'two-factor.disable'],
+    'QR code' => ['GET', 'two-factor.qr-code'],
+    'setup key' => ['GET', 'two-factor.secret-key'],
+    'recovery codes' => ['GET', 'two-factor.recovery-codes'],
+    'new recovery codes' => ['POST', 'two-factor.regenerate-recovery-codes'],
+    'passkey options' => ['GET', 'passkey.registration-options'],
+    'new passkey' => ['POST', 'passkey.store'],
+    'remove passkey' => ['DELETE', 'passkey.destroy'],
+]);
+
+test('a session that did not confirm the password changes nothing and sees no secret', function (string $method, string $route, ?int $confirmedSecondsAgo): void {
+    // A distinctive value: the factory's 'secret' would match unrelated text.
+    $secret = 'OWNERSECRETJ55R';
+    $owner = User::factory()->withTwoFactor()->create([
+        'two_factor_secret' => encrypt($secret),
+        'two_factor_recovery_codes' => encrypt(json_encode(['owner-recovery-code'])),
     ]);
-
-    $this->assertModelExists($passkey);
-});
-
-test('an open page cannot turn off two factor after the password confirmation expires', function (): void {
-    $owner = User::factory()->withTwoFactor()->create();
-
-    $snapshot = securityPageSnapshot($owner);
-
-    $this->travel(config()->integer('auth.password_timeout') + 60)->seconds();
-
-    callSecurityActions($snapshot, [['method' => 'disable', 'params' => []]]);
-
-    expect($owner->fresh()?->two_factor_confirmed_at)->not->toBeNull();
-});
-
-test('an unconfirmed session is sent to confirm the password', function (string $method): void {
-    $owner = User::factory()->withTwoFactor()->create();
+    $passkey = ownerKey($owner);
+    $before = $owner->fresh()?->only(['two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at']);
+    $url = route($route, $route === 'passkey.destroy' ? $passkey : []);
 
     $this->actingAs($owner);
 
-    Livewire::test(Security::class)
-        ->call($method)
-        ->assertRedirect(route('password.confirm'));
+    if ($confirmedSecondsAgo !== null) {
+        $this->withSession(['auth.password_confirmed_at' => now()->getTimestamp() - $confirmedSecondsAgo]);
+    }
 
-    expect($owner->fresh()?->two_factor_confirmed_at)->not->toBeNull();
-})->with(['enable', 'disable']);
+    $visit = securityRequest($method, $url, json: false)->assertRedirect(route('password.confirm'));
+    $script = securityRequest($method, $url, json: true)->assertStatus(423);
+
+    expect($visit->getContent() . $script->getContent())->not->toContain($secret)->not->toContain('owner-recovery-code')
+        ->and($owner->fresh()?->only(['two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at']))->toEqual($before);
+    $this->assertModelExists($passkey);
+})->with('step-up routes')->with([
+    'never confirmed' => [null],
+    'confirmed too long ago' => [10_801],
+]);
 
 test('an unconfirmed session cannot confirm a pending two factor setup', function (): void {
+    fakeTotpProvider();
     $owner = User::factory()->create([
         'two_factor_secret' => encrypt('PENDINGSECRET'),
         'two_factor_confirmed_at' => null,
     ]);
 
-    $this->actingAs($owner);
-
-    Livewire::test(Security::class)
-        ->set('code', '123456')
-        ->call('confirmTwoFactor')
-        ->assertRedirect(route('password.confirm'));
+    $this->actingAs($owner)->postJson(route('two-factor.confirm'), ['code' => '123456'])->assertStatus(423);
 
     expect($owner->fresh()?->two_factor_confirmed_at)->toBeNull();
 });
 
-test('an unconfirmed session is sent to confirm the password before deleting a passkey', function (): void {
-    $owner = User::factory()->create();
-    $passkey = $owner->passkeys()->create([
-        'name' => 'Owner key',
-        'credential_id' => 'owner-credential',
-        'credential' => ['publicKey' => 'placeholder'],
-    ]);
+// The control for the tests above: with a confirmed password the same requests work.
+test('a confirmed session turns off two factor, deletes a passkey and gets new recovery codes', function (): void {
+    $owner = User::factory()->withTwoFactor()->create();
+    $codes = $owner->two_factor_recovery_codes;
+    $passkey = ownerKey($owner);
 
-    $this->actingAs($owner);
+    $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => now()->getTimestamp()]);
 
-    Livewire::test(Security::class)
-        ->call('confirmDelete', $passkey->id)
-        ->call('deletePasskey')
-        ->assertRedirect(route('password.confirm'));
+    securityRequest('POST', route('two-factor.regenerate-recovery-codes'), json: true)->assertOk();
+    expect($owner->fresh()?->two_factor_recovery_codes)->not->toBe($codes);
 
-    $this->assertModelExists($passkey);
-});
+    // 303, so the browser opens the page again with a GET.
+    $this->from(route('security.edit'));
+    securityRequest('DELETE', route('two-factor.disable'), json: false)->assertStatus(303)->assertRedirect(route('security.edit'));
+    expect($owner->fresh()?->two_factor_confirmed_at)->toBeNull();
 
-test('a confirmed session deletes a passkey through the update endpoint', function (): void {
-    // The control for the passkey test above that goes through the endpoint.
-    $owner = User::factory()->create();
-    $passkey = $owner->passkeys()->create([
-        'name' => 'Owner key',
-        'credential_id' => 'owner-credential',
-        'credential' => ['publicKey' => 'placeholder'],
-    ]);
-
-    $snapshot = securityPageSnapshot($owner);
-
-    callSecurityActions($snapshot, [
-        ['method' => 'confirmDelete', 'params' => [$passkey->id]],
-        ['method' => 'deletePasskey', 'params' => []],
-    ])->assertOk();
-
+    $this->from(route('security.edit'));
+    securityRequest('DELETE', route('passkey.destroy', $passkey), json: false)->assertStatus(303)->assertRedirect(route('security.edit'));
     $this->assertModelMissing($passkey);
 });
 
-test('an unconfirmed session cannot regenerate the recovery codes', function (): void {
-    $owner = User::factory()->withTwoFactor()->create();
-    $codes = $owner->two_factor_recovery_codes;
+test('confirming the password from the security page comes back to it', function (): void {
+    $this->actingAs(User::factory()->create());
 
-    $this->actingAs($owner);
+    $this->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => pageVersion()]);
 
-    Livewire::test(RecoveryCodes::class)
-        ->call('regenerateRecoveryCodes')
-        ->assertRedirect(route('password.confirm'));
-
-    expect($owner->fresh()?->two_factor_recovery_codes)->toBe($codes);
-});
-
-test('a confirmed session regenerates the recovery codes', function (): void {
-    $owner = User::factory()->withTwoFactor()->create();
-    $codes = $owner->two_factor_recovery_codes;
-
-    $this->actingAs($owner)
-        ->withSession(['auth.password_confirmed_at' => Carbon::now()->getTimestamp()]);
-
-    Livewire::test(RecoveryCodes::class)
-        ->call('regenerateRecoveryCodes')
-        ->assertNoRedirect();
-
-    expect($owner->fresh()?->two_factor_recovery_codes)->not->toBe($codes);
+    $this->get(route('security.edit'))->assertRedirect(route('password.confirm'));
+    $this->post(route('password.confirm.store'), ['password' => 'password'])->assertRedirect(route('security.edit'));
 });

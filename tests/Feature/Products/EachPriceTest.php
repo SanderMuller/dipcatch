@@ -4,8 +4,6 @@ use App\Actions\Shops\ShopDraft;
 use App\Charts\PriceHistorySeries;
 use App\Enums\ProductCategory;
 use App\Jobs\CheckShopPrice;
-use App\Livewire\Products\EditProduct;
-use App\Livewire\Products\ProductShow;
 use App\Mcp\Support\ProductPresenter;
 use App\Models\Product;
 use App\Models\Shop;
@@ -23,8 +21,7 @@ use App\Support\ItemPricing;
 use App\Support\PackLine;
 use App\Support\PackSize;
 use Illuminate\Support\Facades\Http;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 /**
  * The Xenos glasses as they were tracked on 2026-10-19: one 350 ml glass, and
@@ -84,9 +81,9 @@ test('the product page shows the price per item beside the pack price', function
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('€5.75 each')
-        ->assertDontSee('€5.99 each');
+    expect(propsText(openProductPage($product)))
+        ->toContain('€5.75 each')
+        ->not->toContain('€5.99 each');
 });
 
 test('no price per item when every shop sells the same count', function (): void {
@@ -135,12 +132,19 @@ test('the product page reads per item for kitchenware', function (): void {
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Sorted by price per item.')
-        ->assertSeeInOrder(['Price per item', '4 × 350 ml', '€5.75 each', '€22.99', '€16.42 /l', '350 ml', '€5.99 each', '€17.11 /l'])
-        ->assertSee('That is 4% more per item than the best value.')
-        ->assertSee('€18.39 each')
-        ->assertSee('€52.55 /l');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.subheading', 'Same product, different pack sizes. Sorted by price per item.')
+        ->where('shops.priceLabel', 'Price per item')
+        ->where('shops.rows.0.packSize', '4 × 350 ml')
+        ->where('shops.rows.0.unitPrice.text', '€5.75 each')
+        ->where('shops.rows.0.pack.price', '€22.99')
+        ->where('shops.rows.0.pack.line.aside', '€16.42 /l')
+        ->where('shops.rows.1.packSize', '350 ml')
+        ->where('shops.rows.1.unitPrice.text', '€5.99 each')
+        ->where('shops.rows.1.pack.line.aside', '€17.11 /l')
+        ->where('product.headline.lowest.costsMore', 'That is 4% more per item than the best value.')
+        ->where('alerts.rule', '€18.39 each')
+        ->where('alerts.note', 'when a price reaches it (€52.55 /l)'));
 
     expect(AlertRules::of($product->refresh())[0])->toMatchArray(['value' => '€18.39 each', 'pack' => '€52.55 /l']);
 });
@@ -176,17 +180,17 @@ test('the chart and the edit form read per item for kitchenware', function (): v
     $product = glassesField($user, ProductCategory::Kitchen);
     $product->recomputeCheapestShop();
 
-    $chart = new PriceHistorySeries($product->refresh(), '90')->fluxChart();
+    $chart = new PriceHistorySeries($product->refresh(), '90')->chart();
 
     expect($chart['unit'])->toBe(ItemPricing::UNIT)
         ->and(round($chart['latest']['unit']['value'] ?? 0.0, 2))->toBe(5.75);
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSee('Any shop, any pack size, at the same price per item.')
-        ->assertSee('Now €5.75 each at xenos.nl.')
-        ->assertSee('4 × 350 ml');
+    $alert = $this->get(route('app.products.edit', $product))->assertOk()->inertiaProps('alert');
+
+    expect($alert)->toMatchArray(['unitWord' => 'item', 'itemSize' => 350.0, 'today' => 'Now €5.75 each at xenos.nl.'])
+        ->and(data_get($alert, 'packs.*.pack'))->toContain('4 × 350 ml');
 });
 
 test('an alert on kitchenware reads per item, as the page did when it fired', function (): void {
@@ -267,5 +271,5 @@ test('the edit form reads per unit when no pack choice converts what is typed', 
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product->refresh()])->assertDontSee('per item');
+    expect($this->get(route('app.products.edit', $product))->assertOk()->inertiaProps('alert'))->toMatchArray(['itemSize' => null, 'unitWord' => 'litre']);
 });

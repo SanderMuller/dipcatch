@@ -2,8 +2,6 @@
 
 use App\Actions\Drops\DetectDrop;
 use App\Actions\Drops\DetectUnitPriceTarget;
-use App\Livewire\Dashboard;
-use App\Livewire\Products\ProductList;
 use App\Mail\DailyDigestMail;
 use App\Models\PriceCheck;
 use App\Models\PriceDropEvent;
@@ -21,8 +19,6 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Support\Stringable;
-
-use function Pest\Livewire\livewire;
 
 /** @param  array<string, mixed>  $message */
 function pushBody(array $message): Stringable
@@ -42,11 +38,9 @@ it('shows the verdict of the headline shop on the product card', function (): vo
 
     $this->actingAs($user);
 
-    livewire(ProductList::class)
-        ->assertSeeHtml('data-test="price-verdict"')
-        ->assertSee('Good price')
-        ->assertSee('Lowest in 90 days')
-        ->assertDontSee('High price');
+    $verdict = listedCard('Coffee')['verdict'];
+
+    expect($verdict)->toMatchArray(['label' => 'Good price', 'lowestIn90Days' => true]);
 });
 
 it('reads the verdict of the shop the headline names when the pack and unit winners differ', function (): void {
@@ -160,9 +154,7 @@ it('shows the verdict on a dashboard card', function (): void {
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertSeeHtml('data-test="price-verdict"')
-        ->assertSee('Good price');
+    expect(dashboardProp('overview.atAlert.0.verdict.label'))->toBe('Good price');
 });
 
 it('says lowest in 90 days on a drop in the digest only when the event stored it', function (bool $lowest): void {

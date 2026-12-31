@@ -18,10 +18,9 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 /**
  * The cheapest-price series a chart plots, and the plan window it is clamped to.
  *
- * Extracted from the Filament widget so it survives that panel's deletion (see
- * specs/flux-user-app-migration.md). The clamp is the reason this is not merely
- * a view concern: `$filter` reaches it from the client, so the menu an account
- * is shown is never the enforcement point — `HistoryWindow::start()` is.
+ * The clamp is the reason this is not merely a view concern: `$filter` reaches
+ * it from the client, so the menu an account is shown is never the enforcement
+ * point — `HistoryWindow::start()` is.
  */
 final readonly class PriceHistorySeries
 {
@@ -47,14 +46,14 @@ final readonly class PriceHistorySeries
     }
 
     /**
-     * Rows a Flux line chart can plot. Null prices stay as gaps; notified
+     * Rows a line chart can plot. Null prices stay as gaps; notified
      * points are omitted when no alert fired on that stamp.
      *
-     * @return array{rows: list<array<string, mixed>>, currency: string, unit: ?string, unitDecimals: int, hasNotified: bool, hasBundles: bool, unitCoverage: float, latest: array{price: ?array{value: float, dropToday: ?int}, unit: ?array{value: float, dropToday: ?int}}}
+     * @return array{rows: list<array<string, mixed>>, currency: string, unit: ?string, unitDecimals: int, hasNotified: bool, unitCoverage: float, latest: array{price: ?array{value: float, dropToday: ?int}, unit: ?array{value: float, dropToday: ?int}}}
      */
-    public function fluxChart(): array
+    public function chart(): array
     {
-        return PriceHistoryFluxChart::fromData(self::perItem($this->data(), $this->product), strtoupper($this->product->currency));
+        return PriceHistoryChart::fromData(self::perItem($this->data(), $this->product), strtoupper($this->product->currency));
     }
 
     /**

@@ -7,8 +7,8 @@ use App\Services\Checkjebon\CatalogueLinks;
 /**
  * Caller-facing failure code emitted by {@see ProbeShopUrl}.
  *
- * Layer-2 vocabulary — finite, stable, and rendered to users via the
- * Livewire AddShop form. Layer-1 adapter diagnostics (e.g. `jsonld_no_price`,
+ * Layer-2 vocabulary — finite, stable, and shown to users in the
+ * form that adds a shop. Layer-1 adapter diagnostics (e.g. `jsonld_no_price`,
  * `user_selector_no_match`) travel through {@see ProbeOutcome::$extractionReason}
  * when `errorCode === ExtractionFailed` — that side channel preserves the
  * detail without forcing every new adapter reason to update this enum.

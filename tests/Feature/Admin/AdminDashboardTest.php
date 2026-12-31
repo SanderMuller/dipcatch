@@ -14,6 +14,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Inertia\Testing\AssertableInertia;
 
 use function Pest\Livewire\livewire;
 
@@ -177,16 +178,13 @@ it('offers an admin panel shortcut in the app user menu only to admins', functio
     $admin = adminUser();
     $this->actingAs($admin);
 
-    $this->get('/app')
-        ->assertOk()
-        ->assertSee('Admin panel');
+    // The menu shows the link when `isAdmin` is true: `AppLayout.test.tsx`.
+    $this->get('/app')->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('auth.user.isAdmin', true));
 
     $plain = User::factory()->create(['is_admin' => false]);
     $this->actingAs($plain);
 
-    $this->get('/app')
-        ->assertOk()
-        ->assertDontSee('Admin panel');
+    $this->get('/app')->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('auth.user.isAdmin', false));
 });
 
 it('still refuses the admin panel to a non-admin', function (): void {

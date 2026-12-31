@@ -19,26 +19,6 @@ final readonly class SavingsByMonthSeries
 {
     private const int MONTHS = 12;
 
-    /** @var list<string> */
-    private const array SERIES_COLORS = [
-        'text-brand',
-        'text-savings-strong',
-        'text-chart-line',
-        'text-violet-500 dark:text-violet-400',
-        'text-alert',
-        'text-cyan-500 dark:text-cyan-400',
-    ];
-
-    /** @var list<string> */
-    private const array LEGEND_COLORS = [
-        'bg-brand',
-        'bg-savings-strong',
-        'bg-chart-line',
-        'bg-violet-500',
-        'bg-alert',
-        'bg-cyan-500',
-    ];
-
     public function __construct(private User $user) {}
 
     /**
@@ -51,42 +31,28 @@ final readonly class SavingsByMonthSeries
     }
 
     /**
-     * Rows a Flux bar chart can plot. One field per currency, never converted.
+     * For `<SavingsChart>`: the months, and one series per currency, never
+     * converted. `texts` are the amounts in words.
      *
-     * @return array{rows: list<array<string, float|string>>, series: list<array{field: string, label: string, color: string, legend: string, currency: string}>}
+     * @return array{months: list<array{short: string, long: string}>, series: list<array{currency: string, label: string, values: list<float>, texts: list<string>}>}
      */
-    public function fluxChart(): array
+    public function chart(): array
     {
         $data = $this->data();
-        $start = CarbonImmutable::now()->startOfMonth()->subMonths(self::MONTHS - 1);
-        $series = [];
+        $start = $this->start();
 
-        foreach ($data['datasets'] as $index => $dataset) {
-            $currency = $dataset['currency'];
-
-            $series[] = [
-                'field' => $currency,
+        return [
+            'months' => array_map(static fn (int $index): array => [
+                'short' => $start->addMonths($index)->translatedFormat("M 'y"),
+                'long' => $start->addMonths($index)->translatedFormat('F Y'),
+            ], array_keys($data['labels'])),
+            'series' => array_map(static fn (array $dataset): array => [
+                'currency' => $dataset['currency'],
                 'label' => $dataset['label'],
-                'color' => self::SERIES_COLORS[$index % count(self::SERIES_COLORS)],
-                'legend' => self::LEGEND_COLORS[$index % count(self::LEGEND_COLORS)],
-                'currency' => $currency,
-            ];
-        }
-
-        $rows = [];
-
-        foreach (array_keys($data['labels']) as $index) {
-
-            $row = ['date' => $start->addMonths($index)->toDateString()];
-
-            foreach ($data['datasets'] as $dataset) {
-                $row[$dataset['currency']] = $dataset['data'][$index] ?? 0.0;
-            }
-
-            $rows[] = $row;
-        }
-
-        return ['rows' => $rows, 'series' => $series];
+                'values' => $dataset['data'],
+                'texts' => array_map(static fn (float $amount): string => MoneyFormatter::format((string) $amount, $dataset['currency']), $dataset['data']),
+            ], $data['datasets']),
+        ];
     }
 
     /**
@@ -94,7 +60,7 @@ final readonly class SavingsByMonthSeries
      */
     public function data(): array
     {
-        $start = CarbonImmutable::now()->startOfMonth()->subMonths(self::MONTHS - 1);
+        $start = $this->start();
 
         $labels = [];
         $keys = [];
@@ -122,6 +88,11 @@ final readonly class SavingsByMonthSeries
         }
 
         return ['datasets' => $datasets, 'labels' => $labels];
+    }
+
+    private function start(): CarbonImmutable
+    {
+        return CarbonImmutable::now()->startOfMonth()->subMonths(self::MONTHS - 1);
     }
 
     /** A declared string return keeps the key type of the map below. */

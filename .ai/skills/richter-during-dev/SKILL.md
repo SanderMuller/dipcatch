@@ -3,7 +3,7 @@ name: richter-during-dev
 description: >-
   MUST USE when implementing or evaluating backend PHP — a filtered Richter
   blast-radius pass (not /richter-review). Activates on spec phases, new jobs,
-  Livewire, controllers, commands, or service bindings; evaluate / closeout;
+  controllers, commands, or service bindings; evaluate / closeout;
   the first vertical slice; or mentions of blast radius, affected tests,
   ownReach, entryPointAttribution, task-slice, or parts we missed.
 ---

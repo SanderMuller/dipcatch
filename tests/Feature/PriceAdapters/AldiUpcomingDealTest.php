@@ -1,9 +1,9 @@
 <?php declare(strict_types=1);
 
+use App\Http\Web\DealPresenter;
 use App\Jobs\CheckShopPrice;
 use App\Models\Product;
 use App\Models\Shop;
-use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -24,9 +24,8 @@ test('a check stores next campaign\'s lower price as an upcoming deal and shows 
 
     expect((string) $shop->current_price)->toBe('1.15')
         ->and($shop->promotionWindow()?->hasNotStarted())->toBeTrue()
-        ->and(Blade::render('<x-shop-deal :shop="$shop" :show-source="false" />', ['shop' => $shop]))
-        ->toContain('Upcoming deal')
-        ->toContain('-26%');
+        ->and(DealPresenter::of($shop, showSource: false))
+        ->toHaveKey('upcoming.terms', '-26%');
 });
 
 test('a check clears the period a regular Aldi price stored as a deal', function (): void {

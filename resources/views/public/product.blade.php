@@ -108,11 +108,11 @@
                             <p class="mt-3 text-4xl font-semibold tracking-tight text-brand tabular-nums" data-test="public-headline">
                                 {{ $headline->text() }}
                                 @if ($regularUnit = $headline->regularUnitPrice())
-                                    <del title="Regular price" class="ms-2 text-lg font-normal text-zinc-400 decoration-1 dark:text-zinc-500">{{ MoneyFormatter::unitPrice($regularUnit, $headline->currency()) }} {{ \App\Support\UnitWord::labelFor($headline->unit) }}</del>
+                                    <del title="Regular price" class="ms-2 text-lg font-normal text-zinc-500 decoration-1 dark:text-zinc-400">{{ MoneyFormatter::unitPrice($regularUnit, $headline->currency()) }} {{ \App\Support\UnitWord::labelFor($headline->unit) }}</del>
                                 @endif
                             </p>
                             <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                                {{-- Plain text: this page loads no Flux script to open a tooltip. --}}
+                                {{-- Plain text: this page has no script to open a tooltip. --}}
                                 Best value: {{ $headline->packLine()?->text() }} at {{ $headlineShop->displayName() }}
                             </p>
                             @if ($headline->lowestShop && $shops->contains($headline->lowestShop))

@@ -32,8 +32,9 @@ final readonly class DraftToken
 
     /**
      * @param  array<string, mixed>  $snapshot
+     * @param  array{price?: ?string, title?: ?string, image?: ?string}  $selectors  The person's own, for a page read with them.
      */
-    public static function issue(User $owner, array $snapshot, string $url, string $adapterKey, ?string $variantKey, ?string $productId = null, ?string $titleOverride = null): string
+    public static function issue(User $owner, array $snapshot, string $url, string $adapterKey, ?string $variantKey, ?string $productId = null, ?string $titleOverride = null, array $selectors = []): string
     {
         return Crypt::encryptString(json_encode([
             'v' => 1,
@@ -49,6 +50,8 @@ final readonly class DraftToken
             // A title the caller gave on the first call. Without this it was
             // read, accepted and dropped: the parameter looked like it worked.
             'titleOverride' => $titleOverride,
+            // Only what the price was read with: another reader needs none.
+            'selectors' => $adapterKey === 'user-selector' ? $selectors : [],
         ], JSON_THROW_ON_ERROR));
     }
 
@@ -130,13 +133,28 @@ final readonly class DraftToken
             }
         }
 
+        $selectors = is_array($payload['selectors'] ?? null) ? $payload['selectors'] : [];
+
         return ShopDraft::fromSnapshot(
             snapshot: $clean,
             url: $url,
             adapterKey: $adapterKey,
+            priceSelector: self::selector($selectors, 'price'),
+            titleSelector: self::selector($selectors, 'title'),
+            imageSelector: self::selector($selectors, 'image'),
             variantKey: is_string($variantKey) ? $variantKey : null,
             titleOverride: is_string($titleOverride) ? $titleOverride : null,
             countsItems: $countsItems,
         );
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $selectors
+     */
+    private static function selector(array $selectors, string $key): ?string
+    {
+        $value = $selectors[$key] ?? null;
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 }

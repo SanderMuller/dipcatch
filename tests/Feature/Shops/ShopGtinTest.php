@@ -1,8 +1,6 @@
 <?php declare(strict_types=1);
 
 use App\Jobs\CheckShopPrice;
-use App\Livewire\Products\ProductShow;
-use App\Livewire\Shops\AddShop;
 use App\Models\PriceCheck;
 use App\Models\Product;
 use App\Models\Shop;
@@ -17,7 +15,7 @@ use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function (): void {
     Cache::flush();
@@ -93,10 +91,7 @@ test('a JSON-LD page stores its GTIN through a probe', function (): void {
     $product = Product::factory()->create(['currency' => 'EUR']);
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->call('confirm');
+    addProbedShop($product, probeShop('https://shop.example.com/p/1', $product));
 
     expect(Shop::query()->firstOrFail()->gtin)->toBe('8712243044506');
 });
@@ -198,9 +193,8 @@ test('the shops table shows the mismatch warning', function (): void {
 
     $this->actingAs($product->user()->sole());
 
-    mountShopsRelationManager($product->refresh())
-        ->assertSee('report different article numbers')
-        ->assertSee('one.example.com, two.example.com');
+    openProductPage($product->refresh())->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shops.gtinWarning', 'These shops report different article numbers (EAN): one.example.com, two.example.com. They may be different pack sizes or products.'));
 });
 
 test('a GTIN with letters mixed in is rejected, separators are not', function (mixed $input, ?string $expected): void {
@@ -242,10 +236,9 @@ test('the owner hides the article number warning until a shop brings another num
 
     $this->actingAs($user);
 
-    Livewire::test(ProductShow::class, ['product' => $product])
-        ->assertSeeHtml('data-test="gtin-warning"')
-        ->call('hideGtinWarning')
-        ->assertDontSeeHtml('data-test="gtin-warning"');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->whereType('shops.gtinWarning', 'string'));
+    $this->delete(route('app.products.gtin-warning.destroy', $product))->assertRedirect();
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('shops.gtinWarning', null));
 
     Shop::factory()->for($product)->create(['url' => 'https://three.example.com/p/3', 'gtin' => '8712243000007']);
 
@@ -259,7 +252,7 @@ test('another account cannot hide the article number warning', function (): void
 
     $this->actingAs(User::factory()->create());
 
-    Livewire::test(ProductShow::class, ['product' => $product])->assertForbidden();
+    $this->delete(route('app.products.gtin-warning.destroy', $product))->assertNotFound();
 
     expect($product->refresh()->gtin_warning_hidden_for)->toBeNull();
 });

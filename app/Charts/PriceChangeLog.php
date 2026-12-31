@@ -24,6 +24,8 @@ use Illuminate\Contracts\Database\Eloquent\Builder;
  * so its re-check lands on a row here. A segment that moves nothing on the
  * basis is not a change: it is skipped, and the change before it runs on
  * through it.
+ *
+ * @phpstan-type PriceChange array{at: CarbonImmutable, shop: ?string, from: ?string, to: ?string, unit: ?string, changePct: ?int, action: ?PriceChangeAction, actionShop: ?string}
  */
 final readonly class PriceChangeLog
 {
@@ -38,7 +40,7 @@ final readonly class PriceChangeLog
      * `actionShop` names the shop an action is about when that is not the row's
      * own shop: the one that went out of stock.
      *
-     * @return list<array{at: CarbonImmutable, shop: ?string, from: ?string, to: ?string, unit: ?string, changePct: ?int, action: ?PriceChangeAction, actionShop: ?string}>
+     * @return list<PriceChange>
      */
     public function rows(): array
     {

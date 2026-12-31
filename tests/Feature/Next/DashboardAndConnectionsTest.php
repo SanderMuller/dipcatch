@@ -1,38 +1,24 @@
 <?php declare(strict_types=1);
 
 use App\Enums\PriceDisplay;
-use App\Livewire\Connections\ConnectionsPage;
-use App\Livewire\Dashboard;
 use App\Models\PriceDropEvent;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 it('invites a new account to track its first product', function (): void {
     $this->actingAs(User::factory()->create());
 
-    livewire(Dashboard::class)->assertSee('Track your first product');
-});
-
-it('drops the invitation once something is tracked', function (): void {
-    $user = User::factory()->create();
-    Product::factory()->create(['user_id' => $user->id]);
-
-    $this->actingAs($user);
-
-    livewire(Dashboard::class)->assertDontSee('Track your first product');
+    // Nothing in "Recently added" shows the invitation in its place.
+    expect(dashboardProp('overview.recent'))->toBe([]);
 });
 
 it('offers the create action below the plan limit', function (): void {
     $this->actingAs(User::factory()->create());
 
-    livewire(Dashboard::class)
-        ->assertSeeHtml('data-test="track-product"')
-        ->assertSeeHtml('href="' . route('app.products.create') . '"');
+    expect(dashboardProp('canAddProduct'))->toBeTrue();
 });
 
 it('states the limit instead of offering creation when the plan is full', function (): void {
@@ -41,9 +27,7 @@ it('states the limit instead of offering creation when the plan is full', functi
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertSee('You are following as many products as the free plan allows.')
-        ->assertDontSeeHtml('href="' . route('app.products.create') . '"');
+    expect(dashboardProp('canAddProduct'))->toBeFalse();
 });
 
 it('shows recently added products, paused ones included, and nobody elses', function (): void {
@@ -55,37 +39,20 @@ it('shows recently added products, paused ones included, and nobody elses', func
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertSee('Recently added')
-        ->assertSee('My paused product')
-        ->assertDontSee('Someone elses product');
-});
-
-it('hides the recently added list until something is tracked', function (): void {
-    $this->actingAs(User::factory()->create());
-
-    livewire(Dashboard::class)->assertDontSee('Recently added');
+    expect(data_get(dashboardProp('overview.recent'), '*.title'))->toBe(['My paused product']);
 });
 
 it('lists active drops and nobody elses', function (): void {
     $user = User::factory()->create();
-    Product::factory()->create([
-        'user_id' => $user->id,
-        'title' => 'My dropped product',
-        'last_notified_price' => '9.99',
-        'last_notified_at' => now(),
-    ]);
-    Product::factory()->create([
-        'title' => 'Someone elses drop',
-        'last_notified_price' => '5.00',
-        'last_notified_at' => now(),
-    ]);
+
+    foreach (['My dropped product' => $user, 'Someone elses drop' => User::factory()->create()] as $title => $owner) {
+        $product = Product::factory()->for($owner)->create(['title' => $title, 'cheapest_price' => '7.99', 'last_notified_price' => '7.99', 'last_notified_at' => now()]);
+        PriceDropEvent::factory()->create(['user_id' => $owner->id, 'product_id' => $product->id, 'reference_price' => '9.99', 'new_price' => '7.99', 'drop_pct' => 20.0, 'currency' => 'EUR']);
+    }
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertSee('My dropped product')
-        ->assertDontSee('Someone elses drop');
+    expect(data_get(dashboardProp('overview.drops'), '*.title'))->toBe(['My dropped product']);
 });
 
 it('discloses bundle terms beside dashboard effective prices', function (): void {
@@ -113,23 +80,22 @@ it('discloses bundle terms beside dashboard effective prices', function (): void
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertSee('2 for €4.00')
-        ->assertSeeText('Normal price: €2.85 each')
-        ->assertSee('title="Regular price"', escape: false)
+    expect(dashboardProp('overview.drops.0'))
         // The card leads per litre, with the regular price per litre struck
         // beside the deal's.
-        ->assertSeeTextInOrder(['€1.33 /l', '€1.90 /l'])
-        ->assertSeeHtml('href="https://jumbo.com/producten/fanta-cassis"')
-        ->assertSeeHtml('target="_blank"');
+        ->toHaveKey('price.text', '€1.33 /l')
+        ->toHaveKey('regularUnitPrice', '€1.90 /l')
+        ->toHaveKey('bestShop.deal.bundle', ['terms' => '2 for €4.00', 'regular' => '€2.85'])
+        ->toHaveKey('bestShop.shop.href', 'https://jumbo.com/producten/fanta-cassis');
 });
 
 it('shows the mcp endpoint and an empty connection list', function (): void {
     $this->actingAs(User::factory()->create());
 
-    livewire(ConnectionsPage::class)
-        ->assertSee('/mcp')
-        ->assertSee('Nothing connected yet.');
+    $this->get(route('app.connections'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('connections')
+        ->where('endpoint', url('/mcp'))
+        ->has('connections', 0));
 });
 
 it('shows the size of each active drop, what it fell from, and how long ago', function (): void {
@@ -139,10 +105,10 @@ it('shows the size of each active drop, what it fell from, and how long ago', fu
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertSee('−20%')
-        ->assertSee('Was €9.99')
-        ->assertSee('3 hours ago');
+    expect(dashboardProp('overview.drops.0'))
+        ->toHaveKey('price.drop.percent', 20)
+        ->toHaveKey('price.was.title', 'Was €9.99')
+        ->toHaveKey('droppedAgo', '3 hours ago');
 });
 
 it('resolves the card figures without a query per card', function (): void {
@@ -158,9 +124,10 @@ it('resolves the card figures without a query per card', function (): void {
         }
 
         $this->actingAs($user);
+        app()->forgetScopedInstances();
         DB::flushQueryLog();
         DB::enableQueryLog();
-        livewire(Dashboard::class)->assertSee('€5.38 /kg');
+        expect(data_get(dashboardProp('overview.drops'), '*.price.text'))->toBe(array_fill(0, $products, '€5.38 /kg'));
         $count = count(DB::getQueryLog());
         DB::disableQueryLog();
 
@@ -181,9 +148,7 @@ it('counts a drop only while the card shows one', function (): void {
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertViewHas('activeDropCount', 1)
-        ->assertViewHas('activeDrops', fn ($drops): bool => $drops->pluck('title')->all() === ['Still down']);
+    expect(data_get(dashboardProp('overview.drops'), '*.title'))->toBe(['Still down']);
 });
 
 it('shows the products at their alert price above the drops, and only there', function (): void {
@@ -201,11 +166,8 @@ it('shows the products at their alert price above the drops, and only there', fu
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertViewHas('atAlert', fn ($products): bool => $products->pluck('title')->all() === ['Under my alert'])
-        ->assertViewHas('dropCards', fn (Collection $products): bool => $products->isEmpty())
-        ->assertSeeHtml('data-test="at-alert"')
-        ->assertDontSee('Biggest drops');
+    expect(data_get(dashboardProp('overview.atAlert'), '*.title'))->toBe(['Under my alert'])
+        ->and(dashboardProp('overview.drops'))->toBe([]);
 });
 
 it('leaves the alert section out when nothing is at its alert price', function (): void {
@@ -215,9 +177,7 @@ it('leaves the alert section out when nothing is at its alert price', function (
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertDontSeeHtml('data-test="at-alert"')
-        ->assertSee('Biggest drops');
+    expect(dashboardProp('overview.atAlert'))->toBe([]);
 });
 
 it('still shows the other drops beside the products at their alert price', function (): void {
@@ -230,9 +190,8 @@ it('still shows the other drops beside the products at their alert price', funct
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)
-        ->assertViewHas('dropCards', fn ($products): bool => $products->pluck('title')->all() === ['Only dropped'])
-        ->assertSeeInOrder(['At your alert price', 'Under my alert', 'Biggest drops', 'Only dropped']);
+    expect(data_get(dashboardProp('overview.atAlert'), '*.title'))->toBe(['Under my alert'])
+        ->and(data_get(dashboardProp('overview.drops'), '*.title'))->toBe(['Only dropped']);
 });
 
 it('says how many shops a recently added product has, and that it is paused', function (): void {
@@ -243,7 +202,7 @@ it('says how many shops a recently added product has, and that it is paused', fu
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)->assertSeeTextInOrder(['Recently added', 'Paused pasta', '2 shops', 'Paused']);
+    expect(dashboardProp('overview.recent.0'))->toMatchArray(['title' => 'Paused pasta', 'shopCount' => 2, 'active' => false]);
 });
 
 it('fills the drop cards from beyond the products at their alert price', function (): void {
@@ -270,5 +229,5 @@ it('fills the drop cards from beyond the products at their alert price', functio
 
     $this->actingAs($user);
 
-    livewire(Dashboard::class)->assertViewHas('dropCards', fn ($products): bool => $products->count() === 5);
+    expect(dashboardProp('overview.drops'))->toHaveCount(5);
 });

@@ -97,9 +97,8 @@ final class AppServiceProvider extends ServiceProvider
         LogSlowRequests::listen();
 
         // Livewire re-applies only listed middleware to its update requests.
-        // Without this, a component on a page behind `verified` stays callable
-        // by an unverified account that replays its snapshot: two-factor
-        // setup on the security page is one such action.
+        // The admin panel is Livewire. Without this, its components stay
+        // callable by an account whose email address is no longer verified.
         Livewire::addPersistentMiddleware([EnsureEmailIsVerified::class]);
 
         $this->isolateParallelTestProcesses();

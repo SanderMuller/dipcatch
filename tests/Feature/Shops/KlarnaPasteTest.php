@@ -1,8 +1,6 @@
 <?php declare(strict_types=1);
 
 use App\Jobs\ReadKlarnaLeads;
-use App\Livewire\Products\AddProductWizard;
-use App\Livewire\Shops\AddShop;
 use App\Mcp\Servers\DipCatchServer;
 use App\Mcp\Tools\AddShopTool;
 use App\Models\Product;
@@ -11,12 +9,10 @@ use App\Models\User;
 use App\Models\WebDiscovery;
 use App\Services\ShopDiscovery\WebShopDiscovery;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
 
 function pastedKlarnaUrl(): string
 {
@@ -57,20 +53,14 @@ test('a pasted Klarna page is refused, lists its shops, and has them looked up',
     $product = pasteProduct();
     $this->actingAs($product->user()->sole());
 
-    $html = Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', pastedKlarnaUrl())
-        ->call('probe')
-        ->assertSet('state', 'error')
-        ->assertSet('errorCode', 'not_a_shop')
-        ->assertSee('Klarna lists these shops:')
-        ->assertSee('DipCatch is looking these shops up. Matches show under shop suggestions.')
-        ->assertDontSee('clk.klarna.com')
-        ->html();
+    $probe = probeShop(pastedKlarnaUrl(), $product)
+        ->assertJsonPath('state', 'error')
+        ->assertJsonPath('error.code', 'not_a_shop')
+        ->assertJsonPath('error.lookingUpLeads', true)
+        ->assertDontSee('clk.klarna.com');
 
     // In stock first, then cheapest.
-    $positions = array_map(static fn (string $text): int|false => strpos($html, $text), ['€76.05', '€81.99', '€162.99', '€85.69', '€167.95']);
-    expect($positions)->not->toContain(false)
-        ->and($positions)->toBe(array_values(Arr::sort($positions)))
+    expect(array_column((array) $probe->json('error.leads'), 'price'))->toBe(['€76.05', '€81.99', '€162.99', '€85.69', '€167.95'])
         ->and(WebDiscovery::query()->findOrFail($product->id)->klarna_url)->toBe(pastedKlarnaUrl());
     Queue::assertPushed(ReadKlarnaLeads::class, 1);
     Http::assertNotSent(static fn (Request $request): bool => str_contains($request->url(), 'clk.klarna.com'));
@@ -80,12 +70,10 @@ test('the create-product form lists the shops without a lookup', function (): vo
     fakePastedKlarna();
     $this->actingAs(User::factory()->create());
 
-    Livewire::test(AddProductWizard::class)
-        ->set('url', pastedKlarnaUrl())
-        ->call('probe')
-        ->assertSet('errorCode', 'not_a_shop')
-        ->assertSee('Klarna lists these shops:')
-        ->assertDontSee('DipCatch is looking these shops up.');
+    probeShop(pastedKlarnaUrl())
+        ->assertJsonPath('error.code', 'not_a_shop')
+        ->assertJsonPath('error.lookingUpLeads', false)
+        ->assertJsonCount(5, 'error.leads');
 
     Queue::assertNothingPushed();
 });
@@ -95,11 +83,9 @@ test('a Klarna page that is not a product page is refused without a fetch', func
     $product = pasteProduct();
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', 'https://www.klarna.com/nl/shopping/results/?q=hills')
-        ->call('probe')
-        ->assertSet('errorCode', 'not_a_shop')
-        ->assertDontSee('Klarna lists these shops:');
+    probeShop('https://www.klarna.com/nl/shopping/results/?q=hills', $product)
+        ->assertJsonPath('error.code', 'not_a_shop')
+        ->assertJsonPath('error.leads', []);
 
     Http::assertNothingSent();
 });
@@ -109,12 +95,10 @@ test('a Klarna page that cannot be read gives the plain refusal', function (): v
     $product = pasteProduct();
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', pastedKlarnaUrl())
-        ->call('probe')
-        ->assertSet('errorCode', 'not_a_shop')
-        ->assertSee('This is a comparison site, not a shop.')
-        ->assertDontSee('Klarna lists these shops:');
+    probeShop(pastedKlarnaUrl(), $product)
+        ->assertJsonPath('error.code', 'not_a_shop')
+        ->assertJsonPath('error.message', 'This is a comparison site, not a shop. Paste the link of the shop that sells it.')
+        ->assertJsonPath('error.leads', []);
 
     Queue::assertNothingPushed();
 });
@@ -155,17 +139,12 @@ test('an account that pasted its daily share of Klarna pages gets the list witho
     ]);
     $product = pasteProduct();
     $this->actingAs($product->user()->sole());
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', pastedKlarnaUrl())
-        ->call('probe')
-        ->assertSee('DipCatch is looking these shops up.');
+    probeShop(pastedKlarnaUrl(), $product)->assertJsonPath('error.lookingUpLeads', true);
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', $second)
-        ->call('probe')
-        ->assertSet('errorCode', 'not_a_shop')
-        ->assertSee('Klarna lists these shops:')
-        ->assertDontSee('DipCatch is looking these shops up.');
+    probeShop($second, $product)
+        ->assertJsonPath('error.code', 'not_a_shop')
+        ->assertJsonPath('error.lookingUpLeads', false)
+        ->assertJsonCount(5, 'error.leads');
 
     expect(app(WebShopDiscovery::class)->useKlarnaPage($product->refresh(), $second))->toBeFalse()
         ->and(WebDiscovery::query()->findOrFail($product->id)->klarna_url)->toBe(pastedKlarnaUrl());
@@ -176,11 +155,10 @@ test('the same Klarna page pasted again while it is looked up starts no new look
     fakePastedKlarna();
     $product = pasteProduct();
     $this->actingAs($product->user()->sole());
-    $component = Livewire::test(AddShop::class, ['product' => $product])->set('url', pastedKlarnaUrl());
-    $component->call('probe');
+    probeShop(pastedKlarnaUrl(), $product);
     $generation = WebDiscovery::query()->findOrFail($product->id)->klarna_generation;
 
-    $component->call('probe')->assertSee('DipCatch is looking these shops up.');
+    probeShop(pastedKlarnaUrl(), $product)->assertJsonPath('error.lookingUpLeads', true);
 
     expect(WebDiscovery::query()->findOrFail($product->id)->klarna_generation)->toBe($generation);
     Queue::assertPushed(ReadKlarnaLeads::class, 1);

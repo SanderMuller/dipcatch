@@ -5,8 +5,6 @@ use App\Enums\PackExclusion;
 use App\Enums\PackProvenance;
 use App\Enums\ScrapeStatus;
 use App\Jobs\CheckShopPrice;
-use App\Livewire\Products\EditProduct;
-use App\Livewire\Products\ProductShow;
 use App\Mcp\Servers\DipCatchServer;
 use App\Mcp\Tools\AddShopTool;
 use App\Mcp\Tools\SetThresholdTool;
@@ -27,8 +25,6 @@ use App\Support\UnitTargetConversion;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-
-use function Pest\Livewire\livewire;
 
 /**
  * A shop with a primary size and, optionally, the same pack in a second unit.
@@ -476,11 +472,11 @@ it('loads a converted target into the editor in today\'s unit, and keeps the own
     $product->recomputeCheapestShop();
     $this->actingAs($product->user()->firstOrFail());
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSet('unitPriceTarget', '8.9286')
-        ->assertSet('unitPriceTargetUnit', 'g')
-        ->call('save')
-        ->assertHasNoErrors();
+    $form = $this->get(route('app.products.edit', $product))->assertOk();
+    expect($form->inertiaProps('alert.target'))->toBe('8.9286')
+        ->and($form->inertiaProps('alert.unit'))->toBe('g');
+
+    saveProductForm($product, page: $form)->assertSessionHasNoErrors();
 
     expect($product->refresh())
         ->unit_price_target->toBe('0.2500')
@@ -570,9 +566,9 @@ it('estimates the weight of a shop that only counts, from the item size the othe
 
     $this->actingAs($product->user()->sole());
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSeeHtml('data-test="pack-converted"')
-        ->assertSee('This page gives the pack as 12 pieces.');
+    expect(shopRowOn(openProductPage($product), 'fitnesscandy.nl'))
+        ->toHaveKey('unitPrice.badge.label', 'estimated')
+        ->toHaveKey('unitPrice.badge.hint', 'This page gives the pack as 12 pieces. Estimated from what one item weighs at the other shops, which all agree.');
 });
 
 it('estimates the count of a shop that only weighs, on a product compared per piece', function (): void {

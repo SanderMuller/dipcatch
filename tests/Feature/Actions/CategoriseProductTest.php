@@ -4,8 +4,6 @@ use App\Actions\Products\CategoriseProduct;
 use App\Enums\CategorySource;
 use App\Enums\ProductCategory;
 use App\Enums\TrackingIdea;
-use App\Livewire\Products\AddProductWizard;
-use App\Livewire\Products\ProductShow;
 use App\Mcp\Servers\DipCatchServer;
 use App\Mcp\Tools\CreateProductTool;
 use App\Models\Product;
@@ -19,10 +17,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Cashier\Subscription;
-use Livewire\Livewire;
-
-use function Pest\Livewire\livewire;
 
 beforeEach(function (): void {
     config()->set('services.typesafe.key', 'test-key');
@@ -56,16 +52,7 @@ it('categorises a product created from a URL once the request has terminated', f
     $user = proUserWantingCategories();
     $this->actingAs($user);
 
-    Livewire::test(AddProductWizard::class)
-        ->set('url', 'https://shop.example.com/p/1')
-        ->call('probe')
-        ->call('confirm')
-        ->assertHasNoErrors();
-
-    // The Livewire test harness sends its calls through the HTTP kernel,
-    // whose terminate() fires the registered callback; a plain component
-    // call would need an explicit app()->terminate() here.
-    app()->terminate();
+    trackProbedProduct(probeShop('https://shop.example.com/p/1'))->assertSessionHasNoErrors();
 
     $product = Product::query()->where('user_id', $user->id)->sole();
 
@@ -79,13 +66,7 @@ it('categorises a product created by hand after the response', function (): void
     $user = proUserWantingCategories();
     $this->actingAs($user);
 
-    livewire(AddProductWizard::class, ['mode' => 'manual'])
-        ->set('manualTitle', 'Local roastery beans')
-        ->set('currency', 'EUR')
-        ->call('saveManual')
-        ->assertHasNoErrors();
-
-    app()->terminate();
+    $this->post(route('app.products.store-manual'), ['title' => 'Local roastery beans', 'currency' => 'EUR'])->assertSessionHasNoErrors();
 
     Http::assertSentCount(1);
     expect(Product::query()->where('user_id', $user->id)->sole()->category)->toBe(ProductCategory::CoffeeTea);
@@ -113,18 +94,16 @@ it('shows the product as being sorted until its category is in', function (): vo
 
     CategoriseProduct::afterResponseFor($product);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->assertSeeHtml('data-test="product-category-pending"')
-        ->assertSeeHtml('wire:poll.2s')
-        ->assertSee('Finding a category…')
-        ->assertDontSeeHtml('data-test="product-category-none"');
+    // The page polls while this is true.
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.categorising', true)
+        ->where('product.category', null));
 
     app()->terminate();
 
-    livewire(ProductShow::class, ['product' => $product->refresh()])
-        ->assertDontSeeHtml('data-test="product-category-pending"')
-        ->assertDontSeeHtml('wire:poll.2s')
-        ->assertSeeHtml('data-test="product-category-badge"');
+    openProductPage($product->refresh())->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.categorising', false)
+        ->where('product.category', ['value' => ProductCategory::CoffeeTea->value, 'label' => ProductCategory::CoffeeTea->label()]));
 });
 
 it('categorises a product created over MCP after the response', function (): void {
@@ -151,13 +130,7 @@ it('sends nothing for a free account, an opted-out account, or without a key', f
     };
     $this->actingAs($user);
 
-    livewire(AddProductWizard::class, ['mode' => 'manual'])
-        ->set('manualTitle', 'Local roastery beans')
-        ->set('currency', 'EUR')
-        ->call('saveManual')
-        ->assertHasNoErrors();
-
-    app()->terminate();
+    $this->post(route('app.products.store-manual'), ['title' => 'Local roastery beans', 'currency' => 'EUR'])->assertSessionHasNoErrors();
 
     Http::assertNothingSent();
     expect(Product::query()->where('user_id', $user->id)->sole()->category)->toBeNull();
@@ -284,12 +257,7 @@ it('sends nothing once the account has spent its daily budget', function (): voi
     $this->actingAs($user);
 
     foreach (['First', 'Second'] as $title) {
-        livewire(AddProductWizard::class, ['mode' => 'manual'])
-            ->set('manualTitle', $title)
-            ->set('currency', 'EUR')
-            ->call('saveManual')
-            ->assertHasNoErrors();
-        app()->terminate();
+        $this->post(route('app.products.store-manual'), ['title' => $title, 'currency' => 'EUR'])->assertSessionHasNoErrors();
     }
 
     Http::assertSentCount(1);

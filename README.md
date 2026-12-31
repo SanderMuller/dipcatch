@@ -26,8 +26,8 @@ Try it at [dipcatch.eu](https://dipcatch.eu/).
 ## Stack
 
 - PHP 8.6 + Laravel 13
-- Filament v5 (admin panel + user-facing app panel) + Fortify auth (open registration, invitations optional)
-- Livewire 4 + Flux 2
+- Filament v5 (admin panel, on Livewire) + Fortify auth (open registration, invitations optional)
+- Inertia 3 + React 19 (signed-in app and sign-in pages), Blade marketing pages, Tailwind 4
 - Postgres on Laravel Cloud
 - HTTP-only fetching via `ShopFetcher` (robots.txt + SSRF guard + WAF detection + per-host rate limit + body cap), with a chain-of-responsibility `AdapterResolver` over price extractors — no headless browser in v1
 - Laravel Octane (FrankenPHP) app runtime

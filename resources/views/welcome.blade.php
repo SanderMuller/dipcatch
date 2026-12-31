@@ -130,17 +130,15 @@
                             <div class="mt-12">
                                 <p class="text-sm font-medium text-ink">{{ __('Works with every webshop, unless the shop blocks us') }}</p>
                                 {{-- A carousel only when motion is welcome: the copy that closes the
-                                     loop is cloned here, not rendered, so the Markdown twin and a
+                                     loop is cloned by marketing.ts, not rendered, so the Markdown twin and a
                                      screen reader meet each shop once. Without script, or with
                                      reduced motion, the row stays a static wrapped list. --}}
                                 <div
-                                    x-data
-                                    x-init="if (! window.matchMedia('(prefers-reduced-motion: reduce)').matches) { const copy = $refs.shops.cloneNode(true); copy.setAttribute('aria-hidden', 'true'); copy.querySelectorAll('a').forEach((link) => link.setAttribute('tabindex', '-1')); $refs.track.append(copy); $el.dataset.moving = ''; }"
                                     class="group/shops mt-3 data-moving:overflow-hidden data-moving:mask-x-from-90% data-moving:mask-x-to-100%"
                                     data-test="shop-carousel"
                                 >
-                                    <div x-ref="track" class="flex w-max max-w-full group-data-moving/shops:max-w-none group-data-moving/shops:animate-shop-marquee group-hover/shops:[animation-play-state:paused]! group-focus-within/shops:[animation-play-state:paused]!">
-                                        <ul x-ref="shops" class="flex flex-wrap gap-2 py-1 group-data-moving/shops:flex-nowrap group-data-moving/shops:pr-2">
+                                    <div data-shop-track class="flex w-max max-w-full group-data-moving/shops:max-w-none group-data-moving/shops:animate-shop-marquee group-hover/shops:[animation-play-state:paused]! group-focus-within/shops:[animation-play-state:paused]!">
+                                        <ul class="flex flex-wrap gap-2 py-1 group-data-moving/shops:flex-nowrap group-data-moving/shops:pr-2">
                                             @foreach ($supportedShops as $shop)
                                                 <li class="inline-flex shrink-0 items-center">
                                                     {{-- Linked, not decorative: each shop has a page of its own, and
@@ -186,7 +184,7 @@
                                                     <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                                                         <p class="text-lg font-semibold text-brand tabular-nums">{{ $p['new'] }}</p>
                                                         <p class="inline-flex items-center gap-0.5 rounded-full bg-savings/10 py-0.5 pr-2 pl-1.5 text-xs font-medium text-savings-strong tabular-nums">
-                                                            <flux:icon.arrow-down variant="micro" class="size-3.5 shrink-0" />
+                                                            <x-heroicon-c-arrow-down class="size-3.5 shrink-0" />
                                                             {{ $p['drop'] }}%
                                                         </p>
                                                     </div>
@@ -219,12 +217,9 @@
                              without script they stay on. preload="none": the video downloads
                              only when played. Music, no speech, so there is nothing to caption. --}}
                         <div
-                            x-data="{ playing: false }"
                             class="relative rounded-(--frame) bg-paper p-(--gap) shadow-xl shadow-ink/5 ring-1 ring-ink/10 [--frame:var(--radius-3xl)] [--gap:--spacing(2)] lg:col-span-8 dark:shadow-none"
                         >
                             <video
-                                x-ref="video"
-                                x-init="$el.controls = false"
                                 controls
                                 playsinline
                                 preload="none"
@@ -232,19 +227,16 @@
                                 aria-label="{{ __('DipCatch in under a minute: paste a product link, compare the shops and get an alert when the price drops.') }}"
                                 class="aspect-video w-full rounded-[calc(var(--frame)-var(--gap))] bg-canvas"
                                 data-test="promo-video"
-                                @ended="playing = false; $el.controls = false"
                             >
                                 <source src="{{ asset('promo.mp4') }}" type="video/mp4">
                             </video>
                             <button
                                 type="button"
-                                x-show="! playing"
-                                x-cloak
-                                @click="playing = true; $refs.video.controls = true; $refs.video.play()"
+                                hidden
                                 class="absolute bottom-6 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink py-3 pr-5 pl-4 text-base font-medium text-paper shadow-md hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:bottom-10 sm:text-sm dark:shadow-none"
                                 data-test="promo-video-play"
                             >
-                                <flux:icon.play variant="micro" class="shrink-0" />
+                                <x-heroicon-c-play class="size-4 shrink-0" />
                                 {{ __('Play the video') }}
                             </button>
                         </div>
@@ -258,7 +250,7 @@
                                 <li class="rounded-2xl bg-paper/80 p-6 ring-1 ring-line backdrop-blur-sm">
                                     <div aria-hidden="true" class="flex items-center gap-4">
                                         <span class="rounded-lg bg-soft-yellow px-2 py-1 text-sm font-semibold tabular-nums">{{ $step['n'] }}</span>
-                                        <flux:icon :icon="$step['icon']" class="size-6 shrink-0" />
+                                        <x-dynamic-component :component="'heroicon-o-' . $step['icon']" class="size-6 shrink-0" />
                                     </div>
                                     <h3 class="mt-4 text-lg font-semibold sm:text-base">{{ $step['title'] }}</h3>
                                     <p class="mt-2 text-base text-pretty text-zinc-600 sm:text-sm dark:text-zinc-400">{{ $step['body'] }}</p>
@@ -293,16 +285,22 @@
                         <h2 class="max-w-[35ch] text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{{ __('Common questions') }}</h2>
                         <div class="mt-10 grid items-start gap-4 sm:grid-cols-2">
                             @foreach (array_chunk($faq, (int) ceil(count($faq) / 2)) as $column)
-                                <flux:accordion transition>
+                                <div class="divide-y divide-zinc-800/10 dark:divide-white/10">
                                     @foreach ($column as $item)
-                                        <flux:accordion.item :heading="$item['q']">
-                                            {{ $item['a'] }}
-                                            @isset($item['link'])
-                                                <a href="{{ $item['link']['url'] }}" target="_blank" rel="noopener noreferrer" class="mt-2 block w-fit font-medium text-ink underline underline-offset-4 hover:text-brand">{{ $item['link']['label'] }}</a>
-                                            @endisset
-                                        </flux:accordion.item>
+                                        <details class="group/faq py-4 first:pt-0 last:pb-0">
+                                            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 rounded-sm text-sm font-medium text-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:text-white [&::-webkit-details-marker]:hidden">
+                                                {{ $item['q'] }}
+                                                <x-heroicon-c-chevron-down class="size-4 shrink-0 text-zinc-400 transition-transform group-open/faq:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+                                            </summary>
+                                            <div class="pt-2 text-sm text-zinc-500 dark:text-zinc-300">
+                                                {{ $item['a'] }}
+                                                @isset($item['link'])
+                                                    <a href="{{ $item['link']['url'] }}" target="_blank" rel="noopener noreferrer" class="mt-2 block w-fit font-medium text-ink underline underline-offset-4 hover:text-brand">{{ $item['link']['label'] }}</a>
+                                                @endisset
+                                            </div>
+                                        </details>
                                     @endforeach
-                                </flux:accordion>
+                                </div>
                             @endforeach
                         </div>
                     </section>
@@ -329,7 +327,5 @@
                 </footer>
             </div>
         </div>
-
-        @fluxScripts
     </body>
 </html>

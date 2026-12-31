@@ -1,13 +1,11 @@
 <?php declare(strict_types=1);
 
 use App\Actions\Shops\ProbeOutcome;
-use App\Livewire\Shops\AddShop;
 use App\Mcp\Support\ProbeReporter;
 use App\Models\Product;
 use App\Models\Shop;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Livewire\Livewire;
 
 /**
  * An Amazon page with no featured offer carries no price at all. Saying so
@@ -27,16 +25,13 @@ test('the add form says Amazon has no main offer, not that the page cannot be re
     $product = Product::factory()->create(['currency' => 'EUR']);
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(AddShop::class, ['product' => $product])
-        ->set('url', 'https://www.amazon.nl/dp/B0923725WZ')
-        ->call('probe')
-        ->assertSet('state', 'error')
-        ->assertSet('errorCode', 'extraction_failed')
-        ->assertSee('Amazon has no main offer for this product right now')
-        ->assertDontSee('DipCatch could not read a price from that page')
-        ->assertDontSee('Request a shop');
+    $probe = probeShop('https://www.amazon.nl/dp/B0923725WZ', $product)
+        ->assertJsonPath('state', 'error')
+        ->assertJsonPath('error.code', 'extraction_failed')
+        ->assertJsonPath('error.offersRequest', false);
 
-    expect(Shop::query()->count())->toBe(0);
+    expect($probe->json('error.message'))->toStartWith('Amazon has no main offer for this product right now')
+        ->and(Shop::query()->count())->toBe(0);
 });
 
 test('the assistant hears the same cause', function (): void {

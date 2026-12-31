@@ -32,7 +32,7 @@ final class AdminPanelProvider extends PanelProvider
     public function panel(Panel $panel): Panel
     {
         return $panel
-            // The only panel left after the user-facing app moved to Flux, so
+            // The only panel left after the user-facing app left Filament, so
             // it carries the default marker the deleted app panel used to hold.
             ->default()
             ->id('admin')

@@ -5,8 +5,6 @@ use App\Enums\PriceDisplay;
 use App\Enums\ProductCategory;
 use App\Enums\ShopHealth;
 use App\Enums\TrackingIdea;
-use App\Livewire\Products\EditProduct;
-use App\Livewire\Products\ProductShow;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -14,8 +12,9 @@ use App\Services\TypeSafe\CategorisationBudget;
 use App\Services\TypeSafe\TypeSafeClient;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
-
-use function Pest\Livewire\livewire;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * A product with one 1 kg shop at €10.00, so it compares per kilo and the
@@ -33,6 +32,22 @@ function editFormSizedProduct(User $user, array $attributes = []): Product
     return $product->refresh();
 }
 
+/** @return TestResponse<Response> */
+function openEditForm(Product $product): TestResponse
+{
+    return test()->get(route('app.products.edit', $product))->assertOk();
+}
+
+/**
+ * "Suggest a category" on the form.
+ *
+ * @return TestResponse<Response>
+ */
+function askForCategory(Product $product): TestResponse
+{
+    return test()->postJson(route('app.products.category-suggestion.store', $product));
+}
+
 it('loads the product into the form', function (): void {
     $user = User::factory()->create();
     $product = editFormSizedProduct($user, [
@@ -43,10 +58,12 @@ it('loads the product into the form', function (): void {
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSet('title', 'Coffee beans 1 kg')
-        ->assertSet('unitPriceTarget', '12.5')
-        ->assertSet('unitPriceTargetUnit', 'g');
+    openEditForm($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('products/edit')
+        ->where('title', 'Edit product')
+        ->where('product.title', 'Coffee beans 1 kg')
+        ->where('alert.target', '12.5')
+        ->where('alert.unit', 'g'));
 });
 
 it('saves every field the old Filament form carried', function (): void {
@@ -55,13 +72,14 @@ it('saves every field the old Filament form carried', function (): void {
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('title', '  Beemster 48+ 150 g  ')
-        ->set('imageUrl', 'https://example.test/pack.jpg')
-        ->set('currency', 'EUR')
-        ->set('unitPriceTarget', '11.0000')
-        ->set('active', false)
-        ->call('save')
+    saveProductForm($product, [
+        'title' => '  Beemster 48+ 150 g  ',
+        'image_url' => 'https://example.test/pack.jpg',
+        'currency' => 'EUR',
+        'unit_price_target' => '11.0000',
+        'active' => false,
+    ])
+        ->assertSessionHasNoErrors()
         ->assertRedirect(route('app.products.show', $product));
 
     $fresh = $product->fresh();
@@ -79,11 +97,8 @@ it('reads an empty field as no alert of that kind', function (): void {
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSet('unitPriceTarget', '4')
-        ->set('unitPriceTarget', '   ')
-        ->call('save')
-        ->assertHasNoErrors();
+    expect(openEditForm($product)->inertiaProps('alert.target'))->toBe('4');
+    saveProductForm($product, ['unit_price_target' => '   '])->assertSessionHasNoErrors();
 
     $fresh = $product->fresh();
 
@@ -103,9 +118,7 @@ it('clears a stale target latch when the target changes through the edit form', 
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('unitPriceTarget', '6.00')
-        ->call('save');
+    saveProductForm($product, ['unit_price_target' => '6.00']);
 
     $fresh = $product->fresh();
 
@@ -127,9 +140,7 @@ it('leaves an armed latch alone when the edit form does not change the target', 
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('title', 'A different title')
-        ->call('save');
+    saveProductForm($product, ['title' => 'A different title'])->assertSessionHasNoErrors();
 
     $fresh = $product->fresh();
 
@@ -143,10 +154,7 @@ it('refuses a target of zero rather than alerting on every price', function (): 
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('unitPriceTarget', '0')
-        ->call('save')
-        ->assertHasErrors('unitPriceTarget');
+    saveProductForm($product, ['unit_price_target' => '0'])->assertSessionHasErrors('unit_price_target');
 
     expect((string) $product->fresh()?->unit_price_target)->toBe('8.0000');
 });
@@ -157,10 +165,7 @@ it('refuses a title that is not there', function (): void {
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('title', '')
-        ->call('save')
-        ->assertHasErrors('title');
+    saveProductForm($product, ['title' => ''])->assertSessionHasErrors('title');
 
     expect($product->fresh()?->title)->toBe('Kept');
 });
@@ -171,10 +176,7 @@ it('refuses an image url whose scheme is not http(s)', function (): void {
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('imageUrl', 'ftp://example.test/pack.jpg')
-        ->call('save')
-        ->assertHasErrors('imageUrl');
+    saveProductForm($product, ['image_url' => 'ftp://example.test/pack.jpg'])->assertSessionHasErrors('image_url');
 
     expect($product->fresh()?->image_url)->toBeNull();
 });
@@ -190,13 +192,9 @@ it('offers the images the shops reported', function (): void {
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product->fresh()])
-        ->assertSee('https://static.ah.test/pack.jpg', escape: false)
-        // A URL no shop reported is refused: it comes from the browser.
-        ->call('useShopImage', 'https://elsewhere.test/other.jpg')
-        ->assertNotSet('imageUrl', 'https://elsewhere.test/other.jpg')
-        ->call('useShopImage', 'https://static.ah.test/pack.jpg')
-        ->assertSet('imageUrl', 'https://static.ah.test/pack.jpg');
+    openEditForm($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->has('shopImages', 1)
+        ->where('shopImages.0.url', 'https://static.ah.test/pack.jpg'));
 });
 
 it('deletes the product on request', function (): void {
@@ -205,19 +203,29 @@ it('deletes the product on request', function (): void {
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->call('delete')
-        ->assertRedirect(route('app.products.index'));
+    $this->delete(route('app.products.destroy', $product))->assertRedirect(route('app.products.index'));
 
     expect(Product::query()->whereKey($product->id)->exists())->toBeFalse();
 });
 
-it('refuses to open somebody elses product', function (): void {
+it('refuses to open, save or delete somebody elses product', function (): void {
     $this->actingAs(User::factory()->create());
 
-    $stranger = Product::factory()->create();
+    $stranger = Product::factory()->create(['title' => 'Theirs', 'suggested_category' => ProductCategory::CoffeeTea]);
 
-    livewire(EditProduct::class, ['product' => $stranger])->assertForbidden();
+    $this->get(route('app.products.edit', $stranger))->assertNotFound();
+    $this->put(route('app.products.update', $stranger), [
+        'title' => 'Mine', 'currency' => 'EUR', 'active' => true, 'alert_state' => 'x', 'alert_helper' => 'price',
+    ])->assertNotFound();
+    $this->delete(route('app.products.destroy', $stranger))->assertNotFound();
+    askForCategory($stranger)->assertNotFound();
+    $this->post(route('app.products.category-suggestion.accept', $stranger))->assertNotFound();
+    $this->post(route('app.products.category-suggestion.decline', $stranger))->assertNotFound();
+
+    expect($stranger->fresh())
+        ->title->toBe('Theirs')
+        ->category->toBeNull()
+        ->suggested_category->toBe(ProductCategory::CoffeeTea);
 });
 
 it('reaches the form from the product page', function (): void {
@@ -226,26 +234,23 @@ it('reaches the form from the product page', function (): void {
 
     $this->actingAs($user);
 
-    $this->get(route('app.products.show', $product))->assertOk()->assertSeeHtml(route('app.products.edit', $product));
+    // The page builds the link to the form from the product's id.
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('product.id', $product->id));
+    $this->get(route('app.products.edit', $product))->assertOk();
 });
 
 it('opens a shop for editing from the product page and saves a note', function (): void {
-    // Both save methods survived the cutover with tests on them; nothing in
-    // the view called them, so neither could be reached.
     $user = User::factory()->create();
     $product = Product::factory()->create(['user_id' => $user->id]);
     $shop = Shop::factory()->create(['product_id' => $product->id, 'notes' => null]);
 
     $this->actingAs($user);
 
-    $this->get(route('app.products.show', $product))->assertOk()->assertSeeHtml("editShop('" . $shop->id . "')");
+    // What the edit panel opens with.
+    expect(shopRowOn(openProductPage($product), $shop->host))->toMatchArray(['id' => $shop->id, 'url' => $shop->url, 'notes' => null]);
 
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('editShop', $shop->id)
-        ->assertSet('editingUrl', $shop->url)
-        ->set('editingNotes', "ships only to NL\ncoupon CODE10")
-        ->call('saveEditedNotes')
-        ->assertSet('shopMessage', 'Notes saved');
+    $this->patch(route('app.products.shops.notes', [$product, $shop]), ['notes' => "ships only to NL\ncoupon CODE10"])
+        ->assertInertiaFlash('message', 'Notes saved');
 
     expect($shop->fresh()?->notes)->toBe("ships only to NL\ncoupon CODE10");
 });
@@ -257,19 +262,11 @@ it('refuses to open a shop on somebody elses product', function (): void {
     $stranger = Shop::factory()->create(['product_id' => $product->id]);
     $mine = Product::factory()->create(['user_id' => auth()->id()]);
 
-    livewire(ProductShow::class, ['product' => $mine])
-        ->call('editShop', $stranger->id)
-        ->assertForbidden();
-
-    livewire(ProductShow::class, ['product' => $mine])
-        ->call('saveShopUrl', $stranger->id, 'https://shop.example.com/p/9')
-        ->assertForbidden();
-
-    livewire(ProductShow::class, ['product' => $mine])
-        ->set('editingShopId', $stranger->id)
-        ->set('editingPackAmount', '500')->set('editingPackUnit', 'g')
-        ->call('saveEditedPackSize')
-        ->assertForbidden();
+    foreach ([$mine, $product] as $target) {
+        $this->patch(route('app.products.shops.url', [$target, $stranger]), ['url' => 'https://shop.example.com/p/9'])->assertNotFound();
+        $this->patch(route('app.products.shops.pack-size', [$target, $stranger]), ['amount' => '500', 'unit' => 'g'])->assertNotFound();
+        $this->delete(route('app.products.shops.destroy', [$target, $stranger]))->assertNotFound();
+    }
 
     expect($stranger->fresh()?->url)->toBe($stranger->url)
         ->and($stranger->fresh()?->owner_pack_quantity)->toBeNull();
@@ -289,27 +286,12 @@ it('refuses a shop of my own that belongs to another product', function (): void
 
     $this->actingAs($user);
 
-    livewire(ProductShow::class, ['product' => $shown])
-        ->call('editShop', $shop->id)
-        ->assertNotFound();
+    expect(openProductPage($shown)->inertiaProps('shops.rows'))->toBeEmpty();
 
-    livewire(ProductShow::class, ['product' => $shown])
-        ->call('saveShopUrl', $shop->id, 'https://shop.example.com/p/9')
-        ->assertNotFound();
-
-    livewire(ProductShow::class, ['product' => $shown])
-        ->call('saveShopNotes', $shop->id, 'changed')
-        ->assertNotFound();
-
-    livewire(ProductShow::class, ['product' => $shown])
-        ->call('removeShop', $shop->id)
-        ->assertNotFound();
-
-    livewire(ProductShow::class, ['product' => $shown])
-        ->set('editingShopId', $shop->id)
-        ->set('editingPackAmount', '500')->set('editingPackUnit', 'g')
-        ->call('saveEditedPackSize')
-        ->assertNotFound();
+    $this->patch(route('app.products.shops.url', [$shown, $shop]), ['url' => 'https://shop.example.com/p/9'])->assertNotFound();
+    $this->patch(route('app.products.shops.notes', [$shown, $shop]), ['notes' => 'changed'])->assertNotFound();
+    $this->patch(route('app.products.shops.pack-size', [$shown, $shop]), ['amount' => '500', 'unit' => 'g'])->assertNotFound();
+    $this->delete(route('app.products.shops.destroy', [$shown, $shop]))->assertNotFound();
 
     $untouched = $shop->fresh();
 
@@ -324,12 +306,8 @@ it('saves a category chosen by hand and marks it as the users choice', function 
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSee('No category')
-        ->assertSee('Coffee & tea')
-        ->set('category', 'food.coffee_tea')
-        ->call('save')
-        ->assertHasNoErrors();
+    expect(data_get(openEditForm($product)->inertiaProps('categoryGroups'), '*.options.*.value'))->toEqualCanonicalizing(ProductCategory::values());
+    saveProductForm($product, ['category' => 'food.coffee_tea'])->assertSessionHasNoErrors();
 
     $fresh = $product->fresh();
 
@@ -345,11 +323,8 @@ it('marks a cleared category as the users choice so nothing fills it again', fun
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSet('category', 'food.coffee_tea')
-        ->set('category', '')
-        ->call('save')
-        ->assertHasNoErrors();
+    expect(openEditForm($product)->inertiaProps('product.category'))->toBe('food.coffee_tea');
+    saveProductForm($product, ['category' => ''])->assertSessionHasNoErrors();
 
     $fresh = $product->fresh();
 
@@ -368,10 +343,7 @@ it('keeps an automatic category as automatic when the form is saved without touc
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('title', 'Renamed')
-        ->call('save')
-        ->assertHasNoErrors();
+    saveProductForm($product, ['title' => 'Renamed'])->assertSessionHasNoErrors();
 
     expect($product->fresh()?->category_set_by)->toBe(CategorySource::Auto);
 });
@@ -382,10 +354,7 @@ it('rejects a category the taxonomy does not know', function (): void {
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->set('category', 'food.unicorns')
-        ->call('save')
-        ->assertHasErrors(['category']);
+    saveProductForm($product, ['category' => 'food.unicorns'])->assertSessionHasErrors('category');
 
     expect($product->fresh()?->category)->toBeNull();
 });
@@ -396,11 +365,12 @@ it('keeps a category the automatic job wrote while the form was open', function 
 
     $this->actingAs($user);
 
-    $form = livewire(EditProduct::class, ['product' => $product])->assertSet('category', '');
+    $form = openEditForm($product);
+    expect($form->inertiaProps('product.category'))->toBe('');
 
     $product->forceFill(['category' => ProductCategory::CoffeeTea, 'category_set_by' => CategorySource::Auto])->save();
 
-    $form->set('title', 'Renamed while sorting')->call('save')->assertHasNoErrors();
+    saveProductForm($product, ['title' => 'Renamed while sorting'], $form)->assertSessionHasNoErrors();
 
     $fresh = $product->fresh();
 
@@ -415,13 +385,11 @@ it('names the unit once the shops have read a pack size', function (string $unit
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSee($expected)
-        ->assertDontSee('Target price per kilo, litre or piece');
+    expect(openEditForm($product)->inertiaProps('alert.comparesIn'))->toBe($expected);
 })->with([
-    'grams' => ['g', 'same price per kilo'],
-    'millilitres' => ['ml', 'same price per litre'],
-    'pieces' => ['piece', 'same price per piece'],
+    'grams' => ['g', 'per kilo'],
+    'millilitres' => ['ml', 'per litre'],
+    'pieces' => ['piece', 'per piece'],
 ]);
 
 it('names the unit the comparison actually uses when the shops disagree', function (): void {
@@ -435,9 +403,7 @@ it('names the unit the comparison actually uses when the shops disagree', functi
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSee('same price per kilo')
-        ->assertDontSee('same price per piece');
+    expect(openEditForm($product)->inertiaProps('alert.comparesIn'))->toBe('per kilo');
 });
 
 it('asks for the price of one shop\'s pack while no shop has read a pack size', function (): void {
@@ -447,11 +413,11 @@ it('asks for the price of one shop\'s pack while no shop has read a pack size', 
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSet('unitPriceTargetUnit', 'pack')
-        ->assertSeeHtml('data-test="pack-target"')
-        ->assertSee('Price for this pack')
-        ->assertDontSeeHtml('data-test="unit-target"');
+    openEditForm($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('alert.unit', 'pack')
+        // What decides between the two forms of the target.
+        ->where('alert.packs', [])
+        ->has('alert.pinnablePacks', 1));
 
     expect($product->comparablePacks()->unit())->toBeNull();
 });
@@ -464,12 +430,11 @@ it('shows a free account the suggestion button disabled, with the way to Pro', f
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSee('Suggest a category')
-        ->assertSee('Pro suggests a category for you.')
-        ->assertSeeHtml(route('app.pro'))
-        ->call('suggestCategory')
-        ->assertSet('suggestedCategory', null);
+    openEditForm($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.category', '')
+        ->where('categoryHelp.canAsk', false)
+        ->where('categoryHelp.suggestion', null));
+    askForCategory($product)->assertForbidden();
 
     Http::assertNothingSent();
 });
@@ -482,12 +447,15 @@ it('hides the suggestion button without a key, and when a category is already se
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])->assertDontSee('Suggest a category');
+    expect(openEditForm($product)->inertiaProps('categoryHelp'))->toBeNull();
+    askForCategory($product)->assertForbidden();
 
     config()->set('services.typesafe.key', 'test-key');
     $sorted = Product::factory()->categorised(ProductCategory::PetFood)->create(['user_id' => $user->id]);
 
-    livewire(EditProduct::class, ['product' => $sorted])->assertDontSee('Suggest a category');
+    // The page shows the button only while its category field is empty.
+    expect(openEditForm($sorted)->inertiaProps('product.category'))->toBe(ProductCategory::PetFood->value)
+        ->and(openEditForm($sorted)->inertiaProps('categoryHelp.suggestion'))->toBeNull();
 });
 
 it('suggests a category to a Pro account, which can use it and save it as its own choice', function (): void {
@@ -499,19 +467,14 @@ it('suggests a category to a Pro account, which can use it and save it as its ow
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->assertSee('Suggest a category')
-        ->call('suggestCategory')
-        ->assertSet('suggestedCategory', 'food.coffee_tea')
-        ->assertSee('Suggested category:')
-        ->assertSee('Coffee & tea')
-        ->assertSee('Use it')
-        ->call('acceptSuggestion')
-        ->assertSet('category', 'food.coffee_tea')
-        ->assertSet('suggestedCategory', null)
-        ->assertSee('Category set. Save changes to keep it.')
-        ->call('save')
-        ->assertHasNoErrors();
+    expect(openEditForm($product)->inertiaProps('categoryHelp.canAsk'))->toBeTrue();
+    askForCategory($product)
+        ->assertOk()
+        ->assertJsonPath('suggestion', ['value' => 'food.coffee_tea', 'label' => 'Coffee & tea'])
+        ->assertJsonPath('message', null);
+    expect($product->fresh()?->category)->toBeNull();
+
+    saveProductForm($product, ['category' => 'food.coffee_tea'])->assertSessionHasNoErrors();
 
     Http::assertSentCount(1);
     expect($product->fresh()?->category)->toBe(ProductCategory::CoffeeTea)
@@ -527,13 +490,13 @@ it('drops a declined suggestion and leaves the category empty', function (): voi
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->call('suggestCategory')
-        ->assertSet('suggestedCategory', 'food.coffee_tea')
-        ->call('declineSuggestion')
-        ->assertSet('suggestedCategory', null)
-        ->assertSet('category', '')
-        ->assertSee('Suggest a category');
+    askForCategory($product)->assertJsonPath('suggestion.value', 'food.coffee_tea');
+    $this->post(route('app.products.category-suggestion.decline', $product))->assertRedirect();
+
+    openEditForm($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.category', '')
+        ->where('categoryHelp.suggestion', null)
+        ->where('categoryHelp.canAsk', true));
 });
 
 it('says so when the suggestion request fails, and stores nothing', function (): void {
@@ -545,10 +508,9 @@ it('says so when the suggestion request fails, and stores nothing', function ():
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->call('suggestCategory')
-        ->assertSet('suggestedCategory', null)
-        ->assertSee('No suggestion right now. Try again in a moment.');
+    askForCategory($product)
+        ->assertJsonPath('suggestion', null)
+        ->assertJsonPath('message', 'No suggestion right now. Try again in a moment.');
 
     expect($product->fresh()?->category)->toBeNull();
 });
@@ -562,15 +524,12 @@ it('keeps a suggestion, so the next visit shows it without asking again', functi
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])->call('suggestCategory');
+    askForCategory($product)->assertOk();
 
-    expect($product->fresh()?->suggested_category)->toBe(ProductCategory::CoffeeTea);
+    expect($product->fresh()?->suggested_category)->toBe(ProductCategory::CoffeeTea)
+        ->and(openEditForm($product)->inertiaProps('categoryHelp.suggestion'))->toBe(['value' => 'food.coffee_tea', 'label' => 'Coffee & tea']);
 
-    livewire(EditProduct::class, ['product' => $product->fresh()])
-        ->assertSet('suggestedCategory', 'food.coffee_tea')
-        ->assertSee('Use it')
-        ->call('suggestCategory')
-        ->assertSet('suggestedCategory', 'food.coffee_tea');
+    askForCategory($product)->assertJsonPath('suggestion.value', 'food.coffee_tea');
 
     Http::assertSentCount(1);
 });
@@ -584,14 +543,8 @@ it('forgets a declined suggestion as the users decision, and a saved category cl
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $declined])
-        ->assertSet('suggestedCategory', 'food.coffee_tea')
-        ->call('declineSuggestion');
-
-    livewire(EditProduct::class, ['product' => $accepted])
-        ->call('acceptSuggestion')
-        ->call('save')
-        ->assertHasNoErrors();
+    $this->post(route('app.products.category-suggestion.decline', $declined))->assertRedirect();
+    saveProductForm($accepted, ['category' => 'food.coffee_tea'])->assertSessionHasNoErrors();
 
     expect($declined->fresh()?->suggested_category)->toBeNull()
         ->and($declined->fresh()?->category_set_by)->toBe(CategorySource::User)
@@ -610,10 +563,8 @@ it('tells a Pro account when the daily suggestion budget is spent, and sends not
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])
-        ->call('suggestCategory')
-        ->assertSet('suggestedCategory', null)
-        ->assertSee("You have used today's suggestions.");
+    $answer = askForCategory($product)->assertJsonPath('suggestion', null);
+    expect($answer->json('message'))->toContain("You have used today's suggestions.");
 
     Http::assertNothingSent();
 });
@@ -646,11 +597,9 @@ it('shows what the best value costs now beside the target', function (): void {
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product->refresh()])
-        // The per-unit target is anchored to the best value, not to the
-        // smallest outlay.
-        ->assertSee('Now €8.17 /kg at Dirk')
-        ->assertDontSee('Now €2.19 at Albert Heijn');
+    // The per-unit target is anchored to the best value, not to the
+    // smallest outlay, €2.19 at Albert Heijn.
+    expect(openEditForm($product)->inertiaProps('alert.today'))->toBe('Now €8.17 /kg at Dirk.');
 });
 
 it('offers no target field when no shop has a price to buy at', function (): void {
@@ -660,10 +609,9 @@ it('offers no target field when no shop has a price to buy at', function (): voi
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product->refresh()])
-        ->assertSeeHtml('data-test="no-pack-to-target"')
-        ->assertDontSeeHtml('data-test="pack-target"')
-        ->assertDontSeeHtml('data-test="unit-target"');
+    openEditForm($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('alert.packs', [])
+        ->where('alert.pinnablePacks', []));
 });
 
 it('anchors to a shop a shopper can actually buy from', function (): void {
@@ -690,9 +638,9 @@ it('anchors to a shop a shopper can actually buy from', function (): void {
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product->refresh()])
-        ->assertSee('Now €20.00 /kg at live.nl')
-        ->assertDontSee('dead.nl');
+    $form = openEditForm($product);
+    expect($form->inertiaProps('alert.today'))->toBe('Now €20.00 /kg at live.nl.')
+        ->and(json_encode($form->inertiaProps('alert')))->not->toContain('dead.nl');
 
     // And the form agrees with the answer the ranking stored.
     expect($product->refresh()->bestValueShop()?->host)->toBe('live.nl');
@@ -716,11 +664,10 @@ it('anchors to the shop that is cheapest now, not the one a recompute last named
     $this->actingAs($user);
 
     // Deliberately not recomputed.
-    livewire(EditProduct::class, ['product' => $product->refresh()])
-        ->assertSee('Now €8.00 /kg at Dirk');
+    expect(openEditForm($product)->inertiaProps('alert.today'))->toBe('Now €8.00 /kg at Dirk.');
 });
 
-it('shows a free account the current figure, with no upgrade line', function (): void {
+it('shows a free account the current figure', function (): void {
     $user = User::factory()->create();
     $product = Product::factory()->for($user)->create(['currency' => 'EUR']);
 
@@ -734,9 +681,7 @@ it('shows a free account the current figure, with no upgrade line', function ():
 
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product->refresh()])
-        ->assertSee('Now €4.00 /kg at Albert Heijn')
-        ->assertDontSee('Pro alerts on this');
+    expect(openEditForm($product)->inertiaProps('alert.today'))->toBe('Now €4.00 /kg at Albert Heijn.');
 });
 
 it('forgets the checklist item Jev picked once the product is renamed, and keeps it otherwise', function (): void {
@@ -744,11 +689,11 @@ it('forgets the checklist item Jev picked once the product is renamed, and keeps
     $product = Product::factory()->create(['user_id' => $user->id, 'title' => 'Douwe Egberts Aroma Rood', 'tracking_idea' => TrackingIdea::CoffeeTea]);
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])->set('active', false)->call('save')->assertHasNoErrors();
+    saveProductForm($product, ['active' => false])->assertSessionHasNoErrors();
 
     expect($product->fresh()?->tracking_idea)->toBe(TrackingIdea::CoffeeTea);
 
-    livewire(EditProduct::class, ['product' => $product->fresh()])->set('title', 'Pickwick Engelse melange')->call('save');
+    saveProductForm($product, ['title' => 'Pickwick Engelse melange'])->assertSessionHasNoErrors();
 
     expect($product->fresh()?->tracking_idea)->toBeNull();
 });
@@ -758,28 +703,19 @@ it('saves how the price shows, and offers the choice only when a price per unit 
     $product = Product::factory()->create(['user_id' => $user->id]);
     $this->actingAs($user);
 
-    livewire(EditProduct::class, ['product' => $product])->assertDontSeeHtml('data-test="product-price-display"');
+    expect(openEditForm($product)->inertiaProps('pricePer'))->toBeNull();
 
     Shop::factory()->for($product)->create(['current_price' => '3.99', 'pack_quantity' => '400.00', 'pack_unit' => 'g']);
 
-    livewire(EditProduct::class, ['product' => $product->fresh()])
-        ->assertSeeHtml('data-test="product-price-display"')
-        ->assertSee('The price per kilo')
-        ->set('priceDisplay', 'unit')
-        ->call('save')
-        ->assertHasNoErrors();
+    expect(openEditForm($product)->inertiaProps('pricePer'))->toBe('per kilo');
+    saveProductForm($product, ['price_display' => 'unit'])->assertSessionHasNoErrors();
 
-    expect($product->fresh()?->price_display)->toBe(PriceDisplay::Unit);
+    expect($product->fresh()?->price_display)->toBe(PriceDisplay::Unit)
+        ->and(openEditForm($product)->inertiaProps('product.priceDisplay'))->toBe('unit');
 
-    livewire(EditProduct::class, ['product' => $product->fresh()])
-        ->assertSet('priceDisplay', 'unit')
-        ->set('priceDisplay', '')
-        ->call('save');
+    saveProductForm($product, ['price_display' => ''])->assertSessionHasNoErrors();
 
     expect($product->fresh()?->price_display)->toBeNull();
 
-    livewire(EditProduct::class, ['product' => $product->fresh()])
-        ->set('priceDisplay', 'sideways')
-        ->call('save')
-        ->assertHasErrors('priceDisplay');
+    saveProductForm($product, ['price_display' => 'sideways'])->assertSessionHasErrors('price_display');
 });

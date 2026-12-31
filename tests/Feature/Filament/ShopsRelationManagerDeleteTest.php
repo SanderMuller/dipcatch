@@ -11,11 +11,9 @@ test('the owner can remove a shop from the product', function (): void {
 
     $this->actingAs($user);
 
-    // Regression: View-page relation managers are read-only by default,
-    // which silently hides the delete action (isReadOnly() override) —
-    // and an absent ShopPolicy would deny it outright.
-    mountShopsRelationManager($product)
-        ->call('removeShop', $shop->id);
+    expect(shopRowOn(openProductPage($product), $shop->host))->toHaveKey('id', $shop->id);
+
+    $this->delete(route('app.products.shops.destroy', [$product, $shop]))->assertRedirect();
 
     expect(Shop::query()->whereKey($shop->id)->exists())->toBeFalse();
 });

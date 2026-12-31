@@ -187,7 +187,5 @@
                 </footer>
             @endunless
         </div>
-
-        @fluxScripts
     </body>
 </html>

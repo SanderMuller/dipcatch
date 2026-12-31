@@ -4,11 +4,8 @@ use App\Billing\BillingGate;
 use App\Filament\Admin\Resources\Disputes\DisputeResource;
 use App\Filament\Admin\Resources\Subscribers\SubscriberResource;
 use App\Filament\Admin\Widgets\RevenueOverviewWidget;
-use App\Livewire\Billing\BillingPage;
 use App\Models\User;
-use Filament\Notifications\Notification;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 it('keeps the shop shut until every Stripe setting is present', function (string $missing): void {
     configureStripe();
@@ -57,12 +54,11 @@ it('offers no upgrade on the billing page while the shop is shut', function (): 
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    livewire(BillingPage::class)
-        ->assertSee('Pro is not on sale yet')
-        ->assertDontSee('Upgrade to Pro')
-        ->assertDontSee('Start 14-day trial')
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.notOnSale', true)
         // Nor does it advertise what cannot be bought.
-        ->assertDontSee('What Pro adds');
+        ->where('billing.comparison', null));
 });
 
 it('offers the upgrade once the shop opens', function (): void {
@@ -71,9 +67,11 @@ it('offers the upgrade once the shop opens', function (): void {
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    livewire(BillingPage::class)
-        ->assertSee('Start 14-day trial')
-        ->assertDontSee('Pro is not on sale yet');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.notOnSale', false)
+        ->where('billing.comparison.trialDays', 14)
+        ->where('billing.comparison.checkoutUrl', route('billing.checkout')));
 });
 
 it('refuses checkout while the shop is shut', function (): void {
@@ -86,17 +84,15 @@ it('refuses checkout while the shop is shut', function (): void {
 
     $this->actingAs($user)
         ->post('/billing/checkout')
-        ->assertRedirect('/app/billing');
-
-    // The gate's own message, not merely a redirect: without the gate the
-    // Stripe call would fail and land the customer in the same place.
-    Notification::assertNotified(
-        Notification::make()
-            ->danger()
-            ->title('Billing unavailable')
-            ->body('Pro is not on sale yet.')
-            ->persistent(),
-    );
+        ->assertRedirect('/app/billing')
+        // The gate's own message, not merely a redirect: without the gate the
+        // Stripe call would fail and land the customer in the same place.
+        ->assertInertiaFlash('toast', [
+            'variant' => 'danger',
+            'heading' => 'Billing unavailable',
+            'text' => 'Pro is not on sale yet.',
+            'persistent' => true,
+        ]);
 
     expect($user->fresh()?->stripe_checkout_session_id)->toBeNull();
 });
@@ -112,9 +108,10 @@ it('lets an account Stripe already bills reach the portal while blocked', functi
 
     $this->actingAs($user);
 
-    livewire(BillingPage::class)
-        ->assertSee('Manage subscription')
-        ->assertDontSee('Upgrade to Pro');
+    $this->get(route('app.billing'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->component('billing')
+        ->where('billing.portalUrl', route('billing.portal'))
+        ->where('billing.comparison', null));
 });
 
 it('says coming soon on the public pricing page', function (): void {

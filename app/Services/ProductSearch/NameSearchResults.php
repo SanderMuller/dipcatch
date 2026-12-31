@@ -4,8 +4,8 @@ namespace App\Services\ProductSearch;
 
 /**
  * The answer to one name search: the results, and what the view must say
- * about the sources that did not answer. Stored as an array in Livewire
- * state, so the web search gate reads `fullMatch` without a second query.
+ * about the sources that did not answer. Kept as an array, so the
+ * web search gate reads `fullMatch` without a second query.
  *
  * @phpstan-import-type NameSearchResultArray from NameSearchResult
  */

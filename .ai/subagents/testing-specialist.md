@@ -4,7 +4,7 @@ description: >-
   Testing specialist for writing and fixing Pest tests. Use proactively when creating new tests,
   debugging failing tests, or when coverage is needed for a new feature. Knows the project's Pest
   setup, the shared page-fixture helpers, factory states, HTTP faking conventions, and the
-  Livewire/Filament testing helpers.
+  Inertia and Filament testing helpers.
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: inherit
 skills:
@@ -90,17 +90,17 @@ Factories live in `database/factories/`: `Product`, `Shop`, `PriceCheck`, `Price
 
 ## Domain patterns
 
-### Livewire
+### Pages of the React app
 
 ```php
-Livewire::test(AddShop::class, ['product' => $product])
-    ->set('url', 'https://shop.example.com/p/1')
-    ->call('probe')
-    ->assertSet('state', 'preview')
-    ->assertHasNoErrors();
+$this->actingAs($product->user()->sole())
+    ->get(route('app.products.show', $product))
+    ->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('products/show')
+        ->where('product.title', $product->title));
 ```
 
-`pest-plugin-livewire` is installed. Act as the owning user first (`$this->actingAs($product->user()->sole())`) — every record is user-scoped.
+Act as the owning user, and include the other account: another user's product answers 404. Send the change itself with `post()`, `patch()` or `delete()` and assert the database and the flashed toast. What a person sees and sends is tested in Vitest, beside the component under `resources/js/`.
 
 ### Filament
 

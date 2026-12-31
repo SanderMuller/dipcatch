@@ -1,17 +1,15 @@
 <?php declare(strict_types=1);
 
 use App\Enums\WebFindingStatus;
-use App\Livewire\DashboardSuggestedShops;
-use App\Livewire\Settings\HiddenShops;
-use App\Livewire\Suggestions\ShopSuggestions;
 use App\Models\HiddenShop;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use App\Models\WebShopFinding;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function (): void {
     Cache::flush();
@@ -38,17 +36,13 @@ function hidingProduct(?User $owner = null, bool $shopChecks = false): Product
 }
 
 /**
+ * The shops "Don’t suggest …" names on a product.
+ *
  * @return list<string>
  */
 function panelChains(Product $product): array
 {
-    test()->actingAs($product->user()->sole());
-    app()->forgetScopedInstances();
-
-    $html = Livewire::test(ShopSuggestions::class, ['product' => $product])->html();
-    preg_match_all('/(Don’t suggest [^<]+?)\s*<\/button>/u', $html, $matches);
-
-    return array_map(static fn (string $label): string => html_entity_decode(trim($label)), $matches[1]);
+    return array_values(array_filter(array_column(shopSuggestions($product)['catalogue'], 'hideName'), is_string(...)));
 }
 
 it('covers the host and its subdomains, not a host that only ends the same way', function (): void {
@@ -59,28 +53,29 @@ it('covers the host and its subdomains, not a host that only ends the same way',
         ->and(HiddenShop::covers([], 'spar.nl'))->toBeFalse();
 });
 
-it('stops suggesting a shop on every product once it is hidden from one, and tells the other panel', function (): void {
+it('stops suggesting a shop on every product once it is hidden from one, and offers Undo', function (): void {
     $product = hidingProduct();
     $other = hidingProduct($product->user()->sole());
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(ShopSuggestions::class, ['product' => $product])
-        ->call('hideShop', 'www.spar.nl')
-        ->assertDispatched('shop-suggestions-changed')
-        ->assertDispatched('toast-show')
-        ->assertDontSee('Don’t suggest SPAR');
+    $this->post(route('app.hidden-shops.store'), ['host' => 'www.spar.nl'])
+        ->assertRedirect()
+        ->assertInertiaFlash('toast.text', 'SPAR won’t be suggested again.')
+        ->assertInertiaFlash('toast.action.label', 'Undo')
+        ->assertInertiaFlash('toast.action.url', route('app.hidden-shops.destroy'));
 
     expect(HiddenShop::query()->sole()->only(['host', 'label']))->toBe(['host' => 'spar.nl', 'label' => 'SPAR'])
-        ->and(panelChains($other))->not->toContain('Don’t suggest SPAR')->toContain('Don’t suggest AH');
+        ->and(panelChains($product))->not->toContain('SPAR')
+        ->and(panelChains($other))->not->toContain('SPAR')->toContain('AH');
 });
 
 it('hides Lidl under every address it is known by, by its short name', function (string $host): void {
     $product = hidingProduct();
-    expect(panelChains($product))->toContain('Don’t suggest Lidl');
+    expect(panelChains($product))->toContain('Lidl');
 
     HiddenShop::hide($product->user()->sole(), $host);
 
-    expect(panelChains($product))->not->toContain('Don’t suggest Lidl')->toContain('Don’t suggest SPAR')
+    expect(panelChains($product))->not->toContain('Lidl')->toContain('SPAR')
         ->and(HiddenShop::query()->sole()->label)->toBe('Lidl');
 })->with(['lidl.nl', 'boodschaapje.nl']);
 
@@ -88,12 +83,13 @@ it('suggests the shop again after Undo', function (): void {
     $product = hidingProduct();
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(ShopSuggestions::class, ['product' => $product])
-        ->call('hideShop', 'spar.nl')
-        ->dispatch('show-shop-again', host: 'spar.nl')
-        ->assertSee('Don’t suggest SPAR');
+    $this->post(route('app.hidden-shops.store'), ['host' => 'spar.nl']);
+    expect(panelChains($product))->not->toContain('SPAR');
 
-    expect(HiddenShop::query()->count())->toBe(0);
+    $this->delete(route('app.hidden-shops.destroy'), ['host' => 'spar.nl'])->assertRedirect();
+
+    expect(panelChains($product))->toContain('SPAR')
+        ->and(HiddenShop::query()->count())->toBe(0);
 });
 
 it('hides a shop for this account only', function (): void {
@@ -101,16 +97,14 @@ it('hides a shop for this account only', function (): void {
     $someoneElse = hidingProduct();
     HiddenShop::hide($someoneElse->user()->sole(), 'spar.nl');
 
-    expect(panelChains($product))->toContain('Don’t suggest SPAR');
+    expect(panelChains($product))->toContain('SPAR');
 });
 
 it('refuses a host that is no host', function (): void {
     $product = hidingProduct();
     $this->actingAs($product->user()->sole());
 
-    Livewire::test(ShopSuggestions::class, ['product' => $product])
-        ->call('hideShop', '   ')
-        ->assertStatus(422);
+    $this->postJson(route('app.hidden-shops.store'), ['host' => '   '])->assertUnprocessable();
 
     expect(HiddenShop::query()->count())->toBe(0);
 });
@@ -138,12 +132,11 @@ it('hides a shop from the dashboard suggestions', function (): void {
     $product = hidingProduct();
     $this->actingAs($product->user()->sole());
 
-    Livewire::withoutLazyLoading()->test(DashboardSuggestedShops::class)
-        ->assertSeeHtml('aria-label="Review SPAR for Beemster Extra belegen 48+ plakken"')
-        ->call('hideShop', 'spar.nl')
-        ->assertDispatched('toast-show')
-        ->assertDontSeeHtml('aria-label="Review SPAR for Beemster Extra belegen 48+ plakken"')
-        ->assertSeeHtml('aria-label="Review AH for Beemster Extra belegen 48+ plakken"');
+    expect(data_get(dashboardSuggestedShops(), 'products.*.shops.*.shop.name'))->toContain('SPAR', 'AH');
+
+    $this->from(route('app.dashboard'))->post(route('app.hidden-shops.store'), ['host' => 'spar.nl'])->assertRedirect(route('app.dashboard'));
+
+    expect(data_get(dashboardSuggestedShops(), 'products.*.shops.*.shop.name'))->toContain('AH')->not->toContain('SPAR');
 });
 
 it('lists the hidden shops in settings, and Show again brings one back', function (): void {
@@ -153,35 +146,21 @@ it('lists the hidden shops in settings, and Show again brings one back', functio
     HiddenShop::hide(User::factory()->create(), 'vomar.nl');
     $this->actingAs($user);
 
-    Livewire::test(HiddenShops::class)
-        ->assertSeeInOrder(['SPAR', 'spar.nl'])
-        ->assertSee('koffie.test')
-        ->assertDontSee('vomar.nl')
-        ->call('showAgain', 'spar.nl')
-        ->assertDontSee('SPAR');
+    $this->get(route('product-features.edit'))
+        ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->has('hiddenShops', 2)
+            ->where('hiddenShops', fn (Collection $shops): bool => $shops->pluck('host', 'label')->all() === ['koffie.test' => 'koffie.test', 'SPAR' => 'spar.nl']));
 
-    expect(HiddenShop::query()->where('user_id', $user->id)->pluck('host')->all())->toBe(['koffie.test']);
-});
+    $this->from(route('product-features.edit'))
+        ->delete(route('app.hidden-shops.destroy'), ['host' => 'spar.nl'])
+        ->assertRedirect(route('product-features.edit'));
+    // Another account's hidden shop stays hidden.
+    $this->delete(route('app.hidden-shops.destroy'), ['host' => 'vomar.nl']);
 
-it('says how to hide a shop when none is hidden', function (): void {
-    $this->actingAs(User::factory()->create());
-
-    Livewire::test(HiddenShops::class)->assertSeeHtml('data-test="hidden-shops-empty"');
-});
-
-it('asks in a dialog before it stops suggesting a shop, on the product page and the dashboard', function (): void {
-    $product = hidingProduct();
-    $this->actingAs($product->user()->sole());
-
-    foreach ([
-        Livewire::test(ShopSuggestions::class, ['product' => $product]),
-        Livewire::withoutLazyLoading()->test(DashboardSuggestedShops::class),
-    ] as $list) {
-        // The menu item only opens the dialog; the dialog's button hides the shop.
-        $list->assertSeeHtml('data-test="hide-shop-confirm"')
-            ->assertSeeHtml('$wire.hideShop(hideHost)')
-            ->assertDontSeeHtml('wire:click="hideShop(');
-    }
+    expect(HiddenShop::query()->where('host', 'vomar.nl')->exists())->toBeTrue()
+        ->and(HiddenShop::query()->where('user_id', $user->id)->pluck('host')
+            ->all())
+        ->toBe(['koffie.test']);
 });
 
 it('stops showing a web suggestion already found on a host later listed as not a shop', function (): void {

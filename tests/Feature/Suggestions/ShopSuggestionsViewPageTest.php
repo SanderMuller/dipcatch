@@ -3,6 +3,7 @@
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function (): void {
     seedChains();
@@ -32,7 +33,10 @@ test('the product view page shows the suggestions panel when the dataset matches
 
     $product = viewPageProduct();
 
-    mountShopsRelationManager($product)
-        ->assertSeeLivewire('suggestions.shop-suggestions')
-        ->assertSee('SPAR');
+    $this->get(route('app.products.show', $product))->assertOk()->assertInertia(static fn (AssertableInertia $page): AssertableInertia => $page
+        ->missing('shopSuggestions')
+        ->loadDeferredProps(static fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('shopSuggestions.catalogue.0.shop.name', 'SPAR')
+            ->etc())
+        ->etc());
 });

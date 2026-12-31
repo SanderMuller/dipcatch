@@ -2,7 +2,6 @@
 
 use App\Enums\ScrapeStatus;
 use App\Jobs\CheckShopPrice;
-use App\Livewire\Products\ProductShow;
 use App\Models\PriceCheck;
 use App\Models\PriceDropEvent;
 use App\Models\Product;
@@ -13,7 +12,8 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
+
+use function Pest\Laravel\actingAs;
 
 /**
  * A drop at or past `drops.confirm_above_pct` below the reference is what one
@@ -357,14 +357,14 @@ test('a second reading at the same price confirms a large per-unit drop', functi
         ->and((string) $event->new_unit_price)->toBe('10.0000');
 });
 
-/** The product page's "confirming" note, rendered for the shop's owner. */
+/** Whether the product page tells the shop's owner that a drop waits for a second reading. */
 function confirmingNote(Shop $shop): bool
 {
     $product = $shop->product->refresh();
 
-    Livewire::actingAs($product->user);
+    actingAs($product->user()->sole());
 
-    return str_contains(Livewire::test(ProductShow::class, ['product' => $product])->html(), 'data-test="confirming-drop"');
+    return openProductPage($product)->inertiaProps('alerts.confirmingDrop') === true;
 }
 
 test('the product page says a large drop is waiting for its second reading', function (): void {

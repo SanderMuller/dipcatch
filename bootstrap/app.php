@@ -21,6 +21,7 @@ use App\Console\Commands\RunAdapterCanaryCommand;
 use App\Console\Commands\SyncPlaySubscriptionsCommand;
 use App\Enums\ExtensionErrorCode;
 use App\Http\Extension\ExtensionError;
+use App\Http\Middleware\AnswerBackgroundRequests;
 use App\Http\Middleware\LogSlowRequests;
 use App\Http\Middleware\MobileLocale;
 use App\Http\Middleware\RequireVerifiedEmailToAddCredentials;
@@ -206,6 +207,10 @@ return Application::configure(basePath: dirname(__DIR__))
             SecurityHeaders::class,
             StrictTransportSecurity::class,
         ]);
+
+        // First, around every middleware that can refuse a request: `auth` is
+        // sorted to before the end of this group.
+        $middleware->web(prepend: [AnswerBackgroundRequests::class]);
 
         // `AuthenticateSession` ends every other session of an account whose
         // password hash changed. Claiming a squatted account resets the

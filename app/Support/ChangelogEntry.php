@@ -32,8 +32,8 @@ final readonly class ChangelogEntry
     }
 
     /**
-     * Whether the link stays in the signed-in app, where `wire:navigate`
-     * swaps the page. A public page such as the shops list has its own
+     * Whether the link stays in the signed-in app, where Inertia swaps the
+     * page. A public page such as the shops list has its own
      * layout and needs a full page load.
      */
     public function linkIsInApp(): bool

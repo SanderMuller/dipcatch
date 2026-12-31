@@ -1,17 +1,12 @@
 <?php declare(strict_types=1);
 
-use App\Livewire\Dashboard;
-use App\Livewire\Products\ProductList;
-use App\Livewire\Products\ProductShow;
-use App\Livewire\ShoppingList\HeaderMenu;
-use App\Livewire\ShoppingList\ShoppingListPage;
+use App\Http\Web\ShellPresenter;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-
-use function Pest\Livewire\livewire;
+use Inertia\Testing\AssertableInertia;
 
 /**
  * @param  array<model-property<Product>, mixed>  $attributes
@@ -31,31 +26,36 @@ it('adds a product to the list from its page, and the button changes at once', f
 
     $this->actingAs($user);
 
-    $page = livewire(ProductShow::class, ['product' => $product])
-        ->assertSee('Add to shopping list')
-        ->call('toggleShoppingList')
-        ->assertDispatched('shopping-list-changed')
-        ->assertSee('Remove from shopping list')
-        ->assertDontSee('Add to shopping list');
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('product.onList', false));
+
+    $this->from(route('app.products.show', $product))
+        ->post(route('app.shopping-list.items.store', $product))
+        ->assertRedirect(route('app.products.show', $product));
 
     expect($product->refresh()->isOnShoppingList())->toBeTrue();
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('product.onList', true)
+        // The menu in the header follows at once.
+        ->where('shoppingMenu.openCount', 1));
 
-    $page->call('toggleShoppingList')->assertSee('Add to shopping list');
+    $this->delete(route('app.shopping-list.items.destroy', $product))->assertRedirect();
 
     expect($product->refresh()->isOnShoppingList())->toBeFalse();
+    openProductPage($product)->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('product.onList', false));
 });
 
 it('refuses to change the list for a product the signed-in account does not own', function (): void {
     $owner = User::factory()->create();
     $product = entryPointProduct($owner, 'Coffee');
 
-    $this->actingAs($owner);
-    $page = livewire(ProductShow::class, ['product' => $product]);
+    $listed = entryPointProduct($owner, 'Tea', ['listed_at' => now()]);
 
     $this->actingAs(User::factory()->create());
-    $page->call('toggleShoppingList')->assertForbidden();
+    $this->post(route('app.shopping-list.items.store', $product))->assertNotFound();
+    $this->delete(route('app.shopping-list.items.destroy', $listed))->assertNotFound();
 
-    expect($product->refresh()->isOnShoppingList())->toBeFalse();
+    expect($product->refresh()->isOnShoppingList())->toBeFalse()
+        ->and($listed->refresh()->isOnShoppingList())->toBeTrue();
 });
 
 it('un-crosses a crossed-off product that is added again from its page', function (): void {
@@ -67,9 +67,8 @@ it('un-crosses a crossed-off product that is added again from its page', functio
     $this->actingAs($user);
 
     // On the list, so the first toggle takes it off; the second puts it back open.
-    livewire(ProductShow::class, ['product' => $product])
-        ->call('toggleShoppingList')
-        ->call('toggleShoppingList');
+    $this->delete(route('app.shopping-list.items.destroy', $product))->assertRedirect();
+    $this->post(route('app.shopping-list.items.store', $product))->assertRedirect();
 
     expect($product->refresh()->isOnShoppingList())->toBeTrue()
         ->and($product->isCrossedOff())->toBeFalse();
@@ -82,12 +81,8 @@ it('marks a listed product on its card, and no other', function (): void {
 
     $this->actingAs($user);
 
-    $html = livewire(ProductList::class)->html();
-
-    expect(substr_count($html, 'group/list'))->toBe(1)
-        ->and(substr_count($html, 'data-test="card-list-tooltip"'))->toBe(1)
-        ->and($html)->toContain('aria-label="Remove Listed coffee from shopping list"')
-        ->and($html)->toContain('aria-label="Add Plain tea to shopping list"');
+    expect(listedCard('Listed coffee'))->toHaveKey('onList', true)
+        ->and(listedCard('Plain tea'))->toHaveKey('onList', false);
 });
 
 it('shows the open count, the first items and the way to the list in the header', function (): void {
@@ -97,16 +92,18 @@ it('shows the open count, the first items and the way to the list in the header'
 
     $this->actingAs($user);
 
-    livewire(HeaderMenu::class)
-        ->assertSeeHtml('data-test="shopping-list-badge"')
-        ->assertSeeInOrder(['Coffee', '€2.49', 'Albert Heijn'])
-        ->assertSeeHtml('src="' . e(Product::query()->where('title', 'Coffee')->firstOrFail()->safeImageUrl()) . '"')
-        ->assertDontSee('Crossed tea')
-        ->assertSeeHtml('href="' . route('app.shopping-list') . '"')
-        ->assertSeeHtml('wire:poll.60s');
+    $coffee = Product::query()->where('title', 'Coffee')->firstOrFail();
+
+    $this->get(route('app.changelog'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('shoppingMenu.openCount', 1)
+        ->where('shoppingMenu.listedCount', 2)
+        ->has('shoppingMenu.items', 1)
+        ->where('shoppingMenu.items.0.title', 'Coffee')
+        ->where('shoppingMenu.items.0.detail', '€2.49 · Albert Heijn')
+        ->where('shoppingMenu.items.0.image', $coffee->safeImageUrl()));
 });
 
-it('says 9+ above nine items and how many more the dropdown leaves out', function (): void {
+it('counts every open item, and lists the first eight', function (): void {
     $user = User::factory()->create();
 
     foreach (range(1, 10) as $i) {
@@ -115,60 +112,38 @@ it('says 9+ above nine items and how many more the dropdown leaves out', functio
 
     $this->actingAs($user);
 
-    livewire(HeaderMenu::class)
-        ->assertSee('9+')
-        ->assertSee('and 2 more')
-        ->assertSee('Product 8')
-        ->assertDontSee('Product 9');
+    $menu = ShellPresenter::shoppingMenu($user);
+
+    expect($menu['openCount'])->toBe(10)
+        ->and(array_column($menu['items'], 'title'))->toBe(array_map(static fn (int $i): string => "Product {$i}", range(1, 8)));
 });
 
 it('tells an empty list from one where everything is crossed off', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user);
 
-    livewire(HeaderMenu::class)
-        ->assertSee('Nothing on your list yet.')
-        ->assertDontSeeHtml('data-test="shopping-list-badge"');
+    expect(ShellPresenter::shoppingMenu($user))->toBe(['listedCount' => 0, 'openCount' => 0, 'crossedIds' => [], 'items' => []]);
 
-    Product::factory()->for($user)->listedAndCrossedOff()->create(['title' => 'Crossed tea']);
+    $crossed = Product::factory()->for($user)->listedAndCrossedOff()->create();
 
-    livewire(HeaderMenu::class)
-        ->assertSee('Everything is crossed off.')
-        ->assertDontSee('Nothing on your list yet.')
-        ->assertDontSeeHtml('data-test="shopping-list-badge"');
+    expect(ShellPresenter::shoppingMenu($user))->toBe(['listedCount' => 1, 'openCount' => 0, 'crossedIds' => [$crossed->id], 'items' => []]);
 });
 
 it('shows no price in the header for a product no shop sells now', function (): void {
     $user = User::factory()->create();
     entryPointProduct($user, 'Sold out', ['listed_at' => now()])->shops()->update(['current_in_stock' => false]);
 
-    $this->actingAs($user);
-
-    livewire(HeaderMenu::class)
-        ->assertSee('No shop sells this now')
-        ->assertDontSee('€2.49');
-});
-
-it('refreshes the header when the list changes on the page', function (): void {
-    $user = User::factory()->create();
-    $this->actingAs($user);
-
-    $menu = livewire(HeaderMenu::class)->assertSee('Nothing on your list yet.');
-    entryPointProduct($user, 'Coffee', ['listed_at' => now()]);
-
-    $menu->dispatch('shopping-list-changed')->assertSee('Coffee');
+    expect(ShellPresenter::shoppingMenu($user)['items'][0]['detail'])->toBe('No shop sells this now');
 });
 
 it('reads the header in the same number of queries however long the list is', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user);
 
     foreach (range(1, 8) as $i) {
         entryPointProduct($user, 'Product ' . $i, ['listed_at' => now()]);
     }
 
     DB::enableQueryLog();
-    livewire(HeaderMenu::class);
+    ShellPresenter::shoppingMenu($user);
     $eight = count(array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], '"products"') || str_contains($query['query'], '"shops"')));
 
     foreach (range(9, 30) as $i) {
@@ -176,7 +151,7 @@ it('reads the header in the same number of queries however long the list is', fu
     }
 
     DB::flushQueryLog();
-    livewire(HeaderMenu::class);
+    ShellPresenter::shoppingMenu($user);
     $thirty = count(array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], '"products"') || str_contains($query['query'], '"shops"')));
 
     expect($thirty)->toBe($eight)->toBe(4);
@@ -188,17 +163,17 @@ it('adds and removes a product from its card on the product list', function (): 
 
     $this->actingAs($user);
 
-    $list = livewire(ProductList::class)
-        ->assertSeeHtml('aria-label="Add Coffee to shopping list"')
-        ->assertSeeHtml('window.flyToList(')
-        ->call('toggleShoppingList', $product->id)
-        ->assertDispatched('shopping-list-changed')
-        ->assertSeeHtml('aria-label="Remove Coffee from shopping list"')
-        ->assertDontSeeHtml('window.flyToList(');
+    $list = route('app.products.index', ['q' => 'cof']);
 
-    expect($product->refresh()->isOnShoppingList())->toBeTrue();
+    expect(listedCard('Coffee'))->toHaveKey('onList', false);
 
-    $list->call('toggleShoppingList', $product->id);
+    // Back to the list as it was narrowed.
+    $this->from($list)->post(route('app.shopping-list.items.store', $product))->assertRedirect($list);
+
+    expect($product->refresh()->isOnShoppingList())->toBeTrue()
+        ->and(listedCard('Coffee'))->toHaveKey('onList', true);
+
+    $this->from($list)->delete(route('app.shopping-list.items.destroy', $product))->assertRedirect($list);
 
     expect($product->refresh()->isOnShoppingList())->toBeFalse();
 });
@@ -207,118 +182,78 @@ it('answers 404 from the card for another account\'s product or a non-UUID id', 
     $theirs = entryPointProduct(User::factory()->create(), 'Theirs');
     $this->actingAs(User::factory()->create());
 
-    livewire(ProductList::class)
-        ->call('toggleShoppingList', $id === 'theirs' ? $theirs->id : $id)
+    $this->from(route('app.products.index'))
+        ->post('/app/shopping-list/' . rawurlencode($id === 'theirs' ? $theirs->id : $id))
         ->assertNotFound();
 
     expect($theirs->refresh()->isOnShoppingList())->toBeFalse();
 })->with(['theirs', "1' OR 1=1"]);
 
-it('keeps the dashboard cards to a plain label, with no list button', function (): void {
-    $user = User::factory()->create();
-    entryPointProduct($user, 'Listed coffee', ['listed_at' => now()]);
-
-    $this->actingAs($user);
-
-    livewire(Dashboard::class)->assertDontSeeHtml('data-test="card-list-toggle"');
-});
-
-it('crosses an item off from the header and keeps it there to undo', function (): void {
+it('crosses an item off from the header and puts it back', function (): void {
     $user = User::factory()->create();
     $coffee = entryPointProduct($user, 'Coffee', ['listed_at' => now()]);
-
     $this->actingAs($user);
 
-    $menu = livewire(HeaderMenu::class)
-        ->call('toggleCrossedOff', (string) $coffee->id)
-        ->assertDispatched('shopping-list-changed')
-        ->assertSee('Coffee')
-        ->assertSeeHtml('aria-label="Put Coffee back on the list"')
-        ->assertDontSeeHtml('data-test="shopping-list-badge"');
+    $this->patch(route('app.shopping-list.items.update', $coffee), ['crossed_off' => true])->assertRedirect();
 
-    expect($coffee->refresh()->isCrossedOff())->toBeTrue();
+    expect($coffee->refresh()->isCrossedOff())->toBeTrue()
+        ->and(ShellPresenter::shoppingMenu($user))->toMatchArray(['openCount' => 0, 'crossedIds' => [$coffee->id]]);
 
-    $menu->call('toggleCrossedOff', (string) $coffee->id)
-        ->assertSeeHtml('aria-label="Cross off Coffee"')
-        ->assertSeeHtml('data-test="shopping-list-badge"');
+    $this->patch(route('app.shopping-list.items.update', $coffee), ['crossed_off' => false])->assertRedirect();
 
-    expect($coffee->refresh()->isCrossedOff())->toBeFalse();
+    expect($coffee->refresh()->isCrossedOff())->toBeFalse()
+        ->and(ShellPresenter::shoppingMenu($user)['openCount'])->toBe(1);
 });
 
 it('removes an item from the header', function (): void {
     $user = User::factory()->create();
     $coffee = entryPointProduct($user, 'Coffee', ['listed_at' => now()]);
 
-    $this->actingAs($user);
-
-    livewire(HeaderMenu::class)
-        ->call('remove', (string) $coffee->id)
-        ->assertDispatched('shopping-list-changed')
-        ->assertSee('Nothing on your list yet.');
+    $this->actingAs($user)->delete(route('app.shopping-list.items.destroy', $coffee))->assertRedirect();
 
     expect($coffee->refresh()->isOnShoppingList())->toBeFalse();
 });
 
-it('will not change another account\'s list from the header', function (string $action): void {
+it('will not change another account\'s list', function (string $method): void {
     $theirs = Product::factory()->listed()->create();
+    $unlisted = Product::factory()->create();
 
     $this->actingAs(User::factory()->create());
 
-    livewire(HeaderMenu::class)->call($action, (string) $theirs->id)->assertNotFound();
-    livewire(HeaderMenu::class)->call($action, 'not-a-uuid')->assertNotFound();
+    foreach ([$theirs->id, $unlisted->id, 'not-a-uuid'] as $id) {
+        $this->json($method, "/app/shopping-list/{$id}", ['crossed_off' => true])->assertNotFound();
+    }
 
     expect($theirs->refresh()->isOnShoppingList())->toBeTrue()
-        ->and($theirs->isCrossedOff())->toBeFalse();
-})->with(['toggleCrossedOff', 'remove']);
+        ->and($theirs->isCrossedOff())->toBeFalse()
+        ->and($unlisted->refresh()->isOnShoppingList())->toBeFalse();
+})->with(['POST', 'PATCH', 'DELETE']);
 
-it('updates the list page when the header changes the list', function (): void {
+it('sends the list page and the header the same list after a change in either', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user);
+    $product = entryPointProduct($user, 'Coffee', ['listed_at' => now()]);
 
-    $page = livewire(ShoppingListPage::class)->assertDontSee('Coffee');
-    entryPointProduct($user, 'Coffee', ['listed_at' => now()]);
+    // Both change an item with the same request, which leads back to the page it came from.
+    $this->actingAs($user)
+        ->from(route('app.shopping-list', ['skip' => ['lidl.nl']]))
+        ->patch(route('app.shopping-list.items.update', $product), ['crossed_off' => true])
+        ->assertRedirect(route('app.shopping-list', ['skip' => ['lidl.nl']]));
 
-    $page->dispatch('shopping-list-changed')->assertSee('Coffee');
+    $this->get(route('app.shopping-list'))->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+        ->where('list.groups.0.items.0.crossedOff', true)
+        ->where('list.openCount', 0)
+        ->where('shoppingMenu.openCount', 0)
+        ->where('shoppingMenu.crossedIds', [$product->id]));
 });
 
 it('keeps showing open items after crossing off as many as the header holds', function (): void {
-    $user = User::factory()->create();
-    $products = [];
-
-    foreach (range(1, 10) as $i) {
-        $products[] = entryPointProduct($user, 'Product ' . $i, ['listed_at' => now()->subMinutes(20 - $i)]);
-    }
-
-    $this->actingAs($user);
-
-    $menu = livewire(HeaderMenu::class);
-
-    foreach (array_slice($products, 0, 8) as $product) {
-        $menu->call('toggleCrossedOff', (string) $product->id);
-    }
-
-    $menu->assertSee('Product 9')
-        ->assertSee('Product 10')
-        ->assertSeeHtml('aria-label="Put Product 1 back on the list"')
-        ->assertDontSee('more');
-});
-
-it('keeps only the latest items crossed off in the header', function (): void {
     $user = User::factory()->create();
 
     foreach (range(1, 10) as $i) {
         entryPointProduct($user, 'Product ' . $i, ['listed_at' => now()->subMinutes(20 - $i)]);
     }
 
-    $this->actingAs($user);
-    $menu = livewire(HeaderMenu::class);
+    $user->products()->oldest('listed_at')->limit(8)->get()->each->setCrossedOff(true);
 
-    foreach (Product::query()->oldest('listed_at')->get() as $product) {
-        $menu->call('toggleCrossedOff', (string) $product->id);
-    }
-
-    $menu->assertDontSeeHtml('aria-label="Put Product 1 back on the list"')
-        ->assertDontSeeHtml('aria-label="Put Product 2 back on the list"')
-        ->assertSeeHtml('aria-label="Put Product 3 back on the list"')
-        ->assertSeeHtml('aria-label="Put Product 10 back on the list"');
+    expect(array_column(ShellPresenter::shoppingMenu($user)['items'], 'title'))->toBe(['Product 9', 'Product 10']);
 });
