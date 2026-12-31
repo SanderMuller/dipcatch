@@ -9,8 +9,11 @@ import { ShopName, ShopRowLink } from '@/components/shop/ShopName';
 import { cn } from '@/lib/cn';
 import { flyToList } from '@/lib/flyToList';
 import { route } from '@/lib/routes';
+import { withListed, withoutListed } from '@/lib/shoppingMenu';
 import { besideOthers } from '@/lib/visits';
 import type { CardShop, HeadlinePrice, ProductCardData } from '@/types/product';
+import type { ProductPage } from '@/types/product-list';
+import type { SharedProps } from '@/types/shell';
 import { CardDetailsTooltip } from './CardDetails';
 import { ProductThumb } from './ProductThumb';
 
@@ -66,6 +69,7 @@ export function ProductCard({ product, listToggle = false, children, className }
                 <div className={cn('flex min-w-0 flex-1 flex-col p-4', { 'opacity-60': ! product.active })}>
                     {/* Stretched over the whole card. The shop links sit above it with z-10. */}
                     <Link
+                        prefetch
                         href={route('app.products.show', { product: product.id })}
                         className="line-clamp-2 font-medium text-zinc-900 group-hover:underline after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-zinc-900 dark:text-white dark:focus-visible:after:outline-white"
                     >
@@ -119,6 +123,18 @@ function CornerLabel({ product }: { product: ProductCardData }): ReactElement | 
     );
 }
 
+type ListProps = SharedProps & { products: ProductPage };
+
+/** The page and the list menu with a product on or off the list, until the server says so. */
+function onListProps({ products, shoppingMenu }: ListProps, id: string, onList: boolean): Partial<ListProps> {
+    const change = onList ? withListed : withoutListed;
+
+    return {
+        products: { ...products, cards: products.cards.map((card) => card.id === id ? { ...card, onList } : card) },
+        ...(shoppingMenu === undefined ? {} : { shoppingMenu: change(shoppingMenu, id) }),
+    };
+}
+
 /**
  * Above the link stretched over the card, so a click adds rather than opens
  * the product. Both states are 32px tall and ::before widens the hit area, so
@@ -147,13 +163,17 @@ function ListToggle({ product }: { product: ProductCardData }): ReactElement {
         };
 
         if (product.onList) {
-            router.delete(route('app.shopping-list.items.destroy', { product: product.id }), options);
+            router
+                .optimistic<ListProps>((props) => onListProps(props, product.id, false))
+                .delete(route('app.shopping-list.items.destroy', { product: product.id }), options);
 
             return;
         }
 
         flyToList(button.current?.closest('article')?.querySelector<HTMLElement>('[data-fly-source]') ?? null);
-        router.post(route('app.shopping-list.items.store', { product: product.id }), {}, options);
+        router
+            .optimistic<ListProps>((props) => onListProps(props, product.id, true))
+            .post(route('app.shopping-list.items.store', { product: product.id }), {}, options);
     };
 
     return (
@@ -250,7 +270,7 @@ function CardShops({ product }: { product: ProductCardData }): ReactElement {
             {product.shops.map((row) => <CardShopRow key={row.shop.href} row={row} />)}
             {product.moreShops > 0 && (
                 <li>
-                    <Link href={route('app.products.show', { product: product.id })} className="text-xs text-zinc-500 hover:underline dark:text-zinc-400">
+                    <Link prefetch href={route('app.products.show', { product: product.id })} className="text-xs text-zinc-500 hover:underline dark:text-zinc-400">
                         +{product.moreShops} more {product.moreShops === 1 ? 'shop' : 'shops'}
                     </Link>
                 </li>

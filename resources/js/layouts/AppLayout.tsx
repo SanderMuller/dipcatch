@@ -118,14 +118,14 @@ function Header(): ReactElement {
     return (
         <header className="sticky top-0 z-50 border-b border-zinc-900/5 bg-amber-50/80 backdrop-blur-md dark:border-white/10 dark:bg-zinc-950/80 print:hidden">
             <div className="mx-auto flex w-full max-w-app items-center gap-3 px-4 py-3.5 sm:px-6 lg:gap-6 lg:px-8">
-                <Link href={route('app.dashboard')} aria-label="Dashboard" aria-current={path === route('app.dashboard') ? 'page' : undefined} className="flex min-w-0 items-center gap-2 font-semibold">
+                <Link prefetch href={route('app.dashboard')} aria-label="Dashboard" aria-current={path === route('app.dashboard') ? 'page' : undefined} className="flex min-w-0 items-center gap-2 font-semibold">
                     <span className="flex aspect-square size-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 dark:bg-white"><LogoMark className="size-9" /></span>
                     <span className="hidden truncate text-lg sm:block">{appName}</span>
                 </Link>
 
                 <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
                     {primaryLinks.map((link) => (
-                        <Link key={link.route} href={route(link.route)} aria-current={isCurrent(link, path) ? 'page' : undefined} className={cn(pill, pillState(isCurrent(link, path)))}>{link.label}</Link>
+                        <Link prefetch key={link.route} href={route(link.route)} aria-current={isCurrent(link, path) ? 'page' : undefined} className={cn(pill, pillState(isCurrent(link, path)))}>{link.label}</Link>
                     ))}
                     <Menu
                         anchor="bottom start"

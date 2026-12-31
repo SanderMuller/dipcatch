@@ -1,8 +1,10 @@
-import { router } from '@inertiajs/react';
-import { screen, waitFor, within } from '@testing-library/react';
+import { router, usePage } from '@inertiajs/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { vi } from 'vitest';
-import { renderOnPage } from '@/test/render';
+import { handleFailedVisits } from '@/lib/failures';
+import { holdVisits, renderOnLivePage, renderOnPage } from '@/test/render';
 import ShoppingList from './shopping-list';
 import type { ShoppingListData } from './shopping-list';
 
@@ -21,6 +23,8 @@ const list: ShoppingListData = {
 };
 
 const show = (changes: Partial<ShoppingListData> = {}, skip: string[] = []): ReturnType<typeof renderOnPage> => renderOnPage(<ShoppingList list={{ ...list, ...changes }} skip={skip} today="Wednesday 30 December 2026" />, {}, '/app/shopping-list');
+
+beforeAll(handleFailedVisits);
 
 test('an empty list says so and offers nothing to print', () => {
     show({ openCount: 0, crossedOffCount: 0, shopCount: 0, shops: [], groups: [] });
@@ -133,9 +137,37 @@ test('a slow change to an item brings no list with it, and loads one after the s
     expect(patch.mock.calls[0]?.[2]).toMatchObject({ preserveUrl: true, only: ['shoppingMenu'] });
 
     await userEvent.click(screen.getAllByTestId('shopping-list-shop-toggle')[0] as HTMLElement);
-    void patch.mock.calls[0]?.[2]?.onSuccess?.({} as never);
+    patch.mock.calls[0]?.[2]?.onFinish?.({} as never);
     expect(reload).not.toHaveBeenCalled();
 
     visit.mock.calls[0]?.[2]?.onFinish?.({} as never);
     expect(reload.mock.calls[0]?.[0]).toMatchObject({ only: ['list', 'shoppingMenu'] });
+});
+
+test('a removed item is gone at once, and back when that fails', async () => {
+    const sent = holdVisits();
+    const Shown = (): ReactElement => <ShoppingList list={usePage<{ list: ShoppingListData }>().props.list} skip={[]} today="" />;
+    await renderOnLivePage(<Shown />, { list }, '/app/shopping-list');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Coffee from shopping list' }));
+    await waitFor(() => {
+        expect(screen.getAllByTestId('shopping-list-item')).toHaveLength(1);
+    });
+    expect(screen.getByTestId('shopping-list-open-count').textContent).toContain('0 to buy');
+
+    // The last item of a shop takes the shop with it.
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Milk from shopping list' }));
+    expect(await screen.findByTestId('shopping-list-empty')).toBeDefined();
+
+    act(() => {
+        sent.forEach((visit) => {
+            visit.fail(500);
+        });
+    });
+    await waitFor(() => {
+        expect(screen.getAllByTestId('shopping-list-item')).toHaveLength(2);
+    });
+    expect(screen.getByTestId('shopping-list-open-count').textContent).toContain('1 to buy');
+    // What the server has, in case an answer in between was taken for the old state.
+    expect(sent.at(-1)).toMatchObject({ method: 'get', headers: { 'X-Inertia-Partial-Data': 'list,shoppingMenu' } });
 });

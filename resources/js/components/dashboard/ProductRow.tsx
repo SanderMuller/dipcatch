@@ -15,7 +15,7 @@ export function ProductRow({ product, picture, children }: { product: ProductTil
         <li className="relative flex items-center gap-3 px-4 py-2.5 hover:bg-canvas/60 dark:hover:bg-white/5">
             {picture}
             <div className="min-w-0 flex-1">
-                <Link href={route('app.products.show', { product: product.id })} className="block truncate font-medium after:absolute after:inset-0">{product.title}</Link>
+                <Link prefetch href={route('app.products.show', { product: product.id })} className="block truncate font-medium after:absolute after:inset-0">{product.title}</Link>
                 {children}
             </div>
             <ChevronRightIcon className="size-4 shrink-0 text-zinc-400" aria-hidden="true" />
