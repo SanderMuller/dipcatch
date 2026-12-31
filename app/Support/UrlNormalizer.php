@@ -36,7 +36,7 @@ final class UrlNormalizer
     /**
      * Normalize a URL so two URLs that point at the same resource produce the
      * same string: lowercase scheme + host, strip default ports, keep the path
-     * as the shop wrote it, drop tracking query params, sort remaining params
+     * as the shop wrote it but for `.` and `..`, drop tracking query params, sort remaining params
      * alphabetically.
      *
      * The trailing slash is kept, because it is the shop's own canonical form
@@ -173,14 +173,34 @@ final class UrlNormalizer
 
         // Canonicalize percent-encoding by decoding then re-encoding, but
         // preserve the path segment structure.
-        $segments = explode('/', $path);
         $segments = array_map(
             static fn (string $segment): string => rawurlencode(rawurldecode($segment)),
-            $segments,
+            explode('/', $path),
         );
-        $path = implode('/', $segments);
 
-        return $path === '' ? '/' : $path;
+        return self::resolveDotSegments($segments);
+    }
+
+    /**
+     * Follows `.` and `..` as the fetcher and every browser do (RFC 3986,
+     * 5.2.4), so the address the app reads is the page it requests.
+     *
+     * @param  non-empty-list<string>  $segments  the path split on `/`, the empty one before the first slash included
+     */
+    private static function resolveDotSegments(array $segments): string
+    {
+        $endsInFolder = in_array(array_last($segments), ['.', '..'], strict: true);
+        $resolved = [];
+
+        foreach (array_slice($segments, 1) as $segment) {
+            if ($segment === '..') {
+                array_pop($resolved);
+            } elseif ($segment !== '.') {
+                $resolved[] = $segment;
+            }
+        }
+
+        return '/' . implode('/', $endsInFolder ? [...$resolved, ''] : $resolved);
     }
 
     private static function normalizeQuery(string $query): string

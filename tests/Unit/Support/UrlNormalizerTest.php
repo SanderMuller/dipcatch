@@ -153,3 +153,19 @@ test('strips a tracking parameter whatever its case', function (): void {
 test('keeps the parameters that choose what is sold', function (string $query): void {
     expect(UrlNormalizer::normalize("https://shop.test/p/1?{$query}"))->toBe("https://shop.test/p/1?{$query}");
 })->with(['variant=123', 'sku=MP4838', 'activeVariant=169589.19', 'th=1', 'psc=1']);
+
+test('follows dot segments, so the address read is the page requested', function (string $path, string $expected): void {
+    expect(UrlNormalizer::normalize("https://example.com{$path}"))->toBe("https://example.com{$expected}");
+})->with([
+    'up one folder' => ['/a/../b/1', '/b/1'],
+    'encoded' => ['/a/%2e%2E/b/1', '/b/1'],
+    'the same folder' => ['/a/./b', '/a/b'],
+    'above the root' => ['/../../a', '/a'],
+    'ends in a parent' => ['/a/b/..', '/a/'],
+    'ends in the same folder' => ['/a/.', '/a/'],
+    'nothing left' => ['/a/..', '/'],
+    'an empty segment' => ['/a//../b', '/a/b'],
+    'dots inside a name' => ['/a..b/.well-known/...', '/a..b/.well-known/...'],
+    'an encoded slash is part of the name' => ['/a/..%2F..%2Fb', '/a/..%2F..%2Fb'],
+    'no dot segments' => ['/a//b/', '/a//b/'],
+]);

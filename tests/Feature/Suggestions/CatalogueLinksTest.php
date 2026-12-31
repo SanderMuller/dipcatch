@@ -141,6 +141,21 @@ it('answers a 404 for a list page as not listed, and any other 404 as an error',
         ->and($other->errorCode)->toBe(ProbeFailure::HttpError);
 });
 
+it('says nothing about a list product when the address leads to another page', function (string $path): void {
+    seedRow('dirk', 'Ajax Allesreiniger fris', '1.25 l', link: '118130');
+    Http::fake(['*' => Http::response('', 404)]);
+    $user = User::factory()->create();
+
+    $outcome = app(ProbeShopUrl::class)(linkCheckProduct($user), "https://www.dirk.nl{$path}", $user);
+
+    expect($outcome->errorCode)->toBe(ProbeFailure::HttpError)
+        ->and(CatalogueLink::query()->count())->toBe(0);
+})->with([
+    'up one folder' => ['/boodschappen/../acties/118130'],
+    'up one folder, encoded' => ['/boodschappen/%2e%2E/acties/118130'],
+    'up from a deeper folder' => ['/boodschappen/x/./../../acties/118130'],
+]);
+
 it('matches a pasted page to its list row with or without www, and a real Dirk address by its id', function (string $url, ?array $row): void {
     seedRow('spar', 'Beemster kaas plakken belegen 48+', '150 Gram', link: 'beemster-kaas-plakken-belegen-48-150-gram-met-een-heel-lange-naam-van-de-winkel-7100100');
     seedRow('dirk', 'Ajax Allesreiniger fris', '1.25 l', link: '118130');
