@@ -55,7 +55,7 @@
     },
     "resolutions": {
         "css-select": "^7.0.0",
-        "glob": "^14.0.9",
+        "glob": "^15.0.14",
         "minimatch": "^11.0.8",
         "parse5": "^8.1.1",
         "test-exclude": "^8.0.0"
